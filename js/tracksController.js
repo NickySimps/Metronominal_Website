@@ -51,20 +51,81 @@ function syncModeControls() {
   document.body.classList.toggle("beat-edit-mode", isBeatEditMode);
   document.querySelectorAll(".beat-edit-btn").forEach(button => {
     button.classList.toggle("active", isBeatEditMode);
+    button.classList.toggle("is-active", isBeatEditMode);
     button.setAttribute("aria-pressed", String(isBeatEditMode));
   });
   document.querySelectorAll(".slice-btn").forEach(button => {
     button.classList.toggle("active", sliceActive);
+    button.classList.toggle("is-active", sliceActive);
     button.setAttribute("aria-pressed", String(sliceActive));
   });
-  document.querySelectorAll(".rest-button").forEach(button => button.classList.toggle("active", restActive));
-  document.querySelectorAll(".accent-button").forEach(button => button.classList.toggle("active", accentActive));
+  document.querySelectorAll(".rest-button").forEach(button => {
+    button.classList.toggle("active", restActive);
+    button.classList.toggle("is-active", restActive);
+    button.setAttribute("aria-pressed", String(restActive));
+  });
+  document.querySelectorAll(".accent-button").forEach(button => {
+    button.classList.toggle("active", accentActive);
+    button.classList.toggle("is-active", accentActive);
+    button.setAttribute("aria-pressed", String(accentActive));
+  });
   document.querySelectorAll(".sub-sound-label").forEach(label => label.classList.toggle("rest-mode-active", restActive));
   document.querySelectorAll(".bar-visual").forEach(bar => {
     bar.classList.toggle("rest-mode-active", restActive);
     bar.classList.toggle("accent-mode-active", accentActive);
     bar.classList.toggle("slice-mode-active", sliceActive);
   });
+  document.dispatchEvent(new CustomEvent("editmodechanged", {
+    detail: { rest: restActive, accent: accentActive, beat: isBeatEditMode, slice: sliceActive },
+  }));
+}
+
+function toggleGlobalEditMode(mode, sourceEl = null) {
+  if (mode === "rest") {
+    const next = !AppState.isRestMode();
+    AppState.setRestMode(next);
+    if (next) setExclusiveEditMode("rest");
+    else syncModeControls();
+    BarDisplayController.renderBarsAndControls();
+    if (AppState.isRestMode() === next && sourceEl) emitInteractionMotion(sourceEl, "toggle");
+  } else if (mode === "accent") {
+    const next = !AppState.isAccentMode();
+    AppState.setAccentMode(next);
+    if (next) setExclusiveEditMode("accent");
+    else syncModeControls();
+    BarDisplayController.renderBarsAndControls();
+    if (AppState.isAccentMode() === next && sourceEl) emitInteractionMotion(sourceEl, "toggle");
+  } else if (mode === "beat") {
+    isBeatEditMode = !isBeatEditMode;
+    if (isBeatEditMode) setExclusiveEditMode("beat");
+    else syncModeControls();
+    BarDisplayController.renderBarsAndControls();
+    if (sourceEl) emitInteractionMotion(sourceEl, "toggle");
+  } else if (mode === "slice") {
+    const next = !AppState.isSliceMode?.();
+    if (next) setExclusiveEditMode("slice");
+    AppState.setSliceMode?.(next);
+    syncModeControls();
+    BarDisplayController.renderBarsAndControls();
+    if (Boolean(AppState.isSliceMode?.()) === next && sourceEl) emitInteractionMotion(sourceEl, "toggle");
+  }
+}
+
+function clearAllEditModes() {
+  const hadAny = Boolean(
+    AppState.isRestMode()
+    || AppState.isAccentMode()
+    || AppState.isSliceMode?.()
+    || isBeatEditMode
+  );
+  if (!hadAny) return false;
+  isBeatEditMode = false;
+  AppState.setRestMode(false);
+  AppState.setAccentMode(false);
+  AppState.setSliceMode?.(false);
+  syncModeControls();
+  BarDisplayController.renderBarsAndControls();
+  return true;
 }
 
 function setExclusiveEditMode(mode) {
@@ -224,7 +285,6 @@ function createTrackElement(track, index) {
       <div class="sound-selection">
         <span class="sound-label">Main:</span>
       </div>
-      <button class="rest-button"><span class="control-icon" aria-hidden="true">○</span> <span class="mode-label">Rest</span></button>
       <div class="sound-selection">
         <span class="sound-label">Sub:</span>
       </div>
@@ -237,7 +297,7 @@ function createTrackElement(track, index) {
     ".sound-selection:nth-child(1)"
   );
   const subSoundSelectorContainer = trackElement.querySelector(
-    ".sound-selection:nth-child(3)"
+    ".sound-selection:nth-child(2)"
   );
 
   if (mainSoundSelectorContainer && subSoundSelectorContainer) {
@@ -299,8 +359,8 @@ function updateTrackElement(trackElement, track, index) {
   subSoundButton.dataset.sound = track.subdivisionSound.sound;
   subSoundButton.textContent = displaySoundName(track.subdivisionSound.sound);
 
-  // Update rest button active state
-  trackElement.querySelector(".rest-button").classList.toggle("active", AppState.isRestMode());
+  // Sync global edit mode indicators if present
+  trackElement.querySelector(".rest-button")?.classList.toggle("active", AppState.isRestMode());
 
   // The bar-display-container's data-container-index also needs updating
   const barDisplayContainer = trackElement.querySelector(
@@ -663,12 +723,6 @@ const TrackController = {
           <div class="sound-selectors-col">
             <div class="sound-selection main-sound-selection"></div>
             <div class="sound-selection sub-sound-selection"></div>
-          </div>
-          <div class="mode-buttons-col">
-            <button class="rest-button ${AppState.isRestMode() ? 'active' : ''}" aria-label="Toggle rest mode" title="Toggle Rest Mode"><span class="control-icon" aria-hidden="true">○</span> <span class="mode-label">Rest</span></button>
-                      <button class="accent-button ${AppState.isAccentMode() ? 'active' : ''}" aria-label="Toggle accent mode" title="Toggle Accent & Ghost Note Mode"><span class="control-icon" aria-hidden="true">▲</span> <span class="mode-label">Accent</span></button>
-                      <button class="beat-edit-btn ${isBeatEditMode ? 'active' : ''}" aria-label="Toggle Beat Edit mode" aria-pressed="${isBeatEditMode}" title="Click a beat to edit its sound"><span class="control-icon" aria-hidden="true">✎</span> <span class="mode-label">Beat</span></button>
-                      <button class="slice-btn ${sliceActive ? 'active' : ''}" aria-label="Toggle Slice mode" aria-pressed="${sliceActive}" title="Slice a beat into glitch stutters"><span class="control-icon" aria-hidden="true">⫽</span> <span class="mode-label">Slice</span></button>
           </div>
         </div>
         <div class="track-bottom-sliders-row">
@@ -1251,6 +1305,11 @@ const TrackController = {
   handleMouseUp: () => {
     clearTimeout(TrackController.longPressTimer);
   },
+
+  toggleEditMode: (mode, sourceEl = null) => toggleGlobalEditMode(mode, sourceEl),
+  clearEditModes: () => clearAllEditModes(),
+  syncModeControls: () => syncModeControls(),
+  isBeatEditMode: () => isBeatEditMode,
 
   /**
    * Adds a new track and then re-renders the UI.

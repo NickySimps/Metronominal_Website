@@ -39,7 +39,7 @@ let nextPieceSeq = 1;
 export function assignPieceTextureOffsets(root = document) {
   if (!root?.querySelectorAll) return;
   const targets = root.querySelectorAll(
-    '.track, .control-card-group, .bar-display-container, .mt-workspace-bar, .track button, .track .sound-label, .beat-square, .top-controls-area button, .tempo-settings button, #start-stop-btn, #add-track-btn, .ux-meter-btn, .mt-workspace-bar button'
+    '.track, .control-card-group, .bar-display-container, .mt-workspace-bar, .sticky-edit-filter-bar, .track button, .track .sound-label, .beat-square, .top-controls-area button, .tempo-settings button, #start-stop-btn, #add-track-btn, .ux-meter-btn, .mt-workspace-bar button, .sticky-edit-filter-bar button'
   );
   targets.forEach((el) => {
     if (el.dataset.texSeeded === '1') return;

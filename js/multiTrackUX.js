@@ -61,6 +61,7 @@ const state = {
 };
 
 let barEl = null;
+let editFilterBarEl = null;
 let pillsEl = null;
 let playBtnEl = null;
 let bpmReadoutEl = null;
@@ -94,6 +95,7 @@ let lastPillsHtml = '';
 let lastMinimapHtml = '';
 let lastBanksHtml = '';
 let lastTrackRefs = new WeakSet();
+let lastWasMulti = false;
 let initialized = false;
 const activeFlipAnims = new WeakMap();
 
@@ -503,18 +505,9 @@ function performReorder(fromIndex, toIndex) {
   return true;
 }
 
-function triggerGlobalEditMode(modeKey) {
-  const selectorMap = {
-    rest: '.track .rest-button',
-    accent: '.track .accent-button',
-    beat: '.track .beat-edit-btn',
-    slice: '.track .slice-btn',
-  };
-  const btn = document.querySelector(selectorMap[modeKey]);
-  if (btn) {
-    btn.click();
-    syncEditModeStrip();
-  }
+function triggerGlobalEditMode(modeKey, sourceEl = null) {
+  TrackController.toggleEditMode?.(modeKey, sourceEl);
+  syncEditModeStrip();
 }
 
 function syncEditModeStrip() {
@@ -522,55 +515,48 @@ function syncEditModeStrip() {
   const activeMap = {
     rest: Boolean(AppState.isRestMode?.()),
     accent: Boolean(AppState.isAccentMode?.()),
-    beat: Boolean(AppState.isBeatEditMode?.()),
+    beat: Boolean(TrackController.isBeatEditMode?.() || document.body.classList.contains('beat-edit-mode')),
     slice: Boolean(AppState.isSliceMode?.()),
   };
   editModeButtons.forEach((btn) => {
     const active = Boolean(activeMap[btn.dataset.mtEdit]);
     btn.classList.toggle('is-active', active);
+    btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
   });
 }
 
-function buildWorkspaceBar() {
-  if (barEl) return barEl;
-  const barDisplay = document.querySelector('.bar-display');
-  if (!barDisplay) return null;
+function syncEditFilterBarMetrics() {
+  if (!editFilterBarEl) return;
+  const primary = editFilterBarEl.querySelector('.sticky-ef-primary');
+  const h = Math.round((primary || editFilterBarEl).getBoundingClientRect().height);
+  if (h > 0) {
+    document.documentElement.style.setProperty('--sticky-edit-bar-h', `${h + 10}px`);
+  }
+}
 
-  const bar = document.createElement('div');
-  bar.id = 'mt-workspace-bar';
-  bar.className = 'mt-workspace-bar';
-  bar.setAttribute('role', 'region');
-  bar.setAttribute('aria-label', 'Multi-track navigation and layout controls');
-  bar.hidden = true;
+function buildEditFilterBar() {
+  if (editFilterBarEl) return editFilterBarEl;
+  const anchor = document.querySelector('.volume-controls-container')
+    || document.getElementById('beat-precision-controls')
+    || document.querySelector('.bar-display');
+  if (!anchor) return null;
 
-  bar.innerHTML = `
-    <div class="mt-bar-primary">
-      <div class="mt-mini-transport" aria-label="Sticky playback transport">
-        <button type="button" class="mt-play-btn" aria-label="Play or stop metronome" title="Play / Stop (Space)">▶</button>
-        <div class="mt-bpm-group">
-          <button type="button" class="mt-bpm-step mt-bpm-down" aria-label="Decrease tempo" title="Decrease BPM (-1, Shift -10)">−</button>
-          <span class="mt-bpm-readout" aria-live="off">120 BPM</span>
-          <button type="button" class="mt-bpm-step mt-bpm-up" aria-label="Increase tempo" title="Increase BPM (+1, Shift +10)">+</button>
-        </div>
+  const efBar = document.createElement('div');
+  efBar.id = 'sticky-edit-filter-bar';
+  efBar.className = 'sticky-edit-filter-bar';
+  efBar.setAttribute('role', 'region');
+  efBar.setAttribute('aria-label', 'Beat edit modes and track filter');
+
+  efBar.innerHTML = `
+    <div class="sticky-ef-primary">
+      <div class="sticky-edit-modes mt-edit-modes" role="group" aria-label="Beat edit modes">
+        <button type="button" class="sticky-edit-btn mt-edit-btn rest-button" data-mt-edit="rest" aria-pressed="false" aria-label="Toggle rest mode" title="Toggle Rest Mode"><span class="control-icon" aria-hidden="true">○</span><span class="mode-label">Rest</span></button>
+        <button type="button" class="sticky-edit-btn mt-edit-btn accent-button" data-mt-edit="accent" aria-pressed="false" aria-label="Toggle accent mode" title="Toggle Accent & Ghost Note Mode"><span class="control-icon" aria-hidden="true">▲</span><span class="mode-label">Accent</span></button>
+        <button type="button" class="sticky-edit-btn mt-edit-btn beat-edit-btn" data-mt-edit="beat" aria-pressed="false" aria-label="Toggle Beat Edit mode" title="Click a beat to edit its sound"><span class="control-icon" aria-hidden="true">✎</span><span class="mode-label">Beat</span></button>
+        <button type="button" class="sticky-edit-btn mt-edit-btn slice-btn" data-mt-edit="slice" aria-pressed="false" aria-label="Toggle Slice mode" title="Slice a beat into glitch stutters"><span class="control-icon" aria-hidden="true">⫽</span><span class="mode-label">Slice</span></button>
       </div>
-      <div class="mt-edit-modes" role="group" aria-label="Shared beat edit modes">
-        <button type="button" class="mt-edit-btn" data-mt-edit="rest" aria-pressed="false" title="Toggle Rest Mode (shared)">○</button>
-        <button type="button" class="mt-edit-btn" data-mt-edit="accent" aria-pressed="false" title="Toggle Accent Mode (shared)">▲</button>
-        <button type="button" class="mt-edit-btn" data-mt-edit="beat" aria-pressed="false" title="Toggle Beat Edit Mode (shared)">✎</button>
-        <button type="button" class="mt-edit-btn" data-mt-edit="slice" aria-pressed="false" title="Toggle Slice Mode (shared)">⫽</button>
-      </div>
-      <div class="mt-jump-pills" role="list" aria-label="Jump to track (Ctrl+Click to compare)"></div>
-      <div class="mt-bar-actions">
-        <div class="mt-view-switcher" role="tablist" aria-label="Multi-track layout mode">
-          <button type="button" role="tab" class="mt-view-btn" data-mt-view="cards" aria-selected="true" title="Full track cards">Cards</button>
-          <button type="button" role="tab" class="mt-view-btn" data-mt-view="focus" aria-selected="false" title="Expand active track, fold inactive tracks">Focus</button>
-          <button type="button" role="tab" class="mt-view-btn" data-mt-view="align" aria-selected="false" title="Equal-width polyrhythm alignment lanes">Align</button>
-          <button type="button" role="tab" class="mt-view-btn" data-mt-view="mixer" aria-selected="false" title="Side-by-side channel mixer console">Mixer</button>
-        </div>
-        <button type="button" class="mt-tools-toggle" aria-expanded="false" title="Filter, Columns, Groups, Banks & Compare (/)">⚙ Filter</button>
-        <button type="button" class="mt-header-toggle" aria-pressed="false" title="Fold or show top controls (H)">▲ Header</button>
-      </div>
+      <button type="button" class="mt-tools-toggle" aria-expanded="false" title="Filter, Columns, Groups, Banks & Compare (/)">⚙ Filter</button>
     </div>
     <div class="mt-tools-drawer" hidden>
       <input type="search" class="mt-search-input" placeholder="Search tracks, groups, sounds…" aria-label="Filter tracks by name, group, or sound" />
@@ -608,51 +594,31 @@ function buildWorkspaceBar() {
     </div>
   `;
 
-  barDisplay.before(bar);
+  if (anchor.classList.contains('volume-controls-container')) {
+    anchor.after(efBar);
+  } else {
+    anchor.before(efBar);
+  }
 
-  barEl = bar;
-  pillsEl = bar.querySelector('.mt-jump-pills');
-  playBtnEl = bar.querySelector('.mt-play-btn');
-  bpmReadoutEl = bar.querySelector('.mt-bpm-readout');
-  headerBtnEl = bar.querySelector('.mt-header-toggle');
-  toolsBtnEl = bar.querySelector('.mt-tools-toggle');
-  toolsDrawerEl = bar.querySelector('.mt-tools-drawer');
-  searchInputEl = bar.querySelector('.mt-search-input');
-  filterStatusEl = bar.querySelector('.mt-filter-status');
-  autoFoldBtnEl = bar.querySelector('.mt-autofold-btn');
-  banksBtnEl = bar.querySelector('.mt-banks-btn');
-  banksTabsEl = bar.querySelector('.mt-banks-tabs');
-  groupSelectEl = bar.querySelector('.mt-group-select');
-  groupMuteBtnEl = bar.querySelector('.mt-group-mute-btn');
-  groupSoloBtnEl = bar.querySelector('.mt-group-solo-btn');
-  compareBtnEl = bar.querySelector('.mt-compare-btn');
-  compareClearBtnEl = bar.querySelector('.mt-compare-clear-btn');
-  viewButtons = [...bar.querySelectorAll('.mt-view-btn')];
-  filterButtons = [...bar.querySelectorAll('.mt-filter-btn')];
-  colButtons = [...bar.querySelectorAll('.mt-col-btn')];
-  editModeButtons = [...bar.querySelectorAll('.mt-edit-btn')];
-
-  playBtnEl.addEventListener('click', () => DOM.startStopBtn?.click());
-
-  const stepTempo = (delta, e) => {
-    const step = e.shiftKey ? delta * 10 : delta;
-    const next = Math.max(20, Math.min(300, AppState.getTempo() + step));
-    if (next !== AppState.getTempo()) {
-      AppState.setTempo(next);
-      TempoController.updateTempoDisplay({ animate: false });
-      sendState(AppState.getCurrentStateForPreset(true));
-      syncTransportStrip();
-    }
-  };
-  bar.querySelector('.mt-bpm-down').addEventListener('click', (e) => stepTempo(-1, e));
-  bar.querySelector('.mt-bpm-up').addEventListener('click', (e) => stepTempo(1, e));
+  editFilterBarEl = efBar;
+  toolsBtnEl = efBar.querySelector('.mt-tools-toggle');
+  toolsDrawerEl = efBar.querySelector('.mt-tools-drawer');
+  searchInputEl = efBar.querySelector('.mt-search-input');
+  filterStatusEl = efBar.querySelector('.mt-filter-status');
+  autoFoldBtnEl = efBar.querySelector('.mt-autofold-btn');
+  banksBtnEl = efBar.querySelector('.mt-banks-btn');
+  banksTabsEl = efBar.querySelector('.mt-banks-tabs');
+  groupSelectEl = efBar.querySelector('.mt-group-select');
+  groupMuteBtnEl = efBar.querySelector('.mt-group-mute-btn');
+  groupSoloBtnEl = efBar.querySelector('.mt-group-solo-btn');
+  compareBtnEl = efBar.querySelector('.mt-compare-btn');
+  compareClearBtnEl = efBar.querySelector('.mt-compare-clear-btn');
+  filterButtons = [...efBar.querySelectorAll('.mt-filter-btn')];
+  colButtons = [...efBar.querySelectorAll('.mt-col-btn')];
+  editModeButtons = [...efBar.querySelectorAll('.mt-edit-btn')];
 
   editModeButtons.forEach((btn) => {
-    btn.addEventListener('click', () => triggerGlobalEditMode(btn.dataset.mtEdit));
-  });
-
-  viewButtons.forEach((btn) => {
-    btn.addEventListener('click', () => setMultiTrackView(btn.dataset.mtView));
+    btn.addEventListener('click', () => triggerGlobalEditMode(btn.dataset.mtEdit, btn));
   });
 
   colButtons.forEach((btn) => {
@@ -660,7 +626,6 @@ function buildWorkspaceBar() {
   });
 
   toolsBtnEl.addEventListener('click', () => setToolsDrawerOpen(!state.toolsOpen));
-  headerBtnEl.addEventListener('click', () => setHeaderCollapsed(!state.headerCollapsed));
 
   searchInputEl.addEventListener('input', () => {
     animateLayoutFLIP(() => {
@@ -756,6 +721,80 @@ function buildWorkspaceBar() {
     UIController.showTemporaryMessage?.('Cleared track filters', 'info');
   });
 
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => syncEditFilterBarMetrics());
+    ro.observe(efBar);
+  }
+  requestAnimationFrame(syncEditFilterBarMetrics);
+
+  return efBar;
+}
+
+function buildWorkspaceBar() {
+  if (barEl) return barEl;
+  const barDisplay = document.querySelector('.bar-display');
+  if (!barDisplay) return null;
+
+  const bar = document.createElement('div');
+  bar.id = 'mt-workspace-bar';
+  bar.className = 'mt-workspace-bar';
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'Multi-track navigation and layout controls');
+  bar.hidden = true;
+
+  bar.innerHTML = `
+    <div class="mt-bar-primary">
+      <div class="mt-mini-transport" aria-label="Sticky playback transport">
+        <button type="button" class="mt-play-btn" aria-label="Play or stop metronome" title="Play / Stop (Space)">▶</button>
+        <div class="mt-bpm-group">
+          <button type="button" class="mt-bpm-step mt-bpm-down" aria-label="Decrease tempo" title="Decrease BPM (-1, Shift -10)">−</button>
+          <span class="mt-bpm-readout" aria-live="off">120 BPM</span>
+          <button type="button" class="mt-bpm-step mt-bpm-up" aria-label="Increase tempo" title="Increase BPM (+1, Shift +10)">+</button>
+        </div>
+      </div>
+      <div class="mt-jump-pills" role="list" aria-label="Jump to track (Ctrl+Click to compare)"></div>
+      <div class="mt-bar-actions">
+        <div class="mt-view-switcher" role="tablist" aria-label="Multi-track layout mode">
+          <button type="button" role="tab" class="mt-view-btn" data-mt-view="cards" aria-selected="true" title="Full track cards">Cards</button>
+          <button type="button" role="tab" class="mt-view-btn" data-mt-view="focus" aria-selected="false" title="Expand active track, fold inactive tracks">Focus</button>
+          <button type="button" role="tab" class="mt-view-btn" data-mt-view="align" aria-selected="false" title="Equal-width polyrhythm alignment lanes">Align</button>
+          <button type="button" role="tab" class="mt-view-btn" data-mt-view="mixer" aria-selected="false" title="Side-by-side channel mixer console">Mixer</button>
+        </div>
+        <button type="button" class="mt-header-toggle" aria-pressed="false" title="Fold or show top controls (H)">▲ Header</button>
+      </div>
+    </div>
+  `;
+
+  barDisplay.before(bar);
+
+  barEl = bar;
+  pillsEl = bar.querySelector('.mt-jump-pills');
+  playBtnEl = bar.querySelector('.mt-play-btn');
+  bpmReadoutEl = bar.querySelector('.mt-bpm-readout');
+  headerBtnEl = bar.querySelector('.mt-header-toggle');
+  viewButtons = [...bar.querySelectorAll('.mt-view-btn')];
+
+  playBtnEl.addEventListener('click', () => DOM.startStopBtn?.click());
+
+  const stepTempo = (delta, e) => {
+    const step = e.shiftKey ? delta * 10 : delta;
+    const next = Math.max(20, Math.min(300, AppState.getTempo() + step));
+    if (next !== AppState.getTempo()) {
+      AppState.setTempo(next);
+      TempoController.updateTempoDisplay({ animate: false });
+      sendState(AppState.getCurrentStateForPreset(true));
+      syncTransportStrip();
+    }
+  };
+  bar.querySelector('.mt-bpm-down').addEventListener('click', (e) => stepTempo(-1, e));
+  bar.querySelector('.mt-bpm-up').addEventListener('click', (e) => stepTempo(1, e));
+
+  viewButtons.forEach((btn) => {
+    btn.addEventListener('click', () => setMultiTrackView(btn.dataset.mtView));
+  });
+
+  headerBtnEl.addEventListener('click', () => setHeaderCollapsed(!state.headerCollapsed));
+
   pillsEl.addEventListener('click', (e) => {
     const pill = e.target.closest('.mt-jump-pill');
     if (!pill) return;
@@ -797,12 +836,6 @@ function buildMinimap() {
         <button type="button" role="tab" class="mt-view-btn mt-mm-view-btn" data-mt-view="align" aria-selected="false" title="Proportional polyrhythm lanes">Align</button>
         <button type="button" role="tab" class="mt-view-btn mt-mm-view-btn" data-mt-view="mixer" aria-selected="false" title="Horizontal channel mixer">Mixer</button>
       </div>
-      <div class="mt-mm-edits" role="group" aria-label="Quick beat edit modes">
-        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="rest" aria-pressed="false" title="Toggle Rest Mode">○ Rest</button>
-        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="accent" aria-pressed="false" title="Toggle Accent Mode">▲ Acc</button>
-        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="beat" aria-pressed="false" title="Toggle Beat Edit Mode">✎ Beat</button>
-        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="slice" aria-pressed="false" title="Toggle Slice Mode">⫽ Slice</button>
-      </div>
       <div class="mt-mm-utility-row">
         <div class="mt-mm-slots" role="group" aria-label="Quick preset slots">
           <button type="button" class="mt-mm-slot-btn" data-slot="0" title="Load Slot 1">S1</button>
@@ -829,11 +862,6 @@ function buildMinimap() {
   shell.querySelectorAll('.mt-mm-view-btn').forEach((btn) => {
     viewButtons.push(btn);
     btn.addEventListener('click', () => setMultiTrackView(btn.dataset.mtView));
-  });
-
-  shell.querySelectorAll('.mt-mm-edit-btn').forEach((btn) => {
-    editModeButtons.push(btn);
-    btn.addEventListener('click', () => triggerGlobalEditMode(btn.dataset.mtEdit));
   });
 
   minimapUndoBtnEl.addEventListener('click', () => { triggerUndo(); });
@@ -1074,7 +1102,7 @@ function attachCardTools() {
     }
 
     const isPinned = multi && Boolean(track && state.pinnedTrack === track);
-    const matches = !multi || doesTrackMatchFilters(track, idx, anySolo);
+    const matches = doesTrackMatchFilters(track, idx, anySolo);
     if (matches) visibleCount += 1;
 
     const effMuted = isTrackEffectivelyMuted(track, anySolo);
@@ -1087,7 +1115,7 @@ function attachCardTools() {
 
     card.classList.toggle('mt-folded', Boolean(isFolded));
     card.classList.toggle('mt-pinned', isPinned);
-    card.classList.toggle('mt-filtered-out', multi && !matches);
+    card.classList.toggle('mt-filtered-out', !matches);
 
     const groupBtn = tools.querySelector('.mt-group-btn');
     if (groupBtn) {
@@ -1213,7 +1241,7 @@ function attachCardTools() {
   }
 
   if (filterStatusEl) {
-    const nextText = multi && hasFilter
+    const nextText = hasFilter
       ? (visibleCount === 0 ? 'No matching tracks' : `Showing ${visibleCount} of ${tracks.length}`)
       : '';
     if (filterStatusEl.textContent !== nextText) filterStatusEl.textContent = nextText;
@@ -1414,8 +1442,6 @@ function initMultiTrackShortcuts() {
   document.addEventListener('keydown', (e) => {
     if (isTypingTarget(e.target)) return;
     const tracks = getTracks();
-    if (tracks.length < 2) return;
-
     const key = e.key;
 
     if (!e.ctrlKey && !e.metaKey && !e.altKey && key === '/') {
@@ -1423,6 +1449,8 @@ function initMultiTrackShortcuts() {
       setToolsDrawerOpen(true, { focusSearch: true });
       return;
     }
+
+    if (tracks.length < 2) return;
 
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && key.toLowerCase() === 'h') {
       e.preventDefault();
@@ -1465,21 +1493,24 @@ export function syncMultiTrackUI() {
 
   if (!multi) {
     state.headerCollapsed = false;
-    state.toolsOpen = false;
     state.minimapOpen = false;
-    state.filterMode = 'all';
-    state.groupFilter = 'all';
     state.columns = 'auto';
     state.banksEnabled = false;
     state.activeBank = 0;
-    state.searchQuery = '';
     state.comparePickMode = false;
     state.pinnedTrack = null;
     state.compareTracks.clear();
     state.collapsedTracks.clear();
-    if (searchInputEl && searchInputEl.value) searchInputEl.value = '';
-    if (groupSelectEl) groupSelectEl.value = 'all';
+    if (lastWasMulti) {
+      state.toolsOpen = false;
+      state.filterMode = 'all';
+      state.groupFilter = 'all';
+      state.searchQuery = '';
+      if (searchInputEl && searchInputEl.value) searchInputEl.value = '';
+      if (groupSelectEl) groupSelectEl.value = 'all';
+    }
   }
+  lastWasMulti = multi;
 
   document.body.dataset.mtView = multi ? state.view : 'single';
   document.body.dataset.mtCols = multi ? state.columns : 'auto';
@@ -1502,19 +1533,21 @@ export function syncMultiTrackUI() {
     if (headerBtnEl.textContent !== nextText) headerBtnEl.textContent = nextText;
   }
 
+  syncEditModeStrip();
   if (multi) {
     syncTransportStrip();
-    syncEditModeStrip();
     syncJumpPills();
   }
   attachCardTools();
   syncMinimap();
+  syncEditFilterBarMetrics();
 }
 
 export function initializeMultiTrackUX() {
   if (initialized) return;
   initialized = true;
 
+  buildEditFilterBar();
   buildWorkspaceBar();
   buildMinimap();
   initTrackCardInteractions();
@@ -1525,6 +1558,7 @@ export function initializeMultiTrackUX() {
   document.addEventListener('tempochange', () => syncTransportStrip());
   document.addEventListener('playbackstarted', () => syncTransportStrip());
   document.addEventListener('playbackstopped', () => syncTransportStrip());
+  document.addEventListener('editmodechanged', () => syncEditModeStrip());
   document.addEventListener('click', (e) => {
     if (e.target.closest('.rest-button, .accent-button, .beat-edit-btn, .slice-btn')) {
       requestAnimationFrame(syncEditModeStrip);

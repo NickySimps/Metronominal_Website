@@ -476,27 +476,7 @@ function initTrackStatusBar() {
   barDisplay.before(statusBar);
 
   const exitEditModes = () => {
-    let exited = false;
-    if (AppState.isRestMode?.()) {
-      document.querySelector('.rest-button.active')?.click();
-      if (AppState.isRestMode?.()) AppState.setRestMode?.(false);
-      exited = true;
-    }
-    if (AppState.isAccentMode?.()) {
-      document.querySelector('.accent-button.active')?.click();
-      if (AppState.isAccentMode?.()) AppState.setAccentMode?.(false);
-      exited = true;
-    }
-    if (AppState.isSliceMode?.()) {
-      document.querySelector('.slice-btn.active')?.click();
-      if (AppState.isSliceMode?.()) AppState.setSliceMode?.(false);
-      exited = true;
-    }
-    if (document.body.classList.contains('beat-edit-mode')) {
-      document.querySelector('.beat-edit-btn.active')?.click();
-      document.body.classList.remove('beat-edit-mode');
-      exited = true;
-    }
+    const exited = Boolean(TrackController.clearEditModes?.());
     if (exited) syncStatusBar();
     return exited;
   };
@@ -567,6 +547,7 @@ function initTrackStatusBar() {
   });
 
   document.addEventListener('click', () => requestAnimationFrame(syncStatusBar));
+  document.addEventListener('editmodechanged', () => requestAnimationFrame(syncStatusBar));
   AppState.subscribeMusicalMutations?.(() => requestAnimationFrame(syncStatusBar));
   syncStatusBar();
 }

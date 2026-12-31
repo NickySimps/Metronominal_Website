@@ -115,6 +115,7 @@ const StickyControls = {
       StickyControls.elements.container.classList.toggle("sticky-active", floatingControlsAreActive);
       StickyControls.elements.container.toggleAttribute("inert", !floatingControlsAreActive);
       StickyControls.elements.container.setAttribute("aria-hidden", String(!floatingControlsAreActive));
+      document.body.classList.toggle("sticky-playback-active", floatingControlsAreActive);
     };
 
     window.addEventListener("scroll", updateFloatingState, { passive: true });

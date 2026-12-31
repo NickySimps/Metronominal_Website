@@ -788,7 +788,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('#mt-workspace-bar .mt-jump-pill').nth(0)).toHaveClass(/is-selected/);
 
     // 4. Focus (Accordion) mode -> selected track expanded, 3 others folded into slim strips with live controls
-    await page.locator('.mt-view-btn[data-mt-view="focus"]').click();
+    await page.locator('#mt-workspace-bar .mt-view-btn[data-mt-view="focus"]').click();
     await expect(page.locator('body')).toHaveAttribute('data-mt-view', 'focus');
     const focusCheck = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('#all-tracks-wrapper > .track')];
@@ -814,7 +814,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('#all-tracks-wrapper > .track').nth(0)).toHaveClass(/mt-folded/);
 
     // 5. 1-Click Mixer Console -> FLIP animation runs, then all 4 vertical channel strips sit side-by-side
-    await page.locator('.mt-view-btn[data-mt-view="mixer"]').click();
+    await page.locator('#mt-workspace-bar .mt-view-btn[data-mt-view="mixer"]').click();
     await expect(page.locator('body')).toHaveAttribute('data-mt-view', 'mixer');
     const flipAnimCount = await page.evaluate(() =>
       [...document.querySelectorAll('#all-tracks-wrapper > .track')].reduce((n, el) => n + el.getAnimations().length, 0)
@@ -848,7 +848,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('.top-controls-area')).toBeVisible();
 
     // 7. Live Drag-to-Reorder while playing (switch to Focus/Cards, start playback, drag Track 4 to top)
-    await page.locator('.mt-view-btn[data-mt-view="focus"]').click();
+    await page.locator('#mt-workspace-bar .mt-view-btn[data-mt-view="focus"]').click();
     await page.evaluate(async () => {
       const AppState = (await import('./js/appState.js')).default;
       const tracks = AppState.getTracks();
@@ -883,7 +883,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.locator('#start-stop-btn').click();
 
     // 8. Batch 2: Polyrhythm Align view (equal-width stacked beat bars + left spine)
-    await page.locator('.mt-view-btn[data-mt-view="align"]').click();
+    await page.locator('#mt-workspace-bar .mt-view-btn[data-mt-view="align"]').click();
     await expect(page.locator('body')).toHaveAttribute('data-mt-view', 'align');
     await page.waitForTimeout(320);
     const alignCheck = await page.evaluate(() => {
@@ -916,7 +916,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('#mt-workspace-bar .mt-jump-pill').nth(1)).toHaveClass(/is-selected/);
 
     // 10. Batch 2: Filter & Search drawer (/), Auto-fold Muted, and Compare mode (Ctrl+Click pills)
-    await page.locator('.mt-view-btn[data-mt-view="cards"]').click();
+    await page.locator('#mt-workspace-bar .mt-view-btn[data-mt-view="cards"]').click();
     await page.locator('#all-tracks-wrapper > .track').nth(1).locator('.track-mute-btn').click();
     await page.keyboard.press('/');
     await expect(page.locator('.mt-tools-drawer')).toBeVisible();
@@ -941,8 +941,10 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.locator('.mt-autofold-btn').click();
     await page.locator('#all-tracks-wrapper > .track').nth(1).locator('.track-mute-btn').click();
 
-    // 11. Batch 3: Shared Edit-Mode strip, Adaptive Columns, Track Groups + Batch Mute, Banks (5 tracks), Floating Minimap
-    const sharedRest = page.locator('#mt-workspace-bar .mt-edit-btn[data-mt-edit="rest"]');
+    // 11. Batch 3: Global Third Sticky Edit-Mode & Filter bar, Adaptive Columns, Track Groups + Batch Mute, Banks (5 tracks), Floating Minimap
+    await expect(page.locator('.track .rest-button, .track .accent-button, .track .beat-edit-btn, .track .slice-btn')).toHaveCount(0);
+    await expect(page.locator('#mt-minimap-drawer .mt-edit-btn, #mt-minimap-drawer .mt-tools-toggle')).toHaveCount(0);
+    const sharedRest = page.locator('#sticky-edit-filter-bar .mt-edit-btn[data-mt-edit="rest"]');
     await sharedRest.click();
     await expect(sharedRest).toHaveClass(/is-active/);
     await sharedRest.click();
@@ -1018,9 +1020,11 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     const mobileCheck = await page.evaluate(() => {
       const topBar = document.querySelector('.top-controls-area');
       const stickyBar = document.getElementById('sticky-mobile-controls');
+      const editFilterBar = document.getElementById('sticky-edit-filter-bar');
       const mapBtn = document.getElementById('mt-minimap-toggle');
       const topRect = topBar.getBoundingClientRect();
       const stickyRect = stickyBar.getBoundingClientRect();
+      const efRect = editFilterBar.getBoundingClientRect();
       const mapRect = mapBtn.getBoundingClientRect();
       return {
         topPosition: getComputedStyle(topBar).position,
@@ -1028,6 +1032,10 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
         topBottom: Math.round(topRect.bottom),
         stickyActive: stickyBar.classList.contains('sticky-active'),
         stickyTop: Math.round(stickyRect.top),
+        stickyBottom: Math.round(stickyRect.bottom),
+        efPosition: getComputedStyle(editFilterBar).position,
+        efTop: Math.round(efRect.top),
+        efHeight: Math.round(efRect.height),
         mapLeft: Math.round(mapRect.left),
         mapBottom: Math.round(mapRect.bottom),
         vpWidth: window.innerWidth,
@@ -1050,12 +1058,21 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       expect(timingLayout.meter.top).toBeGreaterThanOrEqual(timingLayout.groups[0].bottom - 2);
     }
 
-    // 1. Top share/sync bar stays fixed at top: 0, flush above sticky play/tempo bar
+    // 1. Top share/sync bar stays fixed at top: 0, flush above sticky play/tempo bar,
+    //    and 3rd sticky bar (Beat Edit Modes + Filter) sticks flush directly beneath sticky play/tempo bar!
     expect(mobileCheck.topPosition).toBe('fixed');
     expect(mobileCheck.topTop).toBe(0);
     expect(mobileCheck.topBottom).toBeGreaterThanOrEqual(50);
     expect(mobileCheck.stickyActive).toBe(true);
     expect(Math.abs(mobileCheck.stickyTop - mobileCheck.topBottom)).toBeLessThanOrEqual(3);
+    expect(mobileCheck.efPosition).toBe('sticky');
+    expect(Math.abs(mobileCheck.efTop - mobileCheck.stickyBottom)).toBeLessThanOrEqual(4);
+    expect(mobileCheck.efHeight).toBeGreaterThanOrEqual(34);
+    // Filter drawer opens directly from the 3rd sticky bar while scrolled
+    await page.locator('#sticky-edit-filter-bar .mt-tools-toggle').click();
+    await expect(page.locator('#sticky-edit-filter-bar .mt-tools-drawer')).toBeVisible();
+    await page.locator('#sticky-edit-filter-bar .mt-tools-toggle').click();
+    await expect(page.locator('#sticky-edit-filter-bar .mt-tools-drawer')).toBeHidden();
 
     // 2. Floating Track Map sits in the bottom-left corner and exposes Cards/Focus/Align/Mixer + Edit Modes from any scroll position
     expect(mobileCheck.mapLeft).toBeLessThan(40);
@@ -1211,8 +1228,8 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await gotoReady(page);
 
-    // #1 Inline Slice-Count Quick-Picker via right-click in Slice mode
-    await page.locator('.track .slice-btn').first().click();
+    // #1 Inline Slice-Count Quick-Picker via right-click in Slice mode (from 3rd sticky bar)
+    await page.locator('#sticky-edit-filter-bar .slice-btn').click();
     const beat2 = page.locator('#all-tracks-wrapper > .track').first().locator('.beat-square').nth(1);
     await beat2.click({ button: 'right' });
     await expect(page.locator('#ux-slice-picker')).toBeVisible();
@@ -1231,7 +1248,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(beat2).toHaveAttribute('data-slice-count', '6');
 
     // Exit Slice mode
-    await page.locator('.track .slice-btn').first().click();
+    await page.locator('#sticky-edit-filter-bar .slice-btn').click();
 
     // #6 Collapsed Focus & Align Meter/Slice Metadata Badge
     await page.locator('#add-track-btn').click();
