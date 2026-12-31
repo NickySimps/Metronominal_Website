@@ -128,7 +128,7 @@ body[data-texture-strength="bold"] #surface-texture {
   background-size: var(--surface-card-size, 256px) var(--surface-card-size, 256px);
   background-position: var(--tex-ox, 0px) var(--tex-oy, 0px);
   background-attachment: scroll;
-  opacity: 0.48;
+  opacity: 0.68;
 }
 
 /* Also texture the #theme-menu backdrop itself (without breaking position: absolute) */
@@ -256,9 +256,10 @@ body[data-plate="3dRoom"] #surface-texture {
 ) {
   background-image: var(--surface-btn-texture, var(--surface-texture));
   background-repeat: repeat;
-  background-size: var(--surface-btn-size, 128px) var(--surface-btn-size, 128px);
+  background-size: var(--surface-btn-size, 256px) var(--surface-btn-size, 256px);
   background-position: var(--tex-ox, 0px) var(--tex-oy, 0px);
   background-attachment: scroll;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 /* Lock ONLY the viewport backdrop (#surface-texture) to world (0,0) for themes whose
@@ -274,6 +275,10 @@ body[data-texture-mode="world"] #surface-texture {
 }
 .tap-tempo-btn {
   color: var(--ReadableOnAlt1, var(--TextOnMain)) !important;
+}
+body[data-plate="gundam"] :is(.tempo, .bpm-text, .tempo-text, .measures-container .control-label, .measures-container .stepper-label) {
+  color: #141820 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) !important;
 }
 .song-section-reorder-actions button {
   background: color-mix(in srgb, var(--Background) 86%, var(--Highlight) 14%) !important;
