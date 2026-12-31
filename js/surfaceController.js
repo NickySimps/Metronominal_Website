@@ -24,7 +24,7 @@ export const SURFACES = [
   { id: 'colorblind', label: 'Drafting Vellum', home: 'Colorblind', tileSize: 256, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'comicBook', label: 'Halftone & Hatch', home: 'Comic Book', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'manga', label: 'Washi Screentone', home: 'Manga', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
-  { id: 'arizonaTea', label: 'Brushed Tea Tin', home: 'AriZona', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
+  { id: 'arizonaTea', label: 'Chilled Can & Dew', home: 'AriZona', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
   { id: 'random', label: 'Artist Canvas', home: 'Random', tileSize: 256, cardSize: 256, btnSize: 256, mode: 'piece' },
 ];
 
