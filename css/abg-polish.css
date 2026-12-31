@@ -293,9 +293,10 @@ body[data-texture-mode="world"] #surface-texture {
   background-position: 0 0 !important;
 }
 
-/* When Hello Kitty's GPU WebGL 3D quilt shader is active, hide the static CSS backdrop tile
- * so ONLY the single physically-depressing 3D quilted sheet renders (zero double-mesh ghosting!) */
-body.hk-gl-quilt #surface-texture {
+/* When Hello Kitty's GPU WebGL 3D quilt shader or Spider's GPU skyscraper glass shader is active,
+ * hide the static CSS backdrop tile so ONLY the single live GPU backdrop renders */
+body.hk-gl-quilt #surface-texture,
+body.spider-gl-glass #surface-texture {
   opacity: 0 !important;
 }
 
@@ -4852,32 +4853,10 @@ input[type="range"].ux-thumb-grabbed::-moz-range-thumb {
  * 14. Studio Upgrades Suite (#2, #5, #7, #8, #9, #10, #14-#20)
  * =========================================================================== */
 
-/* #8: Velocity / Accent Micro-Bar inside every active .beat-square */
+/* Beat square positioning for tap-stamp & slice overlays (velocity is already conveyed by
+ * perimeter accent glow/border, ghost scale/opacity, and rest double-border in style.css) */
 .beat-square {
   position: relative;
-}
-.beat-square:not(.rested):not([data-slice-count])::after {
-  content: "";
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 2px;
-  height: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ReadableOnMain, #fff) 72%, var(--Accent, #ffd700) 28%);
-  transform-origin: left center;
-  transform: scaleX(calc(var(--beat-vel, 70%) / 100%));
-  opacity: 0.72;
-  pointer-events: none;
-  transition: transform 120ms ease, opacity 120ms ease;
-}
-.beat-square.accented:not(.rested):not([data-slice-count])::after {
-  height: 4px;
-  background: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
-  opacity: 0.92;
-}
-.beat-square.rested::after {
-  display: none !important;
 }
 
 /* #7: Tap-to-Set Accent Stamp animation */

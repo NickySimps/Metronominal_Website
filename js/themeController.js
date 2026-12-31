@@ -307,9 +307,9 @@ const themes = {
         '--font-family': '"Orbitron", "Inter", sans-serif',
         '--text-shadow': 'none'
     },
-    spiderMan: { // Classic Crimson & Cobalt Webbed Suit
+    spiderMan: { // Spider — Skyscraper Glass, Crimson & Cobalt Suit
         '--Main': '#c41624',
-        '--Background': '#f4f6fa',
+        '--Background': '#d8e7f6',
         '--Accent': '#123c8a',
         '--Highlight': '#d9202e',
         '--Alt1': '#164296',

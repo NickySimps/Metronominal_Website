@@ -321,9 +321,10 @@ const CONSTELLATIONS = [
  *       6: Tuxedo     — ultra-subtle tailored silk-cloth drape wave & fine twill weave + rotating champagne-gold sheen!
  *       7: Pistachio  — calm whole-wall wind-drifting komorebi canopy shadows parting around cursor breeze
  *      11: HelloKitty — 3D plush tufted blush quilt physically depressed & pinched under cursor weight!
+ *      12: Spider     — GPU-powered sunlit Manhattan skyscraper glass curtain-wall facade with cursor specular glint!
  */
 const GPU_FBO_MODES = { pastel: 1, iceCream: 2, manga: 3 };
-const GPU_QUAD_MODES = { synthwave: 1, beach: 2, original: 3, arizonaTea: 5, tuxedo: 6, default: 7, helloKitty: 11 };
+const GPU_QUAD_MODES = { synthwave: 1, beach: 2, original: 3, arizonaTea: 5, tuxedo: 6, default: 7, helloKitty: 11, spiderMan: 12 };
 
 function createStarfieldGL() {
   let glCanvas = document.getElementById('abgStarfieldGL');
@@ -904,6 +905,88 @@ function createStarfieldGL() {
         float a = clamp(max(warpMask * 0.95, translA) * fade, 0.0, exactCloth ? 0.97 : 0.48);
         if (a < 0.004) discard;
         gl_FragColor = vec4(col * a, a);
+      } else if (uMode == 12) {
+        // SPIDER: GPU-powered reflective Manhattan skyscraper glass curtain-wall facade!
+        // 128x128px curtain-wall panes with dark anodized aluminum mullions, floor spandrels,
+        // per-pane micro-tilted sky/cloud/city reflections & real-time pointer sunlight glint.
+        vec2 cssPx = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+        float scrollY = uTide.y;
+        vec2 wPx = vec2(cssPx.x, cssPx.y + scrollY);
+        vec2 paneId = floor(wPx / 128.0);
+        vec2 lp = mod(wPx, 128.0);
+        vec2 paneUv = lp / 128.0;
+
+        // Deterministic per-pane subtle architectural tilt (makes reflections step authentically across panes!)
+        float pSeed = hash(paneId + vec2(17.3, 41.7));
+        vec2 tilt = vec2(pSeed - 0.5, fract(pSeed * 13.7) - 0.5) * 0.055;
+
+        bool inVertMullion = lp.x < 4.5 || lp.x >= 123.5;
+        bool inSpandrel = lp.y < 11.5 || lp.y >= 123.0;
+        bool inTransom = lp.y >= 60.0 && lp.y < 63.0;
+        bool inBevel = (!inVertMullion && !inSpandrel) && (lp.x < 6.0 || lp.x >= 122.0 || lp.y < 13.0 || lp.y >= 121.5);
+
+        vec3 col;
+        if (inVertMullion || inSpandrel) {
+          float brush = vnoise(vec2(wPx.x * 0.12, wPx.y * 0.04)) * 0.07;
+          bool edgeRim = (lp.x >= 3.2 && lp.x < 4.5) || (lp.x >= 123.5 && lp.x < 124.8) || (lp.y >= 10.2 && lp.y < 11.5);
+          bool spRib = inSpandrel && !inVertMullion && lp.y >= 4.0 && lp.y < 6.0;
+          col = vec3(0.16, 0.21, 0.28) + brush;
+          if (edgeRim) col += vec3(0.24, 0.29, 0.36);
+          if (spRib) col += vec3(0.10, 0.13, 0.18);
+          // Subtle pointer specular glint along steel mullions
+          float mDist = length(cssPx - uMouse);
+          col += vec3(0.22, 0.30, 0.42) * exp(-mDist * mDist / 26000.0) * uTide.x;
+        } else if (inTransom) {
+          col = vec3(0.24, 0.30, 0.38);
+        } else {
+          // Sunlit reflective Manhattan glass pane!
+          vec2 skyUv = gl_FragCoord.xy / max(uRes, vec2(1.0)) + tilt;
+          // Crisp azure zenith -> silver-cerulean mid-sky -> warm sunset/city horizon bounce
+          vec3 skyTop = vec3(0.56, 0.74, 0.92);
+          vec3 skyMid = vec3(0.76, 0.86, 0.95);
+          vec3 skyBot = vec3(0.86, 0.88, 0.92);
+          vec3 skyCol = skyUv.y > 0.48
+            ? mix(skyMid, skyTop, smoothstep(0.48, 1.0, skyUv.y))
+            : mix(skyBot, skyMid, smoothstep(0.0, 0.48, skyUv.y));
+
+          // Soft sunlit clouds reflected in the curtain-wall glass
+          float cl = vnoise(skyUv * vec2(4.2, 3.0) + vec2(1.7, 0.4)) * 0.65
+                   + vnoise(skyUv * vec2(9.5, 6.8) + vec2(3.1, 2.2)) * 0.35;
+          float cloudMask = smoothstep(0.48, 0.82, cl);
+          skyCol = mix(skyCol, vec3(0.97, 0.99, 1.0), cloudMask * 0.52);
+
+          // Adjacent Manhattan skyscraper silhouette reflected in lower glass bands
+          float bldgCol = floor(skyUv.x * 11.0 + pSeed * 0.35);
+          float bldgH = 0.14 + hash(vec2(bldgCol, 9.1)) * 0.30;
+          float inRefTower = step(skyUv.y, bldgH);
+          vec3 towerGlass = vec3(0.54, 0.64, 0.77) + 0.05 * step(0.5, fract(skyUv.y * 42.0));
+          skyCol = mix(skyCol, towerGlass, inRefTower * 0.34);
+
+          // Subtle architectural interior depth (upper ceiling slab + faint Venetian blinds)
+          float py = (lp.y - 11.5) / 111.5;
+          float ceilingShade = smoothstep(0.32, 0.0, py) * 0.16;
+          float blinds = step(0.82, fract(lp.y / 6.0)) * smoothstep(0.56, 0.05, py) * 0.045;
+          skyCol -= vec3(ceilingShade + blinds) * vec3(0.85, 0.90, 1.0);
+
+          // Crisp diagonal glass specular reflection streaks
+          float diag = fract(skyUv.x * 1.35 + (1.0 - skyUv.y) * 0.85 + pSeed * 0.18);
+          float streak = exp(-pow((diag - 0.30) * 14.0, 2.0)) * 0.24
+                       + exp(-pow((diag - 0.68) * 19.0, 2.0)) * 0.16;
+          skyCol += vec3(0.95, 0.98, 1.0) * streak;
+
+          // Real-time GPU pointer sun-glint sweeping across the glass panes (0 when cursor idle)
+          vec2 toM = (cssPx - uMouse) / max(uRes.y, 1.0);
+          float glintBand = exp(-pow((toM.x * 0.85 + toM.y * 0.55) * 6.5, 2.0)) * exp(-dot(toM, toM) * 4.5);
+          skyCol += vec3(0.98, 0.99, 1.0) * glintBand * 0.34 * uTide.x;
+
+          // Inner glass gasket shadow & metallic bezel rim
+          float edgeD = min(min(paneUv.x - 0.035, 0.965 - paneUv.x), min(paneUv.y - 0.09, 0.96 - paneUv.y));
+          skyCol -= smoothstep(0.045, 0.0, edgeD) * 0.11;
+          if (inBevel) skyCol = mix(skyCol, vec3(0.92, 0.96, 1.0), 0.45);
+          col = clamp(skyCol, 0.0, 1.0);
+        }
+        float a = clamp(0.92 * fade, 0.0, 0.94);
+        gl_FragColor = vec4(col * a, a);
       } else {
         discard;
       }
@@ -1413,7 +1496,7 @@ function createStarfieldGL() {
       const mode = GPU_QUAD_MODES[skin];
       if (!mode) return false;
       const active =
-        fade > 0.005 || mode === 5 || mode === 7 || mode === 11 ||
+        fade > 0.005 || mode === 5 || mode === 7 || mode === 11 || mode === 12 ||
         (mode === 1 && tideVec && tideVec[3] > 0.005) ||
         (mode === 6 && tideVec && tideVec[2] > 0.004) ||
         (mode === 2 && tideVec && (tideVec[0] > 0.004 || tideVec[1] > 0.004));
@@ -1598,6 +1681,59 @@ export function initCursorFX() {
   // AriZona: reactive cylindrical aluminum-can sheen physics
   const azCan = { x: 0.5, targetX: 0.5, slope: 0.14, targetSlope: 0.14, react: 0, phase: 0 };
   const hexCells = new Map();// Original: cascading hex Leyline cells
+  // Spider: dynamic thrown spider webs & sticky mullion web-splats across skyscraper glass windows
+  const spideyWebs = [];     // { ox, oy, tx, ty, sag, shoot, life, maxLife, thick, bridges: [...] }
+  const spideySplats = [];   // { x, y, r, legs: [...], life, maxLife }
+  let spideyDistAccum = 0;
+
+  function pickSkyscraperAnchor(x, y, dirAngle, spreadRad = 1.15) {
+    const a = dirAngle + (Math.random() - 0.5) * spreadRad;
+    const dist = 115 + Math.random() * 165;
+    let tx = x + Math.cos(a) * dist;
+    let ty = y + Math.sin(a) * dist;
+    // Snap 70% of web throws onto actual 128px skyscraper window mullions for physical realism!
+    if (Math.random() < 0.72) {
+      const scrollY = (window.scrollY || 0) * 0.12;
+      tx = Math.round(tx / 128) * 128 + (Math.random() - 0.5) * 8;
+      ty = Math.round((ty + scrollY) / 128) * 128 - scrollY + (Math.random() - 0.5) * 8;
+    }
+    tx = Math.max(8, Math.min(W - 8, tx));
+    ty = Math.max(8, Math.min(H - 8, ty));
+    return { tx, ty };
+  }
+
+  function addSpideySplat(x, y, scale = 1) {
+    const legs = [];
+    const count = 5 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      legs.push({ ang, len: (7 + Math.random() * 11) * scale });
+    }
+    spideySplats.push({ x, y, r: (3.2 + Math.random() * 2.2) * scale, legs, life: 1, maxLife: 1 });
+    if (spideySplats.length > 34) spideySplats.shift();
+  }
+
+  function throwSpiderWeb(ox, oy, tx, ty, thick = 1.35) {
+    const sag = 8 + Math.random() * 18;
+    const strand = { ox, oy, tx, ty, sag, shoot: 0.08, life: 1, thick };
+    spideyWebs.push(strand);
+    addSpideySplat(tx, ty, thick > 1.5 ? 1.15 : 0.85);
+    if (spideyWebs.length > 34) spideyWebs.shift();
+  }
+
+  function spawnSpideyClickBurst(x, y) {
+    if (fxMode() === 'off' || skinId() !== 'spiderMan') return;
+    addSpideySplat(x, y, 1.35);
+    const spokes = 6;
+    const baseA = Math.random() * Math.PI * 2;
+    for (let i = 0; i < spokes; i++) {
+      const ang = baseA + (i / spokes) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+      const { tx, ty } = pickSkyscraperAnchor(x, y, ang, 0.3);
+      throwSpiderWeb(x, y, tx, ty, 1.65);
+    }
+    ripples.push({ x, y, r: 10, maxR: 74, col: '#c41624', spideySense: true, life: 0.9 });
+    kick();
+  }
   const petals = [];         // AriZona / Pistachio / Tuxedo / Hello Kitty dynamic particles
   const ribbonPts = [];      // Hello Kitty: trailing blush silk ribbon
   const ripples = [];        // AriZona / Beach / Tuxedo expanding ripples
@@ -2014,18 +2150,22 @@ export function initCursorFX() {
       if (Math.random() < 0.28) {
         ripples.push({ x, y, r: 8, maxR: 86 + Math.random() * 34, col: '#ff8c1a', oct: true, life: 1 });
       }
-    } else if (skin === 'spiderMan' && speed > 1.8) {
-      // Spider-Man dynamic web-strand filaments snapping to nearby anchor points + Spider-Sense sparks
-      if (Math.random() < 0.55) {
-        const ax = Math.round((x + (Math.random() - 0.5) * 180) / 64) * 64;
-        const ay = Math.round((y + (Math.random() - 0.5) * 180) / 64) * 64;
-        petals.push({
-          kind: 'webStrand', x, y, vx: ax, vy: ay,
-          rot: Math.random() * Math.PI * 2, vr: 0, s: speed > 12 ? 1 : 0, life: 1,
-        });
+    } else if (skin === 'spiderMan' && speed > 1.2) {
+      // Spider: dynamically throw sticky silk webs across the skyscraper window facade as you move!
+      spideyDistAccum += speed;
+      if (spideyDistAccum >= 44) {
+        spideyDistAccum = 0;
+        const shots = speed > 18 ? 2 : 1;
+        for (let k = 0; k < shots; k++) {
+          const castAngle = k === 0
+            ? angle + (Math.random() > 0.5 ? 0.55 : -0.55)
+            : angle + Math.PI + (Math.random() - 0.5) * 1.1;
+          const { tx, ty } = pickSkyscraperAnchor(x, y, castAngle, 1.2);
+          throwSpiderWeb(x, y, tx, ty, speed > 14 ? 1.55 : 1.25);
+        }
       }
-      if (speed > 10 && Math.random() < 0.35) {
-        ripples.push({ x, y, r: 10, maxR: 62, col: '#c41624', spideySense: true, life: 0.85 });
+      if (speed > 16 && Math.random() < 0.25) {
+        ripples.push({ x, y, r: 10, maxR: 58, col: '#c41624', spideySense: true, life: 0.8 });
       }
     } else if (skin === 'default' && speed > 2) {
       // Pistachio: breeze-stirred dappled sunlight + leaf-shadow flecks
@@ -2136,12 +2276,14 @@ export function initCursorFX() {
       else { starGL?.releaseFbos(); starGL?.clear(); }
       for (const h of fudeHairs) h.init = false;
       petals.length = 0; ribbonPts.length = 0; ripples.length = 0;
+      spideyWebs.length = 0; spideySplats.length = 0; spideyDistAccum = 0;
       servo.active = false;
       if (ctxHadContent) { ctx.clearRect(0, 0, W, H); ctxHadContent = false; }
     }
 
     if (mode === 'off') {
       document.body.classList.remove('hk-gl-quilt');
+      document.body.classList.remove('spider-gl-glass');
       pendingMove = false; pendingDx = 0; pendingDy = 0;
       if (ctxHadContent) { ctx.clearRect(0, 0, W, H); ctxHadContent = false; }
       starGL?.clear();
@@ -2149,6 +2291,7 @@ export function initCursorFX() {
     }
 
     document.body.classList.toggle('hk-gl-quilt', Boolean(starGL) && skin === 'helloKitty');
+    document.body.classList.toggle('spider-gl-glass', Boolean(starGL) && skin === 'spiderMan');
 
     if (pendingMove) {
       const dx = pendingDx, dy = pendingDy;
@@ -2165,7 +2308,8 @@ export function initCursorFX() {
       (skin === 'manga' && (inkStrokes.length > 0 || inkBleeds.length > 0 || inkDrops.length > 0)) ||
       (skin === 'pastel' && waterPools.length > 0) ||
       (skin === 'original' && hexCells.size > 0) ||
-      ((skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty' || skin === 'nierAutomata' || skin === 'evangelion01' || skin === 'spiderMan') &&
+      (skin === 'spiderMan' && (spideyWebs.length > 0 || spideySplats.length > 0 || ripples.length > 0)) ||
+      ((skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty' || skin === 'nierAutomata' || skin === 'evangelion01') &&
         (petals.length > 0 || ripples.length > 0 || ribbonPts.length > 1 || hexCells.size > 0 || (skin === 'nierAutomata' && qFadeSmooth > 0.04)));
     if (ctxHadContent || need2D) {
       ctx.clearRect(0, 0, W, H);
@@ -2306,11 +2450,15 @@ export function initCursorFX() {
         }
       }
     } else if (starGL && GPU_QUAD_MODES[skin]) {
-      const baseFade = (skin === 'helloKitty' || skin === 'arizonaTea' || skin === 'tuxedo')
+      const baseFade = (skin === 'helloKitty' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'spiderMan')
         ? themeIntro
         : Math.min(1, Math.max(qFadeSmooth, audioPlaying && (skin === 'default' || skin === 'synthwave') ? 0.35 + audioBoost : 0) * themeIntro);
       const qx = skin === 'beach' ? tide.focusX * W : (fxX >= 0 ? fxX : W * 0.5);
       const qy = fxY >= 0 ? fxY : H * 0.5;
+      if (skin === 'spiderMan') {
+        const scrollPx = (window.scrollY || 0) * 0.12;
+        quadVec = [qFadeSmooth, scrollPx, audioBoost, 0];
+      }
       starGL.renderThemeQuad(skin, now * 0.001, qx, qy, baseFade, quadVec, tuxAngle);
       if (qFadeSmooth > 0.005 && skin !== 'helloKitty' && skin !== 'arizonaTea' && skin !== 'tuxedo') keepRunning = true;
     } else if (starGL && skin !== 'dark') {
@@ -3035,6 +3183,139 @@ export function initCursorFX() {
         ctx.restore();
       }
     } else if (skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty' || skin === 'nierAutomata' || skin === 'evangelion01' || skin === 'spiderMan') {
+      // Spider: dynamic thrown spider webs + auto-woven catenary cross-strands + sticky mullion splats!
+      if (skin === 'spiderMan' && (spideyWebs.length > 0 || spideySplats.length > 0)) {
+        const beatTaut = audioPlaying ? audioBoost * 4.5 : 0;
+        // 1. Advance web shoot & decay
+        for (let i = spideyWebs.length - 1; i >= 0; i--) {
+          const w = spideyWebs[i];
+          if (w.shoot < 1) w.shoot = Math.min(1, w.shoot + 0.19);
+          w.life -= 0.0046; // lingers ~3.6s across skyscraper windows
+          if (w.life <= 0) spideyWebs.splice(i, 1);
+          else keepRunning = true;
+        }
+        for (let i = spideySplats.length - 1; i >= 0; i--) {
+          const sp = spideySplats[i];
+          sp.life -= 0.0048;
+          if (sp.life <= 0) spideySplats.splice(i, 1);
+          else keepRunning = true;
+        }
+
+        // Helper to evaluate a point along a sagging thrown silk strand at parameter t in [0,1]
+        const strandPt = (w, t) => {
+          const ex = w.ox + (w.tx - w.ox) * w.shoot;
+          const ey = w.oy + (w.ty - w.oy) * w.shoot;
+          const sagNow = Math.max(2, w.sag * w.shoot - beatTaut);
+          const cx = (w.ox + ex) * 0.5;
+          const cy = (w.oy + ey) * 0.5 + sagNow;
+          const u = 1 - t;
+          return {
+            x: u * u * w.ox + 2 * u * t * cx + t * t * ex,
+            y: u * u * w.oy + 2 * u * t * cy + t * t * ey,
+          };
+        };
+
+        // 2. Auto-woven catenary cross-strands connecting nearby thrown silk lines into real spider webs!
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < spideyWebs.length; i++) {
+          const a = spideyWebs[i];
+          if (a.shoot < 0.75) continue;
+          let links = 0;
+          for (let j = i + 1; j < spideyWebs.length && links < 2; j++) {
+            const b = spideyWebs[j];
+            if (b.shoot < 0.75) continue;
+            const dOrig = Math.hypot(a.ox - b.ox, a.oy - b.oy);
+            const dTip = Math.hypot(a.tx - b.tx, a.ty - b.ty);
+            if (dOrig > 140 && dTip > 220) continue;
+            if (dTip < 22) continue;
+            links++;
+            const alpha = Math.min(a.life, b.life) * 0.62;
+            const rings = dOrig < 40 ? [0.28, 0.54, 0.8] : [0.4, 0.72];
+            for (const t of rings) {
+              const p1 = strandPt(a, t);
+              const p2 = strandPt(b, t);
+              const midX = (p1.x + p2.x) * 0.5;
+              const midY = (p1.y + p2.y) * 0.5 + Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.14;
+              // Soft glass drop-shadow
+              ctx.strokeStyle = `rgba(12, 26, 52, ${(alpha * 0.34).toFixed(3)})`;
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(p1.x + 2.5, p1.y + 3.5);
+              ctx.quadraticCurveTo(midX + 2.5, midY + 3.5, p2.x + 2.5, p2.y + 3.5);
+              ctx.stroke();
+              // Pearl-white silk cross-strand
+              ctx.strokeStyle = `rgba(248, 252, 255, ${(alpha * 0.92).toFixed(3)})`;
+              ctx.lineWidth = 1.05;
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.quadraticCurveTo(midX, midY, p2.x, p2.y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // 3. Primary thrown silk zip-strands with crisp glass shadow + glowing pearl-white silk core
+        for (const w of spideyWebs) {
+          const ex = w.ox + (w.tx - w.ox) * w.shoot;
+          const ey = w.oy + (w.ty - w.oy) * w.shoot;
+          const sagNow = Math.max(2, w.sag * w.shoot - beatTaut);
+          const cx = (w.ox + ex) * 0.5;
+          const cy = (w.oy + ey) * 0.5 + sagNow;
+          const alpha = Math.min(1, w.life * 1.15);
+
+          // Cast shadow on skyscraper window pane
+          ctx.strokeStyle = `rgba(10, 22, 46, ${(alpha * 0.34).toFixed(3)})`;
+          ctx.lineWidth = w.thick + 1.4;
+          ctx.beginPath();
+          ctx.moveTo(w.ox + 3, w.oy + 4);
+          ctx.quadraticCurveTo(cx + 3, cy + 4, ex + 3, ey + 4);
+          ctx.stroke();
+
+          // Outer cool-silver silk sheen
+          ctx.strokeStyle = `rgba(218, 234, 255, ${(alpha * 0.78).toFixed(3)})`;
+          ctx.lineWidth = w.thick + 0.9;
+          ctx.beginPath();
+          ctx.moveTo(w.ox, w.oy);
+          ctx.quadraticCurveTo(cx, cy, ex, ey);
+          ctx.stroke();
+
+          // Bright pure-white silk filament core
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(alpha * 0.96).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.9, w.thick * 0.75);
+          ctx.beginPath();
+          ctx.moveTo(w.ox, w.oy);
+          ctx.quadraticCurveTo(cx, cy, ex, ey);
+          ctx.stroke();
+        }
+
+        // 4. Sticky multi-pronged web-splat impact nodes anchored to mullions & glass
+        for (const sp of spideySplats) {
+          const alpha = Math.min(1, sp.life * 1.1);
+          ctx.strokeStyle = `rgba(12, 24, 48, ${(alpha * 0.28).toFixed(3)})`;
+          ctx.lineWidth = 1.6;
+          for (const leg of sp.legs) {
+            ctx.beginPath();
+            ctx.moveTo(sp.x + 2, sp.y + 3);
+            ctx.lineTo(sp.x + Math.cos(leg.ang) * leg.len + 2, sp.y + Math.sin(leg.ang) * leg.len + 3);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(alpha * 0.9).toFixed(3)})`;
+          ctx.lineWidth = 1.2;
+          for (const leg of sp.legs) {
+            ctx.beginPath();
+            ctx.moveTo(sp.x, sp.y);
+            ctx.lineTo(sp.x + Math.cos(leg.ang) * leg.len, sp.y + Math.sin(leg.ang) * leg.len);
+            ctx.stroke();
+          }
+          ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.92).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // NieR: Automata precision YoRHa crosshair reticle tracking cursor gently
       if (skin === 'nierAutomata' && qFadeSmooth > 0.04 && fxPos.init) {
         keepRunning = true;
@@ -3257,7 +3538,7 @@ export function initCursorFX() {
     if (document.hidden && raf) {
       cancelAnimationFrame(raf);
       raf = 0;
-    } else if (!document.hidden && ['dark', 'helloKitty', 'arizonaTea'].includes(skinId())) {
+    } else if (!document.hidden && ['dark', 'helloKitty', 'arizonaTea', 'spiderMan'].includes(skinId())) {
       kick();
     }
   });
@@ -3284,6 +3565,7 @@ export function initCursorFX() {
     pointerInside = true;
     lastMoveTime = now;
     spawnSynthPulse(x, y);
+    spawnSpideyClickBurst(x, y);
     // Gentle tap-down impulse so even a single tap spawns watercolor/ink/cream/hex/constellation/cloth feedback
     pendingDx = 5.5;
     pendingDy = 3.8;
@@ -3355,6 +3637,7 @@ export function initCursorFX() {
       if (e.pointerType !== 'touch') {
         visualBus.publishPointerClick(e.clientX, e.clientY, W, H);
         spawnSynthPulse(e.clientX, e.clientY);
+        spawnSpideyClickBurst(e.clientX, e.clientY);
         return;
       }
       if (now - lastTouchEvtTs < 80) return; // already handled by TouchEvent
