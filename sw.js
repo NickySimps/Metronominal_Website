@@ -1,4 +1,4 @@
-const CACHE_NAME = 'metronominal-v239';
+const CACHE_NAME = 'metronominal-v240';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
