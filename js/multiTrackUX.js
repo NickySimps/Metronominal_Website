@@ -82,8 +82,9 @@ let minimapShellEl = null;
 let minimapToggleEl = null;
 let minimapDrawerEl = null;
 let minimapListEl = null;
-let minimapUndoBtnEl = null;
-let minimapRedoBtnEl = null;
+let stickyUndoBtnEl = null;
+let stickyRedoBtnEl = null;
+let stickyAddTrackBtnEl = null;
 let minimapCompactBtnEl = null;
 let minimapSlotsEl = null;
 let mobileCompactCards = false;
@@ -557,6 +558,11 @@ function buildEditFilterBar() {
         <button type="button" class="sticky-edit-btn mt-edit-btn slice-btn" data-mt-edit="slice" aria-pressed="false" aria-label="Toggle Slice mode" title="Slice a beat into glitch stutters"><span class="control-icon" aria-hidden="true">⫽</span><span class="mode-label">Slice</span></button>
       </div>
       <button type="button" class="mt-tools-toggle" aria-expanded="false" aria-label="Filter tracks" title="Filter, Columns, Groups, Banks & Compare (/)"><span class="control-icon" aria-hidden="true">⚙</span><span class="mode-label">Filter</span><span class="mt-filter-count" hidden></span></button>
+      <div class="sticky-history-group" role="group" aria-label="Undo and Redo">
+        <button type="button" id="sticky-undo-btn" class="sticky-util-btn sticky-undo-btn" aria-label="Undo last edit" title="Undo (Ctrl+Z)" disabled><span class="control-icon" aria-hidden="true">↶</span></button>
+        <button type="button" id="sticky-redo-btn" class="sticky-util-btn sticky-redo-btn" aria-label="Redo edit" title="Redo (Ctrl+Y)" disabled><span class="control-icon" aria-hidden="true">↷</span></button>
+      </div>
+      <button type="button" id="sticky-add-track-btn" class="sticky-util-btn sticky-add-track-btn" aria-label="Add track" title="Add new track"><span class="control-icon" aria-hidden="true">＋</span><span class="mode-label">Track</span></button>
     </div>
     <div class="mt-tools-drawer" hidden>
       <input type="search" class="mt-search-input" placeholder="Search tracks, groups, sounds…" aria-label="Filter tracks by name, group, or sound" />
@@ -602,6 +608,9 @@ function buildEditFilterBar() {
 
   editFilterBarEl = efBar;
   toolsBtnEl = efBar.querySelector('.mt-tools-toggle');
+  stickyUndoBtnEl = efBar.querySelector('#sticky-undo-btn');
+  stickyRedoBtnEl = efBar.querySelector('#sticky-redo-btn');
+  stickyAddTrackBtnEl = efBar.querySelector('#sticky-add-track-btn');
   toolsDrawerEl = efBar.querySelector('.mt-tools-drawer');
   searchInputEl = efBar.querySelector('.mt-search-input');
   filterStatusEl = efBar.querySelector('.mt-filter-status');
@@ -626,6 +635,26 @@ function buildEditFilterBar() {
   });
 
   toolsBtnEl.addEventListener('click', () => setToolsDrawerOpen(!state.toolsOpen));
+
+  stickyUndoBtnEl.addEventListener('click', () => { triggerUndo(); });
+  stickyRedoBtnEl.addEventListener('click', () => { triggerRedo(); });
+  stickyAddTrackBtnEl.addEventListener('click', () => {
+    document.getElementById('add-track-btn')?.click();
+  });
+
+  const syncStickyHistory = (st) => {
+    if (!st) return;
+    if (stickyUndoBtnEl) {
+      stickyUndoBtnEl.disabled = !st.canUndo;
+      stickyUndoBtnEl.title = st.undoCount ? `Undo (${st.undoCount} available · Ctrl+Z)` : 'Undo (Ctrl+Z)';
+    }
+    if (stickyRedoBtnEl) {
+      stickyRedoBtnEl.disabled = !st.canRedo;
+      stickyRedoBtnEl.title = st.redoCount ? `Redo (${st.redoCount} available · Ctrl+Y)` : 'Redo (Ctrl+Y)';
+    }
+  };
+  document.addEventListener('edithistorystate', (e) => syncStickyHistory(e.detail));
+  syncStickyHistory(getHistoryState());
 
   searchInputEl.addEventListener('input', () => {
     animateLayoutFLIP(() => {
@@ -824,9 +853,6 @@ function buildMinimap() {
       <div class="mt-minimap-header">
         <span class="mt-minimap-title">Map</span>
         <div class="mt-minimap-header-actions">
-          <button type="button" class="mt-mm-hist-btn mt-mm-undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
-          <button type="button" class="mt-mm-hist-btn mt-mm-redo" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>↷</button>
-          <button type="button" class="mt-mm-add-btn" aria-label="Add track" title="Add new track">+ Track</button>
           <button type="button" class="mt-minimap-close" aria-label="Close minimap">✕</button>
         </div>
       </div>
@@ -854,8 +880,6 @@ function buildMinimap() {
   minimapToggleEl = shell.querySelector('#mt-minimap-toggle');
   minimapDrawerEl = shell.querySelector('#mt-minimap-drawer');
   minimapListEl = shell.querySelector('.mt-minimap-list');
-  minimapUndoBtnEl = shell.querySelector('.mt-mm-undo');
-  minimapRedoBtnEl = shell.querySelector('.mt-mm-redo');
   minimapCompactBtnEl = shell.querySelector('.mt-mm-compact-btn');
   minimapSlotsEl = shell.querySelector('.mt-mm-slots');
 
@@ -863,17 +887,6 @@ function buildMinimap() {
     viewButtons.push(btn);
     btn.addEventListener('click', () => setMultiTrackView(btn.dataset.mtView));
   });
-
-  minimapUndoBtnEl.addEventListener('click', () => { triggerUndo(); });
-  minimapRedoBtnEl.addEventListener('click', () => { triggerRedo(); });
-
-  const syncMapHistory = (st) => {
-    if (!st) return;
-    if (minimapUndoBtnEl) minimapUndoBtnEl.disabled = !st.canUndo;
-    if (minimapRedoBtnEl) minimapRedoBtnEl.disabled = !st.canRedo;
-  };
-  document.addEventListener('edithistorystate', (e) => syncMapHistory(e.detail));
-  syncMapHistory(getHistoryState());
 
   minimapCompactBtnEl.addEventListener('click', () => {
     mobileCompactCards = !mobileCompactCards;
@@ -891,10 +904,6 @@ function buildMinimap() {
     DOM.presetSlotSelect.value = slotVal;
     DOM.presetSlotSelect.dispatchEvent(new Event('change', { bubbles: true }));
     syncMinimapSlots();
-  });
-
-  shell.querySelector('.mt-mm-add-btn').addEventListener('click', () => {
-    document.getElementById('add-track-btn')?.click();
   });
 
   minimapToggleEl.addEventListener('click', () => {

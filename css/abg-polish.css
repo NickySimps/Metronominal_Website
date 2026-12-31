@@ -265,6 +265,7 @@ body[data-plate="3dRoom"] #surface-texture {
   .mt-mm-compact-btn,
   .ux-slice-opt,
   .ux-history-btn,
+  .sticky-util-btn,
   #personal-monitoring button,
   #rehearsal-tools-panel button
 ) {
@@ -332,6 +333,7 @@ body[data-plate="beach"] :is(
   .mt-mm-add-btn,
   .mt-play-btn:not(.is-playing),
   .mt-edit-btn.is-active,
+  .sticky-add-track-btn,
   .mt-pin-btn:not(.is-pinned),
   .mt-drag-handle,
   .mt-collapse-btn,
@@ -462,6 +464,7 @@ body[data-texture-strength="off"] :is(
   .mt-mm-compact-btn,
   .ux-slice-opt,
   .ux-history-btn,
+  .sticky-util-btn,
   #personal-monitoring button,
   #rehearsal-tools-panel button
 ) {
@@ -2374,6 +2377,65 @@ body[data-track-count="1"] .mt-minimap-shell {
   display: none !important;
 }
 
+.sticky-history-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: var(--BorderRadius, 8px);
+  background: color-mix(in srgb, var(--ReadableOnBackground, #000) 9%, transparent);
+  flex: 0 0 auto;
+}
+
+.sticky-util-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+.sticky-util-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.sticky-undo-btn,
+.sticky-redo-btn {
+  min-width: 32px;
+  padding: 0 6px;
+  font-size: 1rem;
+}
+
+.sticky-util-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.sticky-add-track-btn {
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+  border-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+}
+
+.sticky-add-track-btn:hover {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+}
+
 .sticky-edit-filter-bar .mt-tools-drawer {
   max-height: 52vh;
   overflow-y: auto;
@@ -2387,10 +2449,16 @@ body[data-track-count="1"] .mt-minimap-shell {
   }
 
   body[data-track-count="1"] .sticky-edit-btn,
-  body[data-track-count="1"] .sticky-edit-filter-bar .mt-tools-toggle {
+  body[data-track-count="1"] .sticky-edit-filter-bar .mt-tools-toggle,
+  body[data-track-count="1"] .sticky-util-btn {
     height: 26px !important;
     min-height: 26px !important;
     font-size: 0.74rem !important;
+  }
+
+  body[data-track-count="1"] .sticky-undo-btn,
+  body[data-track-count="1"] .sticky-redo-btn {
+    font-size: 0.92rem !important;
   }
 }
 
@@ -2466,30 +2534,42 @@ body[data-track-count="1"] .mt-minimap-shell {
   }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 560px) {
   .sticky-ef-primary {
     display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
     gap: 4px;
+    align-items: center;
+  }
+
+  .sticky-history-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    min-width: 0;
   }
 
   .sticky-edit-btn .mode-label,
-  .sticky-edit-filter-bar .mt-tools-toggle .mode-label {
+  .sticky-edit-filter-bar .mt-tools-toggle .mode-label,
+  .sticky-add-track-btn .mode-label {
     display: none !important;
   }
 
   .sticky-edit-btn,
-  .sticky-edit-filter-bar .mt-tools-toggle {
+  .sticky-edit-filter-bar .mt-tools-toggle,
+  .sticky-util-btn {
     width: 100% !important;
+    min-width: 0 !important;
     height: 34px !important;
     min-height: 34px !important;
-    padding: 0 4px !important;
-    gap: 3px;
+    padding: 0 2px !important;
+    gap: 2px;
   }
 
   .sticky-edit-btn .control-icon,
-  .sticky-edit-filter-bar .mt-tools-toggle .control-icon {
-    font-size: 1.08rem !important;
+  .sticky-edit-filter-bar .mt-tools-toggle .control-icon,
+  .sticky-util-btn .control-icon {
+    font-size: 1.06rem !important;
     line-height: 1 !important;
   }
 }

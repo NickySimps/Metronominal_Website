@@ -948,7 +948,10 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .track-solo-btn')).toHaveCount(1);
     await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .random-btn')).toHaveCount(1);
     await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .random-btn .control-icon')).toHaveText('?');
-    await expect(page.locator('#mt-minimap-drawer .mt-edit-btn, #mt-minimap-drawer .mt-tools-toggle')).toHaveCount(0);
+    await expect(page.locator('#mt-minimap-drawer .mt-edit-btn, #mt-minimap-drawer .mt-tools-toggle, #mt-minimap-drawer .mt-mm-undo, #mt-minimap-drawer .mt-mm-redo, #mt-minimap-drawer .mt-mm-add-btn')).toHaveCount(0);
+    await expect(page.locator('#sticky-edit-filter-bar #sticky-undo-btn')).toBeVisible();
+    await expect(page.locator('#sticky-edit-filter-bar #sticky-redo-btn')).toBeVisible();
+    await expect(page.locator('#sticky-edit-filter-bar #sticky-add-track-btn')).toBeVisible();
     const sharedRest = page.locator('#sticky-edit-filter-bar .mt-edit-btn[data-mt-edit="rest"]');
     await sharedRest.click();
     await expect(sharedRest).toHaveClass(/is-active/);
@@ -1242,21 +1245,25 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('#ux-slice-picker')).toBeHidden();
     await expect(beat2).toHaveAttribute('data-slice-count', '6');
 
-    // #2 Global Undo / Redo Pill in Top Bar works end-to-end
+    // #2 Global Undo / Redo in Top Bar & Third Sticky Bar work end-to-end
     const topUndo = page.locator('#ux-top-undo-btn');
     const topRedo = page.locator('#ux-top-redo-btn');
+    const stickyUndo = page.locator('#sticky-undo-btn');
+    const stickyRedo = page.locator('#sticky-redo-btn');
     await expect(topUndo).toBeEnabled();
-    await topUndo.click();
+    await expect(stickyUndo).toBeEnabled();
+    await stickyUndo.click();
     await expect(beat2).not.toHaveAttribute('data-slice-count', '6');
     await expect(topRedo).toBeEnabled();
-    await topRedo.click();
+    await expect(stickyRedo).toBeEnabled();
+    await stickyRedo.click();
     await expect(beat2).toHaveAttribute('data-slice-count', '6');
 
     // Exit Slice mode
     await page.locator('#sticky-edit-filter-bar .slice-btn').click();
 
-    // #6 Collapsed Focus & Align Meter/Slice Metadata Badge
-    await page.locator('#add-track-btn').click();
+    // #6 Collapsed Focus & Align Meter/Slice Metadata Badge (added via 3rd sticky +Track button)
+    await page.locator('#sticky-add-track-btn').click();
     await expect(page.locator('#all-tracks-wrapper > .track')).toHaveCount(2);
     await page.locator('#mt-workspace-bar .mt-view-btn[data-mt-view="focus"]').click();
     const track1Meta = page.locator('#all-tracks-wrapper > .track').first().locator('.mt-track-meta-badge');
