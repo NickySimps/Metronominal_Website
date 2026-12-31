@@ -98,7 +98,7 @@ const themes = {
         '--Highlight': '#66ccff', // Light Blue
         '--Alt1': '#fdfd96', // Pale Yellow (Nose/Flower center)
         '--Alt2': '#ff6699', // Deeper Pink
-        '--TextOnMain': '#ffffff',
+        '--TextOnMain': '#421029', // Deep berry-rose ink on pale Hello Kitty pink (>10:1 contrast)
         '--TextPrimary': 'hsl(0, 0.00%, 0.00%)',
         '--TextSecondary': '#555555',
         '--SubdivisionBeatColor': '#ff4500', // OrangeRed for non-highlighted beat square (high contrast)

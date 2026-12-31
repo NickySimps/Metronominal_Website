@@ -641,8 +641,9 @@ function createStarfieldGL() {
       }
 
       if (uMode == 11) {
-        // Hello Kitty: soft, airy 64.0px orthogonal light pastel plaid cloth gently depressed under cursor weight!
-        // Pixel-locked 1:1 to assets/textures/helloKitty.png (exact 64px plaid repeat) with zero clashing diamonds.
+        // Hello Kitty: puffy 3D diagonal tufted blush-satin quilt physically depressed & pinched under cursor weight!
+        // Pixel-locked 1:1 to exact 64.0px world diagonal diamond lattice in assets/textures/helloKitty.png
+        // while cards & buttons wear kawaii light pastel plaid!
         vec2 qPos = uTide.xy;
         float depth = uTide.z;
         float rad = max(48.0, uTide.w);
@@ -650,36 +651,47 @@ function createStarfieldGL() {
         float d2 = dot(dv, dv);
         float inv2R2 = 1.0 / (2.0 * rad * rad);
         float gauss = exp(-d2 * inv2R2);
+        // Plush memory-foam pillow depression + soft puffed outer rim
         float dent = gauss * depth;
-        float bulge = exp(-pow((length(dv) - rad * 1.38) / (rad * 0.56), 2.0)) * depth * 0.14;
+        float bulge = exp(-pow((length(dv) - rad * 1.42) / (rad * 0.58), 2.0)) * depth * 0.16;
 
-        // Plaid stripes gently pull inward into the soft fabric depression
+        // Quilted diagonal seams gently pinch inward into the depression (locked to exact 64px world lattice!)
         vec2 dir = dv / max(1.0, length(dv));
-        vec2 wpx = px + dir * dent * 14.0;
+        vec2 wpx = px + dir * dent * 17.0;
 
-        // Exact 64.0px orthogonal light plaid matching assets/textures/helloKitty.png!
-        vec2 p = fract(wpx / 64.0);
-        float bandX = step(p.x, 0.48);
-        float bandY = step(p.y, 0.48);
-        float pinLight = max(step(abs(p.x - 0.24), 0.022), step(abs(p.y - 0.24), 0.022));
-        float pinDark  = max(step(abs(p.x - 0.74), 0.018), step(abs(p.y - 0.74), 0.018));
+        // Exact 64.0px diagonal diamond quilt period: rot = ((x+y)/64, (x-y)/64) — identical to helloKitty.png!
+        vec2 rot = vec2(wpx.x + wpx.y, wpx.x - wpx.y) / 64.0;
+        vec2 f = fract(rot) - 0.5;
+        vec2 af = abs(f);
+        float pillow = max(0.0, (0.5 - af.x) * (0.5 - af.y) * 4.0);
+        pillow = pow(pillow, 0.52);
+        float seam = smoothstep(0.460, 0.496, max(af.x, af.y));
+        float stitchDash = step(0.45, fract((af.x > af.y ? f.y : f.x) * 12.0));
+        float tuft = smoothstep(0.16, 0.0, length(af - vec2(0.5)));
 
-        // Soft analytical normal of the concave cursor fabric depression
-        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 140.0;
-        vec3 N = normalize(vec3(dentGrad.x, dentGrad.y, 1.0));
+        // Puffy 3D normal combining plump convex diamond pillow + concave cursor depression
+        vec2 qGrad = vec2(sign(f.x) * (0.5 - af.y), sign(f.y) * (0.5 - af.x)) * 1.15;
+        vec2 qGradScreen = vec2(qGrad.x + qGrad.y, qGrad.x - qGrad.y) * 0.7071;
+        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 170.0;
+        vec3 N = normalize(vec3(qGradScreen.x + dentGrad.x, qGradScreen.y + dentGrad.y, 0.92));
         vec3 L = normalize(vec3(-0.55, -0.62, 0.82));
         float diff = dot(N, L);
-        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 10.0);
+        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 12.0);
+        float fresnel = pow(clamp(1.0 - N.z, 0.0, 1.0), 2.2) * (0.36 + dent * 0.46);
 
-        vec3 baseCloth = mix(vec3(1.00, 0.96, 0.98), vec3(0.99, 0.84, 0.90), clamp((bandX + bandY) * 0.45, 0.0, 0.9));
-        baseCloth = mix(baseCloth, vec3(1.00, 1.00, 1.00), pinLight * 0.55);
-        baseCloth = mix(baseCloth, vec3(0.92, 0.62, 0.75), pinDark * 0.40);
+        float ao = 1.0 - dent * 0.25 - seam * 0.10 - tuft * 0.16 + bulge * 0.20;
+        vec3 shadeCol = vec3(0.87, 0.57, 0.70); // soft dusty-rose quilted shadow
+        vec3 midCol   = vec3(1.00, 0.92, 0.96); // warm blush satin
+        vec3 hiCol    = vec3(1.00, 0.99, 1.00); // plump pearl satin highlight
 
-        vec3 col = baseCloth * clamp(0.84 + diff * 0.24 - dent * 0.16 + bulge * 0.14, 0.72, 1.06);
-        col += vec3(1.0, 0.98, 1.0) * (spec * 0.26 + bulge * 0.18);
+        vec3 col = mix(shadeCol, midCol, clamp(0.56 + diff * 0.40, 0.0, 1.0));
+        col = mix(col, hiCol, clamp(spec * 0.48 + fresnel * 0.30 + bulge * 0.36, 0.0, 1.0));
+        col *= clamp(ao, 0.72, 1.08);
+        col = mix(col, vec3(0.94, 0.64, 0.76), seam * stitchDash * 0.28);
 
-        // Ultra-subtle outside cursor so the crisp light plaid background shines through cleanly
-        float localVis = clamp((dent * 0.46 + bulge * 0.24), 0.0, 0.50) * smoothstep(0.0, 1.0, uFade);
+        // Soft ambient puffiness across the whole backdrop, ramping smoothly where the cursor presses in!
+        float cursorZone = clamp(dent * 0.60 + bulge * 0.34, 0.0, 0.66);
+        float localVis = clamp(0.08 + cursorZone + seam * 0.07 * (0.35 + dent) + tuft * 0.09 * (0.35 + dent), 0.0, 0.68) * smoothstep(0.0, 1.0, uFade);
         if (localVis < 0.004) discard;
         gl_FragColor = vec4(col * localVis, localVis);
         return;
