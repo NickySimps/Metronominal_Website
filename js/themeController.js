@@ -92,22 +92,22 @@ const themes = {
         '--text-shadow': '1px 1px 0px var(--Alt2)' // Added text shadow
     },
     helloKitty: {
-        '--Main': '#ffcbe5', // Hello Kitty Pink
-        '--Background': '#ffffff', // White
-        '--Accent': '#ff3366', // Brighter Pink/Red for accents
-        '--Highlight': '#66ccff', // Light Blue
-        '--Alt1': '#fdfd96', // Pale Yellow (Nose/Flower center)
-        '--Alt2': '#ff6699', // Deeper Pink
-        '--TextOnMain': '#421029', // Deep berry-rose ink on pale Hello Kitty pink (>10:1 contrast)
-        '--TextPrimary': 'hsl(0, 0.00%, 0.00%)',
-        '--TextSecondary': '#555555',
+        '--Main': '#ffaad5', // Vibrant Kawaii Hello Kitty Pink
+        '--Background': '#ffdce9', // Soft Plush Blush Pink
+        '--Accent': '#ff3366', // Bright Cherry Ribbon Pink/Red
+        '--Highlight': '#66ccff', // Candy Sky Blue
+        '--Alt1': '#ffeb70', // Sunny Buttercup Yellow (Nose/Bow accent)
+        '--Alt2': '#ff5c99', // Deeper Berry Pink
+        '--TextOnMain': '#3d0e24', // Deep berry-rose ink on Hello Kitty pink (>10:1 contrast)
+        '--TextPrimary': '#330c1f', // Rich berry-charcoal on blush pink (>11:1 contrast)
+        '--TextSecondary': '#6b2847', // Warm plum-rose secondary
         '--SubdivisionBeatColor': '#ff4500', // OrangeRed for non-highlighted beat square (high contrast)
         '--HighlightedBeatColor': '#ff007f', // Rose for highlighted beat square (high contrast)
-        '--ActiveBarBackground': 'rgba(255, 153, 204, 0.5)', // Hello Kitty Pink with transparency
+        '--ActiveBarBackground': 'rgba(255, 136, 196, 0.55)', // Hello Kitty Pink with transparency
         '--BorderColor': 'transparent', // Set to transparent for flat look
         '--BorderRadius': '15px', // Cute and rounded
         '--font-family': '"Handlee", cursive',
-        '--text-shadow': '1px 1px 2px var(--Alt2)' // Added text shadow
+        '--text-shadow': '0 1px 1px rgba(255, 240, 248, 0.65)' // Crisp readable edge on blush pink
     },
     beach: {
         '--Main': '#0077be', // Ocean Blue

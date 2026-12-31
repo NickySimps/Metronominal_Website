@@ -641,59 +641,65 @@ function createStarfieldGL() {
       }
 
       if (uMode == 11) {
-        // Hello Kitty: puffy 3D diagonal tufted blush-satin quilt physically depressed & pinched under cursor weight!
-        // Pixel-locked 1:1 to exact 64.0px world diagonal diamond lattice in assets/textures/helloKitty.png
-        // while cards & buttons wear kawaii light pastel plaid!
+        // Hello Kitty: SINGLE-LAYER full-opaque puffy 3D diagonal blush-pink quilted satin sheet
+        // that physically depresses, bows inward & puffs around its rim under cursor weight!
+        // (Zero double-mesh ghosting because #surface-texture hides while this shader owns the quilt!)
         vec2 qPos = uTide.xy;
         float depth = uTide.z;
-        float rad = max(48.0, uTide.w);
+        float rad = max(56.0, uTide.w);
         vec2 dv = px - qPos;
         float d2 = dot(dv, dv);
         float inv2R2 = 1.0 / (2.0 * rad * rad);
         float gauss = exp(-d2 * inv2R2);
-        // Plush memory-foam pillow depression + soft puffed outer rim
+        // Deep plush memory-foam cushion depression + soft displaced outer puff rim
         float dent = gauss * depth;
-        float bulge = exp(-pow((length(dv) - rad * 1.42) / (rad * 0.58), 2.0)) * depth * 0.16;
+        float bulge = exp(-pow((length(dv) - rad * 1.44) / (rad * 0.56), 2.0)) * depth * 0.22;
 
-        // Quilted diagonal seams gently pinch inward into the depression (locked to exact 64px world lattice!)
+        // Physically pull the entire quilted satin mesh inward into the depression bowl!
         vec2 dir = dv / max(1.0, length(dv));
-        vec2 wpx = px + dir * dent * 17.0;
+        vec2 wpx = px + dir * dent * 24.0;
 
-        // Exact 64.0px diagonal diamond quilt period: rot = ((x+y)/64, (x-y)/64) — identical to helloKitty.png!
+        // 64.0px diagonal diamond quilt lattice (puffy pillows + stitched seams + tufted dimples)
         vec2 rot = vec2(wpx.x + wpx.y, wpx.x - wpx.y) / 64.0;
         vec2 f = fract(rot) - 0.5;
         vec2 af = abs(f);
         float pillow = max(0.0, (0.5 - af.x) * (0.5 - af.y) * 4.0);
-        pillow = pow(pillow, 0.52);
+        pillow = pow(pillow, 0.50);
+        float crease = smoothstep(0.34, 0.495, max(af.x, af.y));
         float seam = smoothstep(0.460, 0.496, max(af.x, af.y));
         float stitchDash = step(0.45, fract((af.x > af.y ? f.y : f.x) * 12.0));
-        float tuft = smoothstep(0.16, 0.0, length(af - vec2(0.5)));
+        float tuft = smoothstep(0.17, 0.0, length(af - vec2(0.5)));
 
-        // Puffy 3D normal combining plump convex diamond pillow + concave cursor depression
-        vec2 qGrad = vec2(sign(f.x) * (0.5 - af.y), sign(f.y) * (0.5 - af.x)) * 1.15;
+        // Subtle silky satin weave micro-luster
+        float satin = 0.5 + 0.5 * sin(wpx.x * 1.57) * cos(wpx.y * 1.57);
+
+        // 3D analytical normal combining plump convex pillow domes + real concave cursor weight bowl
+        vec2 qGrad = vec2(sign(f.x) * (0.5 - af.y), sign(f.y) * (0.5 - af.x)) * 1.25;
         vec2 qGradScreen = vec2(qGrad.x + qGrad.y, qGrad.x - qGrad.y) * 0.7071;
-        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 170.0;
-        vec3 N = normalize(vec3(qGradScreen.x + dentGrad.x, qGradScreen.y + dentGrad.y, 0.92));
-        vec3 L = normalize(vec3(-0.55, -0.62, 0.82));
+        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 210.0;
+        vec3 N = normalize(vec3(qGradScreen.x + dentGrad.x, qGradScreen.y + dentGrad.y, 0.88));
+        vec3 L = normalize(vec3(-0.52, -0.62, 0.84));
         float diff = dot(N, L);
-        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 12.0);
-        float fresnel = pow(clamp(1.0 - N.z, 0.0, 1.0), 2.2) * (0.36 + dent * 0.46);
+        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 14.0);
+        float fresnel = pow(clamp(1.0 - N.z, 0.0, 1.0), 2.1) * (0.34 + dent * 0.48);
 
-        float ao = 1.0 - dent * 0.25 - seam * 0.10 - tuft * 0.16 + bulge * 0.20;
-        vec3 shadeCol = vec3(0.87, 0.57, 0.70); // soft dusty-rose quilted shadow
-        vec3 midCol   = vec3(1.00, 0.92, 0.96); // warm blush satin
-        vec3 hiCol    = vec3(1.00, 0.99, 1.00); // plump pearl satin highlight
+        // Rich, warm, unmistakable Hello Kitty blush-pink plush satin palette!
+        float ao = 1.0 - dent * 0.22 - crease * 0.08 - seam * 0.11 - tuft * 0.18 + bulge * 0.16;
+        vec3 shadeCol = vec3(0.91, 0.56, 0.72); // rosy berry-blush crease shadow
+        vec3 midCol   = vec3(1.00, 0.84, 0.91); // luscious Hello Kitty blush pink!
+        vec3 hiCol    = vec3(1.00, 0.96, 0.98); // plump pearlescent blush-silk puff!
 
-        vec3 col = mix(shadeCol, midCol, clamp(0.56 + diff * 0.40, 0.0, 1.0));
-        col = mix(col, hiCol, clamp(spec * 0.48 + fresnel * 0.30 + bulge * 0.36, 0.0, 1.0));
-        col *= clamp(ao, 0.72, 1.08);
-        col = mix(col, vec3(0.94, 0.64, 0.76), seam * stitchDash * 0.28);
+        vec3 col = mix(shadeCol, midCol, clamp(0.54 + diff * 0.44 + pillow * 0.14, 0.0, 1.0));
+        col = mix(col, hiCol, clamp(spec * 0.52 + fresnel * 0.26 + bulge * 0.34 + satin * 0.03, 0.0, 1.0));
+        col *= clamp(ao, 0.74, 1.06);
+        col = mix(col, vec3(0.93, 0.44, 0.65), seam * stitchDash * 0.42);
+        // Tiny pearl-pink button sheen right at the center of each quilted tuft dimple
+        float tuftPearl = smoothstep(0.055, 0.0, length(af - vec2(0.5)));
+        col = mix(col, vec3(1.0, 0.94, 0.97), tuftPearl * 0.55);
 
-        // Soft ambient puffiness across the whole backdrop, ramping smoothly where the cursor presses in!
-        float cursorZone = clamp(dent * 0.60 + bulge * 0.34, 0.0, 0.66);
-        float localVis = clamp(0.08 + cursorZone + seam * 0.07 * (0.35 + dent) + tuft * 0.09 * (0.35 + dent), 0.0, 0.68) * smoothstep(0.0, 1.0, uFade);
-        if (localVis < 0.004) discard;
-        gl_FragColor = vec4(col * localVis, localVis);
+        float alpha = smoothstep(0.0, 1.0, uFade);
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(col * alpha, alpha);
         return;
       }
 
@@ -2015,11 +2021,19 @@ export function initCursorFX() {
       if (!quilt.init) { quilt.x = x; quilt.y = y; quilt.init = true; }
       // Pressing slowly or resting sinks slightly deeper like real weight on a plush quilt!
       quilt.targetDepth = Math.min(1.0, 0.72 + Math.max(0, 1 - speed / 28) * 0.28);
-      if (speed > 10 && Math.random() < 0.24) {
+      if (speed > 2.2 && Math.random() < 0.56) {
+        const spCols = ['#ff2e88', '#ffd22b', '#38c4ff', '#ffffff'];
         petals.push({
-          kind: 'sparkle', x: x + (Math.random() - 0.5) * 30, y: y + (Math.random() - 0.5) * 30,
-          vx: (Math.random() - 0.5) * 0.4, vy: -0.45 - Math.random() * 0.3,
-          rot: 0, vr: 0.04, s: 3.8 + Math.random() * 3.0, life: 1,
+          kind: 'sparkle',
+          x: x + (Math.random() - 0.5) * 36,
+          y: y + (Math.random() - 0.5) * 36,
+          vx: (Math.random() - 0.5) * 0.7,
+          vy: -0.55 - Math.random() * 0.55,
+          rot: Math.random() * Math.PI * 0.5,
+          vr: 0.035 + Math.random() * 0.03,
+          s: 6.8 + Math.random() * 6.5,
+          col: spCols[Math.floor(Math.random() * spCols.length)],
+          life: 1,
         });
       }
     } else if (skin === 'dark') {
@@ -2095,11 +2109,14 @@ export function initCursorFX() {
     }
 
     if (mode === 'off') {
+      document.body.classList.remove('hk-gl-quilt');
       pendingMove = false; pendingDx = 0; pendingDy = 0;
       if (ctxHadContent) { ctx.clearRect(0, 0, W, H); ctxHadContent = false; }
       starGL?.clear();
       return;
     }
+
+    document.body.classList.toggle('hk-gl-quilt', Boolean(starGL) && skin === 'helloKitty');
 
     if (pendingMove) {
       const dx = pendingDx, dy = pendingDy;
@@ -3055,11 +3072,23 @@ export function initCursorFX() {
           ctx.fillStyle = `rgba(232, 189, 104, ${(0.65 * pAlpha).toFixed(3)})`;
           ctx.fillRect(-p.s, -p.s, p.s * 2, p.s * 2);
         } else {
-          ctx.fillStyle = `rgba(255, 232, 245, ${(0.75 * pAlpha).toFixed(3)})`;
+          // Vivid twinkling kawaii 4-point sparkles with crisp rose-pink halo so they shine on blush satin!
+          const twinkle = 0.72 + 0.28 * Math.sin(now * 0.018 + p.x * 0.2);
+          const sz = p.s * (0.75 + 0.25 * twinkle);
+          ctx.globalAlpha = Math.min(1, pAlpha * 0.96);
+          ctx.fillStyle = p.col || '#ffffff';
+          ctx.strokeStyle = 'rgba(255, 58, 138, 0.82)';
+          ctx.lineWidth = 1.15;
           ctx.beginPath();
-          ctx.moveTo(0, -p.s); ctx.quadraticCurveTo(0, 0, p.s, 0);
-          ctx.quadraticCurveTo(0, 0, 0, p.s); ctx.quadraticCurveTo(0, 0, -p.s, 0);
-          ctx.quadraticCurveTo(0, 0, 0, -p.s); ctx.fill();
+          ctx.moveTo(0, -sz); ctx.quadraticCurveTo(0, 0, sz, 0);
+          ctx.quadraticCurveTo(0, 0, 0, sz); ctx.quadraticCurveTo(0, 0, -sz, 0);
+          ctx.quadraticCurveTo(0, 0, 0, -sz);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Tiny bright white core twinkle dot
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(0, 0, Math.max(1.2, sz * 0.18), 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }

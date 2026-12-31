@@ -269,6 +269,12 @@ body[data-texture-mode="world"] #surface-texture {
   background-position: 0 0 !important;
 }
 
+/* When Hello Kitty's GPU WebGL 3D quilt shader is active, hide the static CSS backdrop tile
+ * so ONLY the single physically-depressing 3D quilted sheet renders (zero double-mesh ghosting!) */
+body.hk-gl-quilt #surface-texture {
+  opacity: 0 !important;
+}
+
 /* Solid, opaque control cards & interactive buttons — no button or interactable should appear transparent */
 .control-card-group {
   background: color-mix(in srgb, var(--Background) 92%, var(--Main) 8%) !important;
