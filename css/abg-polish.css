@@ -125,9 +125,10 @@ body[data-texture-strength="bold"] #surface-texture {
   border-radius: inherit;
   background-image: var(--surface-card-texture, var(--surface-texture));
   background-repeat: repeat;
-  background-size: var(--surface-card-size, 512px) var(--surface-card-size, 512px);
+  background-size: var(--surface-card-size, 256px) var(--surface-card-size, 256px);
   background-position: var(--tex-ox, 0px) var(--tex-oy, 0px);
-  opacity: 0.72;
+  background-attachment: scroll;
+  opacity: 0.48;
 }
 
 /* Also texture the #theme-menu backdrop itself (without breaking position: absolute) */
@@ -255,100 +256,27 @@ body[data-plate="3dRoom"] #surface-texture {
 ) {
   background-image: var(--surface-btn-texture, var(--surface-texture));
   background-repeat: repeat;
-  background-size: var(--surface-btn-size, 256px) var(--surface-btn-size, 256px);
+  background-size: var(--surface-btn-size, 128px) var(--surface-btn-size, 128px);
   background-position: var(--tex-ox, 0px) var(--tex-oy, 0px);
+  background-attachment: scroll;
 }
 
-/* World-space continuous alignment for assembled/woven/printed themes (Gundam armor wear crossing plates,
- * Hello Kitty exact 64px cloth locked 1:1 with cursor shader, Synthwave scanlines, Comic/Manga halftones, Tuxedo twill) */
+/* Lock ONLY the viewport backdrop (#surface-texture) to world (0,0) for themes whose
+ * cursor shader aligns directly to the backdrop grid (Hello Kitty 64px plaid, Ice Cream 64px waffle).
+ * NEVER apply background-attachment: fixed to buttons or cards — that creates a fake transparent cutout illusion! */
 body[data-texture-mode="world"] #surface-texture {
   background-position: 0 0 !important;
 }
 
-/* Preserve rich toasted golden waffle-cone saturation (overlay/soft-light prevents grayscale desaturation!) */
-body[data-plate="iceCream"] #surface-texture {
-  mix-blend-mode: overlay;
+/* Solid, opaque control cards & interactive buttons — no button or interactable should appear transparent */
+.control-card-group {
+  background: color-mix(in srgb, var(--Background) 92%, var(--Main) 8%) !important;
 }
-body[data-plate="iceCream"] :is(
-  .top-controls-area,
-  .sticky-mobile-controls,
-  .mt-workspace-bar,
-  .mt-minimap-drawer,
-  .global-app-controls,
-  .control-card-group,
-  .track,
-  .bar-display-container,
-  #personal-monitoring,
-  #rehearsal-tools-panel,
-  .song-mode-panel,
-  .modal-content
-)::after {
-  mix-blend-mode: soft-light;
+.tap-tempo-btn {
+  color: var(--ReadableOnAlt1, var(--TextOnMain)) !important;
 }
-
-body[data-texture-mode="world"] :is(
-  .top-controls-area,
-  .sticky-mobile-controls,
-  .mt-workspace-bar,
-  .mt-minimap-drawer,
-  .global-app-controls,
-  .control-card-group,
-  .track,
-  .bar-display-container,
-  #personal-monitoring,
-  #rehearsal-tools-panel,
-  .song-mode-panel,
-  .modal-content
-)::after,
-body[data-texture-mode="world"] :is(
-  .top-controls-area button,
-  .preset-action-buttons button,
-  .start-stop-btn,
-  .adjust-tempo,
-  .track-controls > button,
-  .track-action-row button,
-  .sound-label,
-  .sound-selector-trigger,
-  .mode-buttons-col button,
-  #add-track-btn,
-  .adjust-measure-length,
-  .adjust-bar-length,
-  .song-mode-button,
-  #ab-loop-toggle-btn,
-  #theme-menu-toggle,
-  .theme-menu button,
-  .sticky-btn,
-  .sticky-play-btn,
-  .beat-square,
-  .ux-meter-btn,
-  .ux-mini-pill,
-  .ux-mix-clear-btn,
-  .ux-edit-exit-btn,
-  .mt-play-btn,
-  .mt-bpm-step,
-  .mt-edit-btn,
-  .mt-jump-pill,
-  .mt-view-btn,
-  .mt-tools-toggle,
-  .mt-header-toggle,
-  .mt-filter-btn,
-  .mt-col-btn,
-  .mt-group-action-btn,
-  .mt-banks-btn,
-  .mt-bank-tab,
-  .mt-autofold-btn,
-  .mt-compare-btn,
-  .mt-compare-clear-btn,
-  .mt-group-btn,
-  .mt-pin-btn,
-  .mt-drag-handle,
-  .mt-collapse-btn,
-  .mt-minimap-toggle,
-  .mt-minimap-row,
-  .mt-mm-btn
-) {
-  background-attachment: fixed;
-  background-position: 0 0 !important;
+.song-section-reorder-actions button {
+  background: color-mix(in srgb, var(--Background) 86%, var(--Highlight) 14%) !important;
 }
 
 body[data-texture="none"] :is(
@@ -1960,8 +1888,8 @@ body[data-track-count="1"] .mt-minimap-shell {
 }
 
 .mt-filter-btn {
-  border-color: transparent;
-  background: transparent;
+  border-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 18%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 86%, var(--Highlight, #ddd) 14%);
   color: var(--ReadableOnBackground, var(--TextPrimary));
 }
 
@@ -2039,7 +1967,7 @@ body[data-track-count="1"] .mt-minimap-shell {
   gap: 4px;
   padding: 2px 5px;
   border-radius: var(--BorderRadius, 8px);
-  background: color-mix(in srgb, var(--Highlight, #eee) 75%, transparent);
+  background: var(--Highlight, #eee);
   color: var(--ReadableOnHighlight, var(--ReadableOnBackground, #000));
 }
 
@@ -2052,8 +1980,8 @@ body[data-track-count="1"] .mt-minimap-shell {
   margin: 0;
   border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 22%, transparent);
   border-radius: var(--BorderRadius, 6px);
-  background: transparent;
-  color: inherit;
+  background: color-mix(in srgb, var(--Background, #fff) 84%, var(--Main, #888) 16%);
+  color: var(--ReadableOnBackground, inherit);
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
@@ -2177,8 +2105,8 @@ body[data-track-count="1"] .mt-minimap-shell {
   padding: 2px 10px;
   margin: 0;
   border-radius: var(--BorderRadius, 6px);
-  border: 1px solid transparent;
-  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 18%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 86%, var(--Highlight, #ddd) 14%);
   color: var(--ReadableOnBackground, var(--TextPrimary));
   font-size: 0.78rem;
   font-weight: 700;
@@ -2235,7 +2163,7 @@ body:not([data-track-count="1"]) .track-controls > .track-name {
   justify-content: center;
   border-radius: var(--BorderRadius, 6px);
   border: 1px solid color-mix(in srgb, var(--ReadableOnAccent, #000) 28%, transparent);
-  background: color-mix(in srgb, var(--Background, #fff) 28%, transparent) !important;
+  background: color-mix(in srgb, var(--Accent, var(--Highlight)) 74%, var(--Background, #fff) 26%) !important;
   color: var(--ReadableOnAccent, var(--TextPrimary)) !important;
   font-size: 0.7rem;
   font-weight: 800;
@@ -2281,7 +2209,7 @@ body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mt-group-btn {
   justify-content: center;
   border-radius: var(--BorderRadius, 6px);
   border: 1px solid color-mix(in srgb, var(--ReadableOnAccent, #000) 28%, transparent);
-  background: color-mix(in srgb, var(--Background, #fff) 28%, transparent) !important;
+  background: color-mix(in srgb, var(--Accent, var(--Highlight)) 74%, var(--Background, #fff) 26%) !important;
   color: var(--ReadableOnAccent, var(--TextPrimary)) !important;
   font-size: 0.82rem;
   font-weight: 800;
@@ -3129,9 +3057,9 @@ body:not(.mt-header-collapsed) .tempo-container {
   min-height: 26px;
   padding: 0;
   margin: 0;
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 18%, transparent);
   border-radius: var(--BorderRadius, 6px);
-  background: transparent;
+  background: color-mix(in srgb, var(--Background, #fff) 86%, var(--Highlight, #ddd) 14%);
   color: var(--ReadableOnBackground, var(--TextPrimary));
   font-size: 0.78rem;
   font-weight: 800;
@@ -3314,9 +3242,9 @@ body:not(.mt-header-collapsed) .tempo-container {
   min-height: 22px;
   padding: 0;
   margin: 0;
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 20%, transparent);
   border-radius: 50%;
-  background: transparent;
+  background: color-mix(in srgb, var(--Background, #fff) 82%, var(--Highlight, #ddd) 18%);
   color: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -3382,8 +3310,8 @@ body:not(.mt-header-collapsed) .tempo-container {
   margin: 0;
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-  background: transparent;
-  color: inherit;
+  background: color-mix(in srgb, var(--Background, #fff) 82%, var(--Main, #888) 18%);
+  color: var(--ReadableOnBackground, inherit);
   font-size: 0.65rem;
   font-weight: 800;
   line-height: 1;

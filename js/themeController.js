@@ -80,9 +80,9 @@ const themes = {
         '--Highlight': '#0050a0', // Gundam Yellow (Gold)
         '--Alt1': '#4a4a4a', // Dark Gray (Inner Frame/Details)
         '--Alt2': '#d04000', // Orange-Red (Thrusters/Accents)
-        '--TextOnMain': '#ffffff', // White
-        '--TextPrimary': '#fffff1', // Dark Gray
-        '--TextSecondary': '#555555', // Medium Gray
+        '--TextOnMain': '#141820', // Crisp Gunmetal Dark text on Gundam Yellow (#ffd700)
+        '--TextPrimary': '#141820', // Crisp Gunmetal Dark text on Light Gray (#e8e8e8)
+        '--TextSecondary': '#2d3542', // Slate Charcoal secondary text
         '--SubdivisionBeatColor': '#ff4500', // OrangeRed for non-highlighted beat square (high contrast)
         '--HighlightedBeatColor': '#37ff48', // Deep Sky Blue for highlighted beat square (high contrast)
         '--ActiveBarBackground': 'rgba(0, 80, 160, 0.5)', // Gundam Blue with transparency
@@ -129,21 +129,21 @@ const themes = {
     },
     iceCream: {
         '--Main': '#ffc0cb', // Strawberry Pink
-        '--Background': '#dea55c', // Warm Golden Toasted Waffle Cone
+        '--Background': '#eed2a4', // Soft Warm Golden Waffle Cone (high-contrast & readable)
         '--Accent': '#add8e6', // Pastel Blue (Blueberry/Mint)
         '--Highlight': '#ff69b4', // Hot Pink (Cherry/Raspberry swirl)
-        '--Alt1': '#a94b14', // Deep Caramelized Waffle Glaze
+        '--Alt1': '#b5561a', // Caramelized Waffle Glaze
         '--Alt2': '#fff3c4', // Vanilla Custard Cream
-        '--TextOnMain': '#2b1206', // Deep Espresso Chocolate on strawberry
-        '--TextPrimary': '#2b1206', // Deep Espresso Chocolate on waffle cone
-        '--TextSecondary': '#47210c', // Rich Milk Chocolate
+        '--TextOnMain': '#2d1408', // Deep Espresso Chocolate on strawberry
+        '--TextPrimary': '#2d1408', // Deep Espresso Chocolate on waffle cone (>10:1 contrast)
+        '--TextSecondary': '#52270f', // Warm Milk Chocolate (>6.5:1 contrast)
         '--SubdivisionBeatColor': '#add8e6', // Blueberry Mint beat square
         '--HighlightedBeatColor': '#32cd32', // Lime Sherbet highlighted beat square
-        '--ActiveBarBackground': 'rgba(169, 75, 20, 0.74)', // Toasted Caramel bar highlight
+        '--ActiveBarBackground': 'rgba(181, 86, 26, 0.72)', // Toasted Caramel bar highlight
         '--BorderColor': 'transparent', // Set to transparent for flat look
         '--BorderRadius': '25px', // Scoopy and round
         '--font-family': '"Bubblegum Sans", cursive',
-        '--text-shadow': '0 1px 2px rgba(255, 238, 204, 0.55)' // Crisp readable glow on waffle cone
+        '--text-shadow': '0 1px 0 rgba(255, 248, 232, 0.55)' // Crisp readable edge on waffle cone
     },
     tuxedo: { // Replaces Black
         '--Main': '#1a1a1a', // Very Dark Gray

@@ -1122,25 +1122,58 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('#all-tracks-wrapper > .track').nth(0).locator('.measures-container')).toHaveClass(/showing/);
     await expect(page.locator('#all-tracks-wrapper > .track').nth(1)).not.toHaveClass(/selected/);
 
-    // 3. Gundam & Hello Kitty: continuous world-space alignment (background-attachment: fixed at 0 0)
+    // 3. Buttons & beat squares stay opaque with local scroll-attached textures (never fake-transparent fixed cutouts!)
+    //    while world-aligned backdrops (Hello Kitty 64px plaid, Ice Cream 64px waffle) lock #surface-texture at (0, 0).
     await page.locator('#theme-menu-toggle').click();
-    for (const theme of ['gundam', 'helloKitty']) {
+    for (const theme of ['gundam', 'helloKitty', 'iceCream']) {
       await page.locator(`#theme-menu button[data-theme="${theme}"]`).click();
-      const worldCheck = await page.evaluate(() => {
+      const texCheck = await page.evaluate(() => {
         const beat = document.querySelector('#all-tracks-wrapper .beat-square');
+        const btn = document.querySelector('#mt-workspace-bar .mt-view-btn');
+        const bgEl = document.getElementById('surface-texture');
         const bs = getComputedStyle(beat);
+        const btnStyle = getComputedStyle(btn);
         return {
           mode: document.body.dataset.textureMode,
-          bg: bs.backgroundImage,
-          attach: bs.backgroundAttachment,
-          pos: bs.backgroundPosition,
+          beatBg: bs.backgroundImage,
+          beatAttach: bs.backgroundAttachment,
+          btnAttach: btnStyle.backgroundAttachment,
+          btnBgColor: btnStyle.backgroundColor,
+          backdropPos: getComputedStyle(bgEl).backgroundPosition,
         };
       });
-      expect(worldCheck.mode).toBe('world');
-      expect(worldCheck.bg).toContain(`assets/textures/${theme}_btn.png`);
-      expect(worldCheck.attach).toBe('fixed');
-      expect(worldCheck.pos).toMatch(/^(0px 0px|0% 0%)$/);
+      expect(texCheck.beatBg).toContain(`assets/textures/${theme}_btn.png`);
+      expect(texCheck.beatAttach).toBe('scroll');
+      expect(texCheck.btnAttach).toBe('scroll');
+      expect(texCheck.btnBgColor).not.toBe('rgba(0, 0, 0, 0)');
+      if (theme === 'helloKitty' || theme === 'iceCream') {
+        expect(texCheck.mode).toBe('world');
+        expect(texCheck.backdropPos).toMatch(/^(0px 0px|0% 0%)$/);
+      }
     }
+
+    // 4. Dark sky parallax scrolls with page and reveals new constellations below the fold
+    await page.locator('#theme-menu button[data-theme="dark"]').click();
+    await page.keyboard.press('Escape');
+    for (let i = 0; i < 4; i++) await page.locator('#add-track-btn').click();
+    await page.waitForTimeout(350);
+    const beforeScroll = await page.evaluate(() => {
+      const gl = document.getElementById('abgStarfieldGL');
+      return { vis: gl?.dataset.visibleConstellations || '', scroll: gl?.dataset.skyScroll || '0' };
+    });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(450);
+    const afterScroll = await page.evaluate(() => {
+      const gl = document.getElementById('abgStarfieldGL');
+      return { vis: gl?.dataset.visibleConstellations || '', scroll: gl?.dataset.skyScroll || '0', y: window.scrollY };
+    });
+    if (afterScroll.y > 200 && beforeScroll.vis) {
+      expect(Number(afterScroll.scroll)).toBeGreaterThan(Number(beforeScroll.scroll));
+      expect(afterScroll.vis).not.toBe(beforeScroll.vis);
+    }
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('#theme-menu-toggle').click();
     await page.locator('#theme-menu button[data-theme="default"]').click();
     await page.keyboard.press('Escape');
     expect(pageErrors).toEqual([]);

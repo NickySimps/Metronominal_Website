@@ -247,9 +247,12 @@ export function initScrollFX(texEl = document.getElementById('surface-texture') 
   scrollContainer?.addEventListener('scroll', onScroll, { passive: true });
 }
 
-/* 14 Real Astronomical Constellations mapped cleanly across the viewport (relative positions, real asterisms & spectral colors) */
+/* 24 Real Astronomical Constellations distributed across a 3-viewport vertical celestial vault (SKY_PAGES = 3.0).
+ * Scrolling the page glides Dark's sky in multi-layer parallax, revealing new constellations below the fold! */
 // Spectral classes: 0=O/B blue-white, 1=A/F white, 2=G cream, 3=K/M amber-red supergiant
+const DARK_SKY_PAGES = 3.0;
 const CONSTELLATIONS = [
+  // --- Band 0 (y = 0.06..0.92 — top of page) ---
   // 0. Orion (Betelgeuse[red], Bellatrix, Mintaka-Alnilam-Alnitak belt, Saiph, Rigel[blue])
   { name: 'Orion', pts: [[0.085,0.14,2.2,3],[0.155,0.155,1.8,0],[0.105,0.235,1.7,0],[0.123,0.242,1.8,0],[0.141,0.250,1.8,0],[0.092,0.345,1.6,0],[0.165,0.330,2.3,0],[0.118,0.105,1.2,1]], edges: [[7,0],[7,1],[0,1],[0,2],[1,4],[2,3],[3,4],[2,5],[4,6],[5,6]] },
   // 1. Cassiopeia (iconic W)
@@ -260,24 +263,48 @@ const CONSTELLATIONS = [
   { name: 'Cygnus', pts: [[0.725,0.105,2.2,1],[0.765,0.180,1.9,2],[0.815,0.265,1.7,3],[0.700,0.225,1.6,2],[0.830,0.145,1.6,0]], edges: [[0,1],[1,2],[3,1],[1,4]] },
   // 4. Lyra (Vega + parallelogram)
   { name: 'Lyra', pts: [[0.895,0.125,2.3,0],[0.922,0.175,1.5,1],[0.900,0.235,1.6,0],[0.946,0.225,1.5,1],[0.930,0.280,1.6,0]], edges: [[0,1],[1,2],[1,3],[2,4],[3,4]] },
-  // 5. Taurus (Aldebaran[red] + Hyades V + horns Elnath & Zeta)
-  { name: 'Taurus', pts: [[0.065,0.445,2.1,3],[0.095,0.465,1.5,2],[0.120,0.485,1.5,1],[0.095,0.505,1.4,1],[0.068,0.518,1.5,2],[0.172,0.425,1.9,0],[0.178,0.505,1.6,0]], edges: [[0,1],[1,2],[2,3],[3,4],[0,5],[2,6]] },
+  // 5. Taurus (Aldebaran[red] + Hyades V + horns)
+  { name: 'Taurus', pts: [[0.065,0.475,2.1,3],[0.095,0.495,1.5,2],[0.120,0.515,1.5,1],[0.095,0.535,1.4,1],[0.068,0.548,1.5,2],[0.172,0.455,1.9,0],[0.178,0.535,1.6,0]], edges: [[0,1],[1,2],[2,3],[3,4],[0,5],[2,6]] },
   // 6. Gemini (Castor & Pollux twins)
-  { name: 'Gemini', pts: [[0.255,0.395,2.0,1],[0.295,0.415,2.1,3],[0.235,0.475,1.5,2],[0.275,0.495,1.5,1],[0.220,0.560,1.5,3],[0.265,0.575,1.8,1],[0.305,0.545,1.4,2]], edges: [[0,1],[0,2],[2,4],[1,3],[3,5],[3,6]] },
+  { name: 'Gemini', pts: [[0.255,0.445,2.0,1],[0.295,0.465,2.1,3],[0.235,0.525,1.5,2],[0.275,0.545,1.5,1],[0.220,0.610,1.5,3],[0.265,0.625,1.8,1],[0.305,0.595,1.4,2]], edges: [[0,1],[0,2],[2,4],[1,3],[3,5],[3,6]] },
   // 7. Leo (The Sickle + Regulus + Denebola)
-  { name: 'Leo', pts: [[0.385,0.525,2.1,0],[0.380,0.465,1.5,1],[0.405,0.425,1.9,2],[0.440,0.412,1.5,1],[0.458,0.445,1.5,2],[0.495,0.475,1.7,1],[0.488,0.530,1.5,1],[0.555,0.505,2.0,1]], edges: [[0,1],[1,2],[2,3],[3,4],[2,5],[5,7],[7,6],[6,0],[5,6]] },
+  { name: 'Leo', pts: [[0.385,0.635,2.1,0],[0.380,0.575,1.5,1],[0.405,0.535,1.9,2],[0.440,0.522,1.5,1],[0.458,0.555,1.5,2],[0.495,0.585,1.7,1],[0.488,0.640,1.5,1],[0.555,0.615,2.0,1]], edges: [[0,1],[1,2],[2,3],[3,4],[2,5],[5,7],[7,6],[6,0],[5,6]] },
   // 8. Draco (Winding dragon head & tail)
-  { name: 'Draco', pts: [[0.610,0.385,1.8,3],[0.642,0.375,1.6,2],[0.652,0.410,1.4,1],[0.618,0.420,1.4,1],[0.665,0.470,1.5,2],[0.625,0.525,1.6,1],[0.680,0.565,1.5,0]], edges: [[0,1],[1,2],[2,3],[3,0],[2,4],[4,5],[5,6]] },
+  { name: 'Draco', pts: [[0.615,0.485,1.8,3],[0.647,0.475,1.6,2],[0.657,0.510,1.4,1],[0.623,0.520,1.4,1],[0.670,0.570,1.5,2],[0.630,0.625,1.6,1],[0.685,0.665,1.5,0]], edges: [[0,1],[1,2],[2,3],[3,0],[2,4],[4,5],[5,6]] },
   // 9. Aquila (Altair + soaring wings)
-  { name: 'Aquila', pts: [[0.820,0.465,2.2,1],[0.800,0.435,1.6,3],[0.842,0.495,1.5,2],[0.765,0.485,1.5,0],[0.880,0.435,1.5,1],[0.805,0.565,1.5,0]], edges: [[1,0],[0,2],[3,0],[0,4],[0,5]] },
+  { name: 'Aquila', pts: [[0.825,0.565,2.2,1],[0.805,0.535,1.6,3],[0.847,0.595,1.5,2],[0.770,0.585,1.5,0],[0.885,0.535,1.5,1],[0.810,0.665,1.5,0]], edges: [[1,0],[0,2],[3,0],[0,4],[0,5]] },
+
+  // --- Band 1 (y = 0.88..1.92 — revealed as you scroll down!) ---
   // 10. Scorpius (Antares[red] + iconic curved stinger tail)
-  { name: 'Scorpius', pts: [[0.095,0.700,1.6,0],[0.082,0.740,1.6,0],[0.098,0.778,1.5,0],[0.135,0.750,2.3,3],[0.165,0.790,1.6,2],[0.185,0.845,1.6,2],[0.225,0.885,1.7,2],[0.270,0.875,1.7,1],[0.285,0.830,1.9,0],[0.262,0.818,1.6,0]], edges: [[0,3],[1,3],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]] },
+  { name: 'Scorpius', pts: [[0.095,0.880,1.6,0],[0.082,0.920,1.6,0],[0.098,0.958,1.5,0],[0.135,0.930,2.3,3],[0.165,0.970,1.6,2],[0.185,1.025,1.6,2],[0.225,1.065,1.7,2],[0.270,1.055,1.7,1],[0.285,1.010,1.9,0],[0.262,0.998,1.6,0]], edges: [[0,3],[1,3],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]] },
   // 11. Bootes (Arcturus[amber] kite)
-  { name: 'Bootes', pts: [[0.405,0.845,2.3,3],[0.365,0.775,1.5,2],[0.382,0.705,1.6,1],[0.435,0.680,1.6,2],[0.465,0.745,1.8,2],[0.445,0.825,1.5,1]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,5]] },
+  { name: 'Bootes', pts: [[0.405,1.095,2.3,3],[0.365,1.025,1.5,2],[0.382,0.955,1.6,1],[0.435,0.930,1.6,2],[0.465,0.995,1.8,2],[0.445,1.075,1.5,1]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,5]] },
   // 12. Corona Borealis (Northern Crown arc — Alphecca)
-  { name: 'Corona Borealis', pts: [[0.545,0.745,1.4,1],[0.570,0.785,1.5,1],[0.608,0.800,2.0,0],[0.646,0.788,1.5,1],[0.672,0.752,1.4,2],[0.682,0.712,1.3,1]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5]] },
+  { name: 'Corona Borealis', pts: [[0.545,0.985,1.4,1],[0.570,1.025,1.5,1],[0.608,1.040,2.0,0],[0.646,1.028,1.5,1],[0.672,0.992,1.4,2],[0.682,0.952,1.3,1]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5]] },
   // 13. Pegasus (Great Square + Enif)
-  { name: 'Pegasus', pts: [[0.765,0.715,1.9,3],[0.865,0.710,1.9,0],[0.872,0.825,1.8,0],[0.772,0.830,1.8,0],[0.935,0.755,1.9,3],[0.720,0.670,1.5,1]], edges: [[0,1],[1,2],[2,3],[3,0],[1,4],[0,5]] },
+  { name: 'Pegasus', pts: [[0.765,0.965,1.9,3],[0.865,0.960,1.9,0],[0.872,1.075,1.8,0],[0.772,1.080,1.8,0],[0.935,1.005,1.9,3],[0.720,0.920,1.5,1]], edges: [[0,1],[1,2],[2,3],[3,0],[1,4],[0,5]] },
+  // 14. Canis Major (Sirius — brightest star in the night sky!)
+  { name: 'Canis Major', pts: [[0.145,1.310,2.4,0],[0.095,1.345,1.7,0],[0.165,1.390,1.6,1],[0.148,1.475,1.9,0],[0.195,1.490,1.8,0],[0.228,1.445,1.7,2],[0.120,1.460,1.5,0]], edges: [[1,0],[0,2],[2,3],[3,4],[4,5],[2,5],[3,6]] },
+  // 15. Perseus (Mirfak & Algol hero arc)
+  { name: 'Perseus', pts: [[0.335,1.295,2.0,2],[0.305,1.245,1.5,1],[0.370,1.355,1.6,0],[0.415,1.390,1.5,0],[0.320,1.375,2.1,0],[0.285,1.430,1.5,1],[0.355,1.455,1.6,0]], edges: [[1,0],[0,2],[2,3],[0,4],[4,5],[4,6]] },
+  // 16. Andromeda (Chained Maiden dual stream)
+  { name: 'Andromeda', pts: [[0.530,1.280,2.0,0],[0.585,1.320,1.9,3],[0.640,1.365,2.0,3],[0.695,1.395,1.6,1],[0.570,1.255,1.5,1],[0.625,1.285,1.5,2]], edges: [[0,1],[1,2],[2,3],[0,4],[4,5],[1,5]] },
+  // 17. Auriga (Capella pentagon)
+  { name: 'Auriga', pts: [[0.815,1.260,2.3,2],[0.880,1.285,1.9,1],[0.910,1.365,1.7,0],[0.855,1.445,1.8,0],[0.785,1.380,1.7,3]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0]] },
+
+  // --- Band 2 (y = 1.62..2.85 — revealed deeper on long multi-track pages!) ---
+  // 18. Sagittarius (The iconic Teapot)
+  { name: 'Sagittarius', pts: [[0.105,1.690,1.7,2],[0.155,1.655,1.8,1],[0.205,1.695,1.9,0],[0.195,1.775,2.0,0],[0.130,1.775,1.8,2],[0.075,1.735,1.6,3],[0.255,1.725,1.7,1],[0.245,1.790,1.6,0]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,5],[5,4],[2,6],[6,7],[7,3]] },
+  // 19. Virgo (Spica diamond + arms)
+  { name: 'Virgo', pts: [[0.355,1.775,2.3,0],[0.380,1.705,1.6,1],[0.435,1.675,1.8,2],[0.475,1.730,1.7,1],[0.425,1.795,1.6,2],[0.335,1.655,1.5,1],[0.525,1.685,1.6,3]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[1,5],[3,6]] },
+  // 20. Crux (Southern Cross — Acrux, Mimosa, Gacrux)
+  { name: 'Crux', pts: [[0.640,1.665,2.0,3],[0.648,1.805,2.3,0],[0.595,1.725,1.8,0],[0.695,1.715,2.1,0]], edges: [[0,1],[2,3]] },
+  // 21. Centaurus (Alpha & Beta Centauri pointers + arc)
+  { name: 'Centaurus', pts: [[0.805,1.795,2.4,2],[0.855,1.770,2.2,0],[0.825,1.690,1.7,0],[0.885,1.665,1.8,1],[0.925,1.715,1.7,0],[0.775,1.655,1.6,1]], edges: [[0,1],[1,2],[2,3],[3,4],[2,5]] },
+  // 22. Ophiuchus (Serpent Bearer pentagon)
+  { name: 'Ophiuchus', pts: [[0.235,2.225,2.1,1],[0.170,2.305,1.7,3],[0.295,2.310,1.8,2],[0.185,2.435,1.8,0],[0.280,2.440,1.7,1],[0.125,2.355,1.5,2],[0.345,2.360,1.5,0]], edges: [[0,1],[0,2],[1,3],[2,4],[3,4],[1,5],[2,6]] },
+  // 23. Aries (Hamal & Sheratan curved ram's horn + Triangulum companion)
+  { name: 'Aries', pts: [[0.645,2.285,2.1,3],[0.705,2.310,1.8,1],[0.745,2.355,1.6,0],[0.765,2.405,1.5,1],[0.585,2.365,1.7,2],[0.555,2.425,1.6,0],[0.625,2.430,1.5,1]], edges: [[0,1],[1,2],[2,3],[4,5],[5,6],[6,4]] },
 ];
 
 /* GPU-Accelerated Multi-Theme WebGL GLSL Engine (#abgStarfieldGL, z-index: -1)
@@ -345,7 +372,7 @@ function createStarfieldGL() {
     return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
   }
 
-  // --- Program 1: Brilliant 920+ Astrophotography Starfield (Dark) ---
+  // --- Program 1: Brilliant 1,400+ Depth-Parallax Astrophotography Starfield (Dark) ---
   const starProg = makeProg(
     `
     attribute vec2 aPos;
@@ -357,30 +384,44 @@ function createStarfieldGL() {
     uniform vec2 uRes;
     uniform vec2 uMouse;
     uniform float uCursorFade;
-    uniform float uGlow[14];
+    uniform float uScroll;
+    uniform float uGlow[24];
     uniform float uDpr;
     varying vec3 vCol;
     varying float vAlpha;
     varying float vSpike;
     void main() {
-      vec2 clip = vec2(aPos.x * 2.0 - 1.0, 1.0 - aPos.y * 2.0);
+      // Multi-layer depth parallax: distant dim stars drift slowly, foreground constellations glide faster & reveal new asterisms!
+      float pFactor = aConst >= 0.0 ? 0.52 : (aMag > 1.45 ? 0.42 : aMag > 1.0 ? 0.32 : 0.22);
+      float sy = mod(aPos.y - uScroll * pFactor, 3.0);
+      if (sy < 0.0) sy += 3.0;
+      if (sy > 1.12) {
+        gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+        gl_PointSize = 0.0;
+        vCol = vec3(0.0);
+        vAlpha = 0.0;
+        vSpike = 0.0;
+        return;
+      }
+      vec2 clip = vec2(aPos.x * 2.0 - 1.0, 1.0 - sy * 2.0);
       gl_Position = vec4(clip, 0.0, 1.0);
       float cGlow = 0.0;
       if (aConst >= 0.0) {
         int idx = int(aConst + 0.5);
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; i < 24; i++) {
           if (i == idx) cGlow = uGlow[i];
         }
       }
-      vec2 px = aPos * uRes;
+      vec2 px = vec2(aPos.x * uRes.x, sy * uRes.y);
       float md = length(px - uMouse);
       float nearM = smoothstep(260.0, 0.0, md) * uCursorFade;
       float tw = 0.80 + 0.20 * sin(uTime * (1.4 + fract(aPhase) * 3.1) + aPhase * 6.2831);
       float baseSz = aMag * (1.18 + cGlow * 1.15 + nearM * 0.34) * uDpr;
       gl_PointSize = clamp(baseSz * 4.9, 3.0, 44.0);
       vCol = mix(aCol, vec3(0.68, 0.90, 1.0), cGlow * 0.28);
+      float edgeFade = smoothstep(1.10, 0.96, sy);
       float baseAlpha = aConst >= 0.0 ? (0.76 + cGlow * 0.24) : (0.54 + aMag * 0.42 + nearM * 0.24);
-      vAlpha = clamp(baseAlpha * tw, 0.0, 1.0);
+      vAlpha = clamp(baseAlpha * tw * edgeFade, 0.0, 1.0);
       vSpike = clamp((aMag - 1.05) * 0.95 + cGlow * 0.95 + nearM * 0.35, 0.0, 1.35);
     }
     `,
@@ -468,12 +509,16 @@ function createStarfieldGL() {
       float tWrap = mod(uTime, 120.0);
 
       if (uMode == 0) {
-        // Dark: rich multi-band Milky Way emission nebula carved by dark Bok-globule dust rifts (smooth dusk intro!)
-        float band = exp(-pow((vUv.y - (vUv.x * 0.85 + 0.08)) * 2.75, 2.0));
-        float n1 = fbm(vUv * 4.4 + vec2(0.3, -0.2));
-        float n2 = fbm(vUv * 7.6 + vec2(-1.4, 0.9));
+        // Dark: parallax-scrolling Milky Way emission nebula carved by dark Bok-globule dust rifts (uTide.x = scrollNorm)
+        float sc = uTide.x * 0.14;
+        vec2 nebUv = vec2(vUv.x, vUv.y - sc);
+        float mwPhase = sin((nebUv.y * 0.85 - vUv.x * 0.68 - 0.10) * 3.14159265);
+        float band = exp(-mwPhase * mwPhase * 4.6);
+        float n1 = fbm(nebUv * 4.4 + vec2(0.3, -0.2));
+        float n2 = fbm(nebUv * 7.6 + vec2(-1.4, 0.9));
         // Dark interstellar dust lane bisecting the Milky Way core for true astrophotography depth
-        float riftBand = exp(-pow((vUv.y - (vUv.x * 0.85 + 0.085 + (n1 - 0.5) * 0.09)) * 10.5, 2.0));
+        float riftPhase = sin((nebUv.y * 0.85 - vUv.x * 0.68 - 0.105 + (n1 - 0.5) * 0.09) * 3.14159265);
+        float riftBand = exp(-riftPhase * riftPhase * 42.0);
         float dustAbsorb = 1.0 - riftBand * smoothstep(0.36, 0.74, n2) * 0.62;
         float lum = (band * n1 * 0.30 + n2 * band * 0.09) * dustAbsorb * uFade;
         vec3 col = mix(vec3(0.13, 0.28, 0.64), vec3(0.46, 0.22, 0.68), n2);
@@ -596,9 +641,8 @@ function createStarfieldGL() {
       }
 
       if (uMode == 11) {
-        // Hello Kitty: 3D plush tufted satin-velvet blush quilt physically depressed under cursor weight!
-        // Pixel-locked to exact 64.0px world diamond period matching assets/textures/helloKitty*.png
-        // so cloth seams & stitches align 1:1 with zero moiré or harsh contrast.
+        // Hello Kitty: soft, airy 64.0px orthogonal light pastel plaid cloth gently depressed under cursor weight!
+        // Pixel-locked 1:1 to assets/textures/helloKitty.png (exact 64px plaid repeat) with zero clashing diamonds.
         vec2 qPos = uTide.xy;
         float depth = uTide.z;
         float rad = max(48.0, uTide.w);
@@ -606,49 +650,36 @@ function createStarfieldGL() {
         float d2 = dot(dv, dv);
         float inv2R2 = 1.0 / (2.0 * rad * rad);
         float gauss = exp(-d2 * inv2R2);
-        // Gentle plush memory-foam depression + soft outer pillow rim
         float dent = gauss * depth;
-        float bulge = exp(-pow((length(dv) - rad * 1.42) / (rad * 0.58), 2.0)) * depth * 0.14;
+        float bulge = exp(-pow((length(dv) - rad * 1.38) / (rad * 0.56), 2.0)) * depth * 0.14;
 
-        // Fabric seams gently pinch inward into the depression (anchored to exact 64px world lattice!)
+        // Plaid stripes gently pull inward into the soft fabric depression
         vec2 dir = dv / max(1.0, length(dv));
-        vec2 wpx = px + dir * dent * 16.0;
+        vec2 wpx = px + dir * dent * 14.0;
 
-        // Exact 64.0px diamond quilt period: rot = ((x+y)/64, (x-y)/64) — identical to helloKitty.png!
-        vec2 rot = vec2(wpx.x + wpx.y, wpx.x - wpx.y) / 64.0;
-        vec2 f = fract(rot) - 0.5;
-        vec2 af = abs(f);
-        float pillow = max(0.0, (0.5 - af.x) * (0.5 - af.y) * 4.0);
-        pillow = pow(pillow, 0.58);
-        float seam = smoothstep(0.462, 0.496, max(af.x, af.y));
-        float stitchDash = step(0.45, fract((af.x > af.y ? f.y : f.x) * 12.0));
-        float tuft = smoothstep(0.14, 0.0, length(af - vec2(0.5)));
+        // Exact 64.0px orthogonal light plaid matching assets/textures/helloKitty.png!
+        vec2 p = fract(wpx / 64.0);
+        float bandX = step(p.x, 0.48);
+        float bandY = step(p.y, 0.48);
+        float pinLight = max(step(abs(p.x - 0.24), 0.022), step(abs(p.y - 0.24), 0.022));
+        float pinDark  = max(step(abs(p.x - 0.74), 0.018), step(abs(p.y - 0.74), 0.018));
 
-        // Soft analytical 3D normal combining convex diamond pillow + concave cursor depression
-        vec2 qGrad = vec2(sign(f.x) * (0.5 - af.y), sign(f.y) * (0.5 - af.x)) * 0.95;
-        vec2 qGradScreen = vec2(qGrad.x + qGrad.y, qGrad.x - qGrad.y) * 0.7071;
-        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 165.0;
-        vec3 N = normalize(vec3(qGradScreen.x + dentGrad.x, qGradScreen.y + dentGrad.y, 1.0));
+        // Soft analytical normal of the concave cursor fabric depression
+        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 140.0;
+        vec3 N = normalize(vec3(dentGrad.x, dentGrad.y, 1.0));
         vec3 L = normalize(vec3(-0.55, -0.62, 0.82));
         float diff = dot(N, L);
-        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 12.0);
-        float fresnel = pow(clamp(1.0 - N.z, 0.0, 1.0), 2.3) * (0.32 + dent * 0.45);
+        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 10.0);
 
-        // Gentle, eye-friendly ambient occlusion & pastel satin palette (zero harsh contrast!)
-        float ao = 1.0 - dent * 0.24 - seam * 0.09 - tuft * 0.14 + bulge * 0.18;
-        vec3 shadeCol = vec3(0.86, 0.56, 0.68); // soft dusty-rose shadow
-        vec3 midCol   = vec3(1.00, 0.91, 0.95); // warm blush satin
-        vec3 hiCol    = vec3(1.00, 0.99, 1.00); // creamy pearl highlight
+        vec3 baseCloth = mix(vec3(1.00, 0.96, 0.98), vec3(0.99, 0.84, 0.90), clamp((bandX + bandY) * 0.45, 0.0, 0.9));
+        baseCloth = mix(baseCloth, vec3(1.00, 1.00, 1.00), pinLight * 0.55);
+        baseCloth = mix(baseCloth, vec3(0.92, 0.62, 0.75), pinDark * 0.40);
 
-        vec3 col = mix(shadeCol, midCol, clamp(0.56 + diff * 0.38, 0.0, 1.0));
-        col = mix(col, hiCol, clamp(spec * 0.42 + fresnel * 0.28 + bulge * 0.32, 0.0, 1.0));
-        col *= clamp(ao, 0.72, 1.08);
-        col = mix(col, vec3(0.94, 0.64, 0.76), seam * stitchDash * 0.26);
+        vec3 col = baseCloth * clamp(0.84 + diff * 0.24 - dent * 0.16 + bulge * 0.14, 0.72, 1.06);
+        col += vec3(1.0, 0.98, 1.0) * (spec * 0.26 + bulge * 0.18);
 
-        // Keep static idle opacity ultra-soft so the aligned cloth background shines cleanly,
-        // ramping smoothly where the cursor physically presses into the quilt!
-        float cursorZone = clamp(dent * 0.58 + bulge * 0.32, 0.0, 0.64);
-        float localVis = clamp(0.05 + cursorZone + seam * 0.06 * (0.3 + dent) + tuft * 0.08 * (0.3 + dent), 0.0, 0.66) * smoothstep(0.0, 1.0, uFade);
+        // Ultra-subtle outside cursor so the crisp light plaid background shines through cleanly
+        float localVis = clamp((dent * 0.46 + bulge * 0.24), 0.0, 0.50) * smoothstep(0.0, 1.0, uFade);
         if (localVis < 0.004) discard;
         gl_FragColor = vec4(col * localVis, localVis);
         return;
@@ -1075,7 +1106,7 @@ function createStarfieldGL() {
         vec3 col = c.rgb * (0.90 + 0.12 * shade + sss - wellRim) + vec3(1.0, 0.99, 0.96) * (specSharp * 0.54 + specSoft);
         // Raised crispy waffle ridges subtly poke through thinning edges of melted stains!
         float ridgeThin = 1.0 - wRidge * (1.0 - smoothstep(0.22, 0.66, c.a)) * 0.46;
-        float a = smoothstep(0.04, 0.22, c.a) * 0.86 * ridgeThin * uOutFade;
+        float a = smoothstep(0.04, 0.22, c.a) * 0.76 * ridgeThin * uOutFade;
         gl_FragColor = vec4(col * a, a);
       } else {
         // Manga Sumi-e Ink: carbon wash soaking into fibrous washi paper with crisp nijimi outer halo
@@ -1103,26 +1134,27 @@ function createStarfieldGL() {
     [1.00, 0.68, 0.42], // K/M vibrant amber-rose supergiant
   ];
 
-  // Deterministic PRNG for dazzling 920-star whole-wall sky + all 14 real constellations
+  // Deterministic PRNG for dazzling 1,400-star 3-viewport parallax sky + all 24 real constellations
   let s = 0x51a7f13d;
   const rand = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 
   const verts = [];
-  // 1. Add 830 brilliant deep-sky stars covering the entire wall (with a lush diagonal Milky Way band!)
-  for (let i = 0; i < 830; i++) {
-    let x = rand(), y = rand();
-    if (i < 290) {
+  // 1. Add 1,400 brilliant deep-sky stars spanning y in [0, DARK_SKY_PAGES] (with a lush Milky Way band!)
+  for (let i = 0; i < 1400; i++) {
+    let x = rand(), y = rand() * DARK_SKY_PAGES;
+    if (i < 480) {
+      const bandBase = Math.floor(rand() * DARK_SKY_PAGES);
       const t = rand();
       const spread = (rand() + rand() - 1) * 0.24;
       x = Math.max(0.005, Math.min(0.995, t + spread * 0.6));
-      y = Math.max(0.005, Math.min(0.995, 1.0 - t * 0.85 - 0.08 + spread));
+      y = ((bandBase + 1.0 - t * 0.85 - 0.08 + spread) % DARK_SKY_PAGES + DARK_SKY_PAGES) % DARK_SKY_PAGES;
     }
     const rMag = rand();
     const mag = rMag > 0.955 ? 1.85 + rand() * 0.55 : rMag > 0.78 ? 1.15 + rand() * 0.58 : 0.58 + rand() * 0.55;
     const sp = SPECTRAL[rMag > 0.88 ? 0 : rMag > 0.74 ? 3 : rMag > 0.42 ? 1 : 2];
     verts.push(x, y, mag, sp[0], sp[1], sp[2], rand(), -1.0);
   }
-  // 2. Add all 14 real constellations with boosted jewel magnitudes
+  // 2. Add all 24 real constellations with boosted jewel magnitudes
   for (let ci = 0; ci < CONSTELLATIONS.length; ci++) {
     for (const [x, y, mag, spIdx] of CONSTELLATIONS[ci].pts) {
       const sp = SPECTRAL[spIdx] || SPECTRAL[1];
@@ -1151,9 +1183,10 @@ function createStarfieldGL() {
   const sRes = gl.getUniformLocation(starProg, 'uRes');
   const sMouse = gl.getUniformLocation(starProg, 'uMouse');
   const sCursorFade = gl.getUniformLocation(starProg, 'uCursorFade');
+  const sScroll = gl.getUniformLocation(starProg, 'uScroll');
   const sGlow = gl.getUniformLocation(starProg, 'uGlow[0]');
   const sDpr = gl.getUniformLocation(starProg, 'uDpr');
-  const glowArr = new Float32Array(14);
+  const glowArr = new Float32Array(24);
 
   const qPos = gl.getAttribLocation(quadProg, 'aQuad');
   const qTime = gl.getUniformLocation(quadProg, 'uTime');
@@ -1328,14 +1361,14 @@ function createStarfieldGL() {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       glDirty = true;
     },
-    renderDark(timeSec, mx, my, glows, introAlpha = 1.0, cursorFade = 1.0) {
+    renderDark(timeSec, mx, my, glows, introAlpha = 1.0, cursorFade = 1.0, scrollNorm = 0.0) {
       gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, glCanvas.width, glCanvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      drawQuad(0, timeSec, mx, my, introAlpha);
+      drawQuad(0, timeSec, mx, my, introAlpha, [scrollNorm, 0, 0, 0]);
 
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
       gl.useProgram(starProg);
@@ -1347,11 +1380,12 @@ function createStarfieldGL() {
           gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off * 4);
         }
       }
-      for (let i = 0; i < 14; i++) glowArr[i] = (glows[i] || 0) * introAlpha;
+      for (let i = 0; i < 24; i++) glowArr[i] = (glows[i] || 0) * introAlpha;
       gl.uniform1f(sTime, timeSec);
       gl.uniform2f(sRes, curW, curH);
       gl.uniform2f(sMouse, mx, my);
       if (sCursorFade) gl.uniform1f(sCursorFade, cursorFade * introAlpha);
+      if (sScroll) gl.uniform1f(sScroll, scrollNorm);
       gl.uniform1fv(sGlow, glowArr);
       gl.uniform1f(sDpr, curDpr * (0.45 + 0.55 * introAlpha));
       gl.drawArrays(gl.POINTS, 0, starCount);
@@ -1550,6 +1584,19 @@ export function initCursorFX() {
   const ribbonPts = [];      // Hello Kitty: trailing blush silk ribbon
   const ripples = [];        // AriZona / Beach / Tuxedo expanding ripples
   const constGlow = CONSTELLATIONS.map(() => 0); // Dark: per-constellation brightness
+  let darkScrollTarget = 0;
+  let darkScrollSmooth = 0;
+  let darkScrollEnergy = 0;
+  let lastDarkVisibleKey = '';
+  const darkScrollEl = document.querySelector('.main-container');
+  function readDarkScrollPx() {
+    return (window.scrollY || document.documentElement.scrollTop || 0) + (darkScrollEl?.scrollTop || 0);
+  }
+  function darkConstYNorm(rawY, scrollNorm) {
+    let sy = (rawY - scrollNorm * 0.52) % DARK_SKY_PAGES;
+    if (sy < 0) sy += DARK_SKY_PAGES;
+    return sy;
+  }
   const meteors = [];                            // Dark: occasional delicate shooting stars on brisk movement
   let activeConstIdx = -1;
   // Gundam: multi-era targeting suite (UC linear-seat servo + Wing ZERO predictive lead + SEED multi-lock + 00 aperture)
@@ -1964,13 +2011,18 @@ export function initCursorFX() {
         });
       }
     } else if (skin === 'dark') {
-      // Jump dynamically to whichever sky constellation is nearest + rare shooting star on brisk sweep
+      // Jump dynamically to whichever visible parallax sky constellation is nearest + rare shooting star on brisk sweep
+      const scrollNorm = darkScrollSmooth / Math.max(1, H);
       let best = 0, bestD = Infinity;
       for (let i = 0; i < CONSTELLATIONS.length; i++) {
         const c = CONSTELLATIONS[i];
-        let sx = 0, sy = 0;
-        for (const p of c.pts) { sx += p[0] * W; sy += p[1] * H; }
-        sx /= c.pts.length; sy /= c.pts.length;
+        let sx = 0, sy = 0, visCount = 0;
+        for (const p of c.pts) {
+          const py = darkConstYNorm(p[1], scrollNorm);
+          if (py <= 1.08) { sx += p[0] * W; sy += py * H; visCount++; }
+        }
+        if (!visCount) continue;
+        sx /= visCount; sy /= visCount;
         const d = Math.hypot(sx - x, sy - y);
         if (d < bestD) { bestD = d; best = i; }
       }
@@ -2205,24 +2257,68 @@ export function initCursorFX() {
     }
 
     if (skin === 'dark') {
-      // Whole-wall GPU WebGL 920+ luminous starfield + cosmic nebula + ornate sequential constellations!
+      // Whole-wall GPU WebGL 1,400+ depth-parallax starfield + scrolling cosmic nebula + 24 real constellations!
+      darkScrollTarget = readDarkScrollPx();
+      const scrollDelta = darkScrollTarget - darkScrollSmooth;
+      if (Math.abs(scrollDelta) > 0.25) {
+        darkScrollSmooth += scrollDelta * 0.16;
+        darkScrollEnergy = Math.min(1, darkScrollEnergy + Math.min(0.35, Math.abs(scrollDelta) / 140));
+        keepRunning = true;
+      } else {
+        darkScrollSmooth = darkScrollTarget;
+        darkScrollEnergy *= 0.92;
+        if (darkScrollEnergy > 0.015) keepRunning = true;
+      }
+      const scrollNorm = darkScrollSmooth / Math.max(1, H);
+
       let nearest1 = -1, nearest2 = -1, d1 = Infinity, d2 = Infinity;
-      if (pointerInside) {
-        for (let i = 0; i < CONSTELLATIONS.length; i++) {
-          const c = CONSTELLATIONS[i];
-          let sx = 0, sy = 0;
-          for (const p of c.pts) { sx += p[0] * W; sy += p[1] * H; }
-          sx /= c.pts.length; sy /= c.pts.length;
-          const d = Math.hypot(sx - mx, sy - my);
-          if (d < d1) { d2 = d1; nearest2 = nearest1; d1 = d; nearest1 = i; }
-          else if (d < d2) { d2 = d; nearest2 = i; }
+      const visibleNames = [];
+      const constCentroids = new Array(CONSTELLATIONS.length);
+      for (let i = 0; i < CONSTELLATIONS.length; i++) {
+        const c = CONSTELLATIONS[i];
+        let sx = 0, sy = 0, inView = 0;
+        for (const p of c.pts) {
+          const py = darkConstYNorm(p[1], scrollNorm);
+          if (py >= -0.04 && py <= 1.04) {
+            sx += p[0] * W;
+            sy += py * H;
+            inView++;
+          }
+        }
+        if (inView >= Math.ceil(c.pts.length * 0.5)) {
+          sx /= inView; sy /= inView;
+          constCentroids[i] = { sx, sy, syNorm: sy / Math.max(1, H) };
+          visibleNames.push(c.name);
+          if (pointerInside) {
+            const d = Math.hypot(sx - mx, sy - my);
+            if (d < d1) { d2 = d1; nearest2 = nearest1; d1 = d; nearest1 = i; }
+            else if (d < d2) { d2 = d; nearest2 = i; }
+          }
         }
       }
+      const visKey = visibleNames.join(',');
+      if (visKey !== lastDarkVisibleKey) {
+        lastDarkVisibleKey = visKey;
+        const glEl = document.getElementById('abgStarfieldGL');
+        if (glEl) {
+          glEl.dataset.skyScroll = scrollNorm.toFixed(3);
+          glEl.dataset.visibleConstellations = visKey;
+        }
+      }
+
       for (let i = 0; i < CONSTELLATIONS.length; i++) {
         let target = 0;
-        if (pointerInside && idleMs < 3800) {
-          if (i === nearest1 && d1 < 360) target = 1.0;
-          else if (i === nearest2 && d2 < 280) target = 0.50 * (1 - d2 / 280);
+        const cent = constCentroids[i];
+        if (cent) {
+          if (pointerInside && idleMs < 3800) {
+            if (i === nearest1 && d1 < 360) target = 1.0;
+            else if (i === nearest2 && d2 < 280) target = 0.50 * (1 - d2 / 280);
+          }
+          // Softly reveal constellations gliding through the mid-viewport while scrolling!
+          if (darkScrollEnergy > 0.04 && cent.syNorm > 0.14 && cent.syNorm < 0.88) {
+            const bandFocus = 1.0 - Math.abs(cent.syNorm - 0.52) / 0.42;
+            target = Math.max(target, Math.max(0, bandFocus) * darkScrollEnergy * 0.62);
+          }
         }
         constGlow[i] += (target - constGlow[i]) * (target > constGlow[i] ? 0.11 : 0.045);
         if (Math.abs(target - constGlow[i]) > 0.005) keepRunning = true;
@@ -2230,13 +2326,12 @@ export function initCursorFX() {
       if (pointerInside && idleMs < 2400) keepRunning = true;
 
       if (starGL) {
-        starGL.renderDark(now * 0.001, fxX, fxY, constGlow, themeIntro, qFadeSmooth);
+        starGL.renderDark(now * 0.001, fxX, fxY, constGlow, themeIntro, qFadeSmooth, scrollNorm);
       } else if (fallbackStarsCanvas) {
         ctx.drawImage(fallbackStarsCanvas, 0, 0, W, H);
       }
 
-      // Draw ornate celestial star-atlas filaments: sequential star-to-star tracing, gold-to-sapphire
-      // tapered gradients with clean star breathing gaps, plus a rotating astrolabe halo on the alpha star!
+      // Draw ornate celestial star-atlas filaments locked to the exact 0.52x parallax sky!
       for (let i = 0; i < CONSTELLATIONS.length; i++) {
         const g = constGlow[i];
         if (g < 0.03) continue;
@@ -2245,14 +2340,17 @@ export function initCursorFX() {
         const edgeCount = c.edges.length;
         for (let ei = 0; ei < edgeCount; ei++) {
           const [aIdx, bIdx] = c.edges[ei];
-          const ax = c.pts[aIdx][0] * W, ay = c.pts[aIdx][1] * H;
-          const bx = c.pts[bIdx][0] * W, by = c.pts[bIdx][1] * H;
+          const ayNorm = darkConstYNorm(c.pts[aIdx][1], scrollNorm);
+          const byNorm = darkConstYNorm(c.pts[bIdx][1], scrollNorm);
+          // Skip edges that wrap across the 3-screen sky boundary or sit off-screen
+          if (ayNorm > 1.12 || byNorm > 1.12 || Math.abs(ayNorm - byNorm) > 0.5) continue;
+          const ax = c.pts[aIdx][0] * W, ay = ayNorm * H;
+          const bx = c.pts[bIdx][0] * W, by = byNorm * H;
           const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
           const ux = dx / len, uy = dy / len;
           const gap = Math.min(7, len * 0.16);
           const x0 = ax + ux * gap, y0 = ay + uy * gap;
           const x1Full = bx - ux * gap, y1Full = by - uy * gap;
-          // Sequential graceful trace-in from star to star
           const prog = Math.max(0, Math.min(1, g * (1.25 + edgeCount * 0.14) - ei * 0.11));
           if (prog <= 0.01) continue;
           const x1 = x0 + (x1Full - x0) * prog;
@@ -2263,18 +2361,15 @@ export function initCursorFX() {
           grad.addColorStop(0.5, `rgba(136, 214, 255, ${(g * 0.85).toFixed(3)})`);
           grad.addColorStop(1, `rgba(255, 242, 206, ${(g * 0.72).toFixed(3)})`);
 
-          // Soft atmospheric bloom behind filament
           ctx.strokeStyle = `rgba(116, 204, 255, ${(g * 0.22).toFixed(3)})`;
           ctx.lineWidth = 4.2;
           ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
 
-          // Crisp gilded-sapphire celestial filament
           ctx.strokeStyle = grad;
           ctx.lineWidth = 1.25;
           ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
 
-          // Tiny comet glint at the drawing tip while tracing in
           if (prog > 0.05 && prog < 0.98) {
             ctx.fillStyle = `rgba(255, 250, 232, ${(0.85 * g).toFixed(3)})`;
             ctx.beginPath(); ctx.arc(x1, y1, 2.2, 0, Math.PI * 2); ctx.fill();
@@ -2284,14 +2379,17 @@ export function initCursorFX() {
         // Delicate rotating astrolabe ring around the constellation's brightest alpha star
         let alphaPt = c.pts[0];
         for (const p of c.pts) if (p[2] > alphaPt[2]) alphaPt = p;
-        const rx = alphaPt[0] * W, ry = alphaPt[1] * H;
-        ctx.translate(rx, ry);
-        ctx.rotate(now * 0.00045);
-        ctx.strokeStyle = `rgba(255, 236, 188, ${(g * 0.52).toFixed(3)})`;
-        ctx.lineWidth = 0.9;
-        ctx.setLineDash([2, 5]);
-        ctx.beginPath(); ctx.arc(0, 0, 12 + g * 5, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
+        const alphaYNorm = darkConstYNorm(alphaPt[1], scrollNorm);
+        if (alphaYNorm <= 1.08) {
+          const rx = alphaPt[0] * W, ry = alphaYNorm * H;
+          ctx.translate(rx, ry);
+          ctx.rotate(now * 0.00045);
+          ctx.strokeStyle = `rgba(255, 236, 188, ${(g * 0.52).toFixed(3)})`;
+          ctx.lineWidth = 0.9;
+          ctx.setLineDash([2, 5]);
+          ctx.beginPath(); ctx.arc(0, 0, 12 + g * 5, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+        }
         ctx.restore();
       }
 
@@ -3192,6 +3290,15 @@ export function initCursorFX() {
       kick();
     }
   });
+
+  const onDarkScroll = () => {
+    if (skinId() === 'dark' && fxMode() !== 'off') {
+      darkScrollTarget = readDarkScrollPx();
+      kick();
+    }
+  };
+  window.addEventListener('scroll', onDarkScroll, { passive: true });
+  darkScrollEl?.addEventListener('scroll', onDarkScroll, { passive: true });
 
   new MutationObserver(() => {
     randColsDirty = true;

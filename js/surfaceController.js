@@ -11,21 +11,21 @@
  */
 
 export const SURFACES = [
-  { id: 'default', label: 'Carved Wood Slab', home: 'Pistachio', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
-  { id: 'dark', label: 'Anodized Alloy', home: 'Dark', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'hiVis', label: 'Diamond Plate', home: 'Hi-Vis', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'synthwave', label: 'CRT Scanlines', home: 'Synthwave', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'gundam', label: 'Titanium Armor', home: 'Gundam', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'helloKitty', label: 'Quilted Satin (64px)', home: 'Hello Kitty', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'beach', label: 'Sand & Driftwood', home: 'Beach', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
-  { id: 'iceCream', label: 'Waffle Cone', home: 'Ice Cream', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'tuxedo', label: 'Herringbone Silk', home: 'Tuxedo', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'default', label: 'Wood Grain (8-Plank)', home: 'Pistachio', tileSize: 512, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'dark', label: 'Anodized Alloy', home: 'Dark', tileSize: 256, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'hiVis', label: 'Diamond Plate', home: 'Hi-Vis', tileSize: 256, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'synthwave', label: 'CRT Scanlines', home: 'Synthwave', tileSize: 256, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'gundam', label: 'Distressed Armor', home: 'Gundam', tileSize: 512, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'helloKitty', label: 'Light Plaid', home: 'Hello Kitty', tileSize: 256, cardSize: 256, btnSize: 128, mode: 'world' },
+  { id: 'beach', label: 'Coastal Sand', home: 'Beach', tileSize: 512, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'iceCream', label: 'Waffle Cone', home: 'Ice Cream', tileSize: 512, cardSize: 256, btnSize: 128, mode: 'world' },
+  { id: 'tuxedo', label: 'Herringbone Silk', home: 'Tuxedo', tileSize: 512, cardSize: 256, btnSize: 128, mode: 'piece' },
   { id: 'pastel', label: 'Watercolor Paper', home: 'Pastel', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
-  { id: 'colorblind', label: 'Drafting Vellum', home: 'Colorblind', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'comicBook', label: 'Halftone Newsprint', home: 'Comic Book', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'manga', label: 'Washi Screentone', home: 'Manga', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
-  { id: 'arizonaTea', label: 'Tin & Crackle Glaze', home: 'AriZona', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
-  { id: 'random', label: 'Veined Terrazzo', home: 'Random', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
+  { id: 'colorblind', label: 'Drafting Vellum', home: 'Colorblind', tileSize: 256, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'comicBook', label: 'Halftone Newsprint', home: 'Comic Book', tileSize: 256, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'manga', label: 'Washi Screentone', home: 'Manga', tileSize: 512, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'arizonaTea', label: 'Brushed Tea Tin', home: 'AriZona', tileSize: 512, cardSize: 256, btnSize: 128, mode: 'piece' },
+  { id: 'random', label: 'Artist Canvas', home: 'Random', tileSize: 256, cardSize: 256, btnSize: 128, mode: 'piece' },
 ];
 
 let nextPieceSeq = 1;
