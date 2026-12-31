@@ -939,12 +939,11 @@ function createStarfieldGL() {
         } else if (inTransom) {
           col = vec3(0.24, 0.30, 0.38);
         } else {
-          // Sunlit reflective Manhattan glass pane!
+          // Sunlit reflective Manhattan glass pane (deeper twilight-azure contrast so white thrown webs pop!)
           vec2 skyUv = gl_FragCoord.xy / max(uRes, vec2(1.0)) + tilt;
-          // Crisp azure zenith -> silver-cerulean mid-sky -> warm sunset/city horizon bounce
-          vec3 skyTop = vec3(0.56, 0.74, 0.92);
-          vec3 skyMid = vec3(0.76, 0.86, 0.95);
-          vec3 skyBot = vec3(0.86, 0.88, 0.92);
+          vec3 skyTop = vec3(0.42, 0.62, 0.84);
+          vec3 skyMid = vec3(0.64, 0.78, 0.90);
+          vec3 skyBot = vec3(0.76, 0.81, 0.88);
           vec3 skyCol = skyUv.y > 0.48
             ? mix(skyMid, skyTop, smoothstep(0.48, 1.0, skyUv.y))
             : mix(skyBot, skyMid, smoothstep(0.0, 0.48, skyUv.y));
@@ -953,36 +952,42 @@ function createStarfieldGL() {
           float cl = vnoise(skyUv * vec2(4.2, 3.0) + vec2(1.7, 0.4)) * 0.65
                    + vnoise(skyUv * vec2(9.5, 6.8) + vec2(3.1, 2.2)) * 0.35;
           float cloudMask = smoothstep(0.48, 0.82, cl);
-          skyCol = mix(skyCol, vec3(0.97, 0.99, 1.0), cloudMask * 0.52);
+          skyCol = mix(skyCol, vec3(0.95, 0.98, 1.0), cloudMask * 0.46);
 
           // Adjacent Manhattan skyscraper silhouette reflected in lower glass bands
           float bldgCol = floor(skyUv.x * 11.0 + pSeed * 0.35);
-          float bldgH = 0.14 + hash(vec2(bldgCol, 9.1)) * 0.30;
+          float bldgH = 0.16 + hash(vec2(bldgCol, 9.1)) * 0.32;
           float inRefTower = step(skyUv.y, bldgH);
-          vec3 towerGlass = vec3(0.54, 0.64, 0.77) + 0.05 * step(0.5, fract(skyUv.y * 42.0));
-          skyCol = mix(skyCol, towerGlass, inRefTower * 0.34);
+          vec3 towerGlass = vec3(0.44, 0.55, 0.70) + 0.06 * step(0.5, fract(skyUv.y * 42.0));
+          skyCol = mix(skyCol, towerGlass, inRefTower * 0.38);
+
+          // Subtle warm golden lit office interior peeking through select skyscraper windows!
+          float py = (lp.y - 11.5) / 111.5;
+          if (pSeed > 0.76 && py > 0.24 && py < 0.88) {
+            float officeGlow = smoothstep(0.24, 0.48, py) * (1.0 - smoothstep(0.75, 0.90, py));
+            skyCol = mix(skyCol, vec3(0.96, 0.84, 0.62), officeGlow * 0.28);
+          }
 
           // Subtle architectural interior depth (upper ceiling slab + faint Venetian blinds)
-          float py = (lp.y - 11.5) / 111.5;
-          float ceilingShade = smoothstep(0.32, 0.0, py) * 0.16;
-          float blinds = step(0.82, fract(lp.y / 6.0)) * smoothstep(0.56, 0.05, py) * 0.045;
+          float ceilingShade = smoothstep(0.32, 0.0, py) * 0.18;
+          float blinds = step(0.82, fract(lp.y / 6.0)) * smoothstep(0.56, 0.05, py) * 0.05;
           skyCol -= vec3(ceilingShade + blinds) * vec3(0.85, 0.90, 1.0);
 
           // Crisp diagonal glass specular reflection streaks
           float diag = fract(skyUv.x * 1.35 + (1.0 - skyUv.y) * 0.85 + pSeed * 0.18);
-          float streak = exp(-pow((diag - 0.30) * 14.0, 2.0)) * 0.24
-                       + exp(-pow((diag - 0.68) * 19.0, 2.0)) * 0.16;
-          skyCol += vec3(0.95, 0.98, 1.0) * streak;
+          float streak = exp(-pow((diag - 0.28) * 13.5, 2.0)) * 0.26
+                       + exp(-pow((diag - 0.66) * 18.5, 2.0)) * 0.18;
+          skyCol += vec3(0.96, 0.99, 1.0) * streak;
 
           // Real-time GPU pointer sun-glint sweeping across the glass panes (0 when cursor idle)
           vec2 toM = (cssPx - uMouse) / max(uRes.y, 1.0);
-          float glintBand = exp(-pow((toM.x * 0.85 + toM.y * 0.55) * 6.5, 2.0)) * exp(-dot(toM, toM) * 4.5);
-          skyCol += vec3(0.98, 0.99, 1.0) * glintBand * 0.34 * uTide.x;
+          float glintBand = exp(-pow((toM.x * 0.85 + toM.y * 0.55) * 6.5, 2.0)) * exp(-dot(toM, toM) * 4.2);
+          skyCol += vec3(0.98, 0.99, 1.0) * glintBand * 0.36 * uTide.x;
 
           // Inner glass gasket shadow & metallic bezel rim
           float edgeD = min(min(paneUv.x - 0.035, 0.965 - paneUv.x), min(paneUv.y - 0.09, 0.96 - paneUv.y));
-          skyCol -= smoothstep(0.045, 0.0, edgeD) * 0.11;
-          if (inBevel) skyCol = mix(skyCol, vec3(0.92, 0.96, 1.0), 0.45);
+          skyCol -= smoothstep(0.048, 0.0, edgeD) * 0.14;
+          if (inBevel) skyCol = mix(skyCol, vec3(0.94, 0.97, 1.0), 0.50);
           col = clamp(skyCol, 0.0, 1.0);
         }
         float a = clamp(0.92 * fade, 0.0, 0.94);
@@ -1718,7 +1723,7 @@ export function initCursorFX() {
     const strand = { ox, oy, tx, ty, sag, shoot: 0.08, life: 1, thick };
     spideyWebs.push(strand);
     addSpideySplat(tx, ty, thick > 1.5 ? 1.15 : 0.85);
-    if (spideyWebs.length > 34) spideyWebs.shift();
+    if (spideyWebs.length > 42) spideyWebs.shift();
   }
 
   function spawnSpideyClickBurst(x, y) {
@@ -2153,15 +2158,15 @@ export function initCursorFX() {
     } else if (skin === 'spiderMan' && speed > 1.2) {
       // Spider: dynamically throw sticky silk webs across the skyscraper window facade as you move!
       spideyDistAccum += speed;
-      if (spideyDistAccum >= 44) {
+      if (spideyDistAccum >= 36) {
         spideyDistAccum = 0;
-        const shots = speed > 18 ? 2 : 1;
+        const shots = speed > 15 ? 2 : 1;
         for (let k = 0; k < shots; k++) {
           const castAngle = k === 0
             ? angle + (Math.random() > 0.5 ? 0.55 : -0.55)
             : angle + Math.PI + (Math.random() - 0.5) * 1.1;
-          const { tx, ty } = pickSkyscraperAnchor(x, y, castAngle, 1.2);
-          throwSpiderWeb(x, y, tx, ty, speed > 14 ? 1.55 : 1.25);
+          const { tx, ty } = pickSkyscraperAnchor(x, y, castAngle, 1.3);
+          throwSpiderWeb(x, y, tx, ty, speed > 14 ? 1.6 : 1.3);
         }
       }
       if (speed > 16 && Math.random() < 0.25) {
@@ -3220,18 +3225,18 @@ export function initCursorFX() {
         ctx.lineCap = 'round';
         for (let i = 0; i < spideyWebs.length; i++) {
           const a = spideyWebs[i];
-          if (a.shoot < 0.75) continue;
+          if (a.shoot < 0.72) continue;
           let links = 0;
-          for (let j = i + 1; j < spideyWebs.length && links < 2; j++) {
+          for (let j = i + 1; j < spideyWebs.length && links < 3; j++) {
             const b = spideyWebs[j];
-            if (b.shoot < 0.75) continue;
+            if (b.shoot < 0.72) continue;
             const dOrig = Math.hypot(a.ox - b.ox, a.oy - b.oy);
             const dTip = Math.hypot(a.tx - b.tx, a.ty - b.ty);
-            if (dOrig > 140 && dTip > 220) continue;
+            if (dOrig > 165 && dTip > 250) continue;
             if (dTip < 22) continue;
             links++;
-            const alpha = Math.min(a.life, b.life) * 0.62;
-            const rings = dOrig < 40 ? [0.28, 0.54, 0.8] : [0.4, 0.72];
+            const alpha = Math.min(a.life, b.life) * 0.68;
+            const rings = dOrig < 48 ? [0.24, 0.48, 0.70, 0.88] : [0.34, 0.60, 0.82];
             for (const t of rings) {
               const p1 = strandPt(a, t);
               const p2 = strandPt(b, t);
@@ -3287,6 +3292,30 @@ export function initCursorFX() {
           ctx.moveTo(w.ox, w.oy);
           ctx.quadraticCurveTo(cx, cy, ex, ey);
           ctx.stroke();
+
+          // Fresh silk tension glint sparkle right as the strand snaps taut!
+          if (w.life > 0.82) {
+            const sp = strandPt(w, 0.45);
+            const glA = (w.life - 0.82) / 0.18;
+            ctx.fillStyle = `rgba(255, 255, 255, ${(glA * 0.9).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, 1.8 + glA * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Live elastic tension tether from active moving cursor to most recent thrown anchor!
+        if (pointerInside && qFadeSmooth > 0.18 && spideyWebs.length > 0 && mx >= 0) {
+          const latest = spideyWebs[spideyWebs.length - 1];
+          const dCur = Math.hypot(mx - latest.tx, my - latest.ty);
+          if (dCur > 28 && dCur < 340) {
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(qFadeSmooth * 0.58).toFixed(3)})`;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.quadraticCurveTo((mx + latest.tx) * 0.5, (my + latest.ty) * 0.5 + 8, latest.tx, latest.ty);
+            ctx.stroke();
+          }
         }
 
         // 4. Sticky multi-pronged web-splat impact nodes anchored to mullions & glass

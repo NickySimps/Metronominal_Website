@@ -366,29 +366,138 @@ body[data-plate="beach"] :is(
   background-image: var(--surface-btn-texture) !important;
 }
 
-/* Spider-Man 2-material suit split: embossed cobalt hex suit-weave (spiderMan_card.png) on blue elements & cards,
- * and webbed crimson suit fabric (spiderMan_btn.png) on crimson buttons & beat squares! */
+/* Spider Pass 2 — 2-Material Suit Split & High-Contrast Skyscraper Console Polish:
+ * Cobalt embossed micro-hex weave (spiderMan_card.png) on blue suit parts & edit-mode toggles,
+ * crimson webbed athletic fabric (spiderMan_btn.png) on crimson buttons & beat squares! */
 body[data-plate="spiderMan"] :is(
   .tap-tempo-btn,
   #share-btn,
   .random-btn,
   .track-name,
   .sticky-add-track-btn,
-  .mt-jump-pill.is-selected
+  .mt-jump-pill.is-selected,
+  .mt-minimap-row.is-selected,
+  .sticky-edit-btn:not(.active):not(.is-active),
+  .sticky-edit-filter-bar .mt-tools-toggle:not(.is-active),
+  .sticky-util-btn:not(.sticky-add-track-btn),
+  .bar-beat-indicator
 ) {
   background-image: var(--surface-card-texture) !important;
   background-repeat: repeat;
   background-size: var(--surface-card-size, 256px) var(--surface-card-size, 256px);
 }
+body[data-plate="spiderMan"] :is(
+  .sticky-edit-btn:not(.active):not(.is-active),
+  .sticky-edit-filter-bar .mt-tools-toggle:not(.is-active),
+  .sticky-util-btn:not(.sticky-add-track-btn)
+) {
+  background-color: #164296 !important;
+  color: #ffffff !important;
+  border-color: rgba(12, 24, 52, 0.55) !important;
+}
+body[data-plate="spiderMan"] :is(
+  .sticky-edit-btn.active,
+  .sticky-edit-btn.is-active,
+  .sticky-edit-filter-bar .mt-tools-toggle.is-active
+) {
+  background-color: #c41624 !important;
+  color: #ffffff !important;
+  background-image: var(--surface-btn-texture) !important;
+}
+body[data-plate="spiderMan"] :is(
+  .top-controls-area,
+  .global-app-controls,
+  #sticky-edit-filter-bar,
+  #personal-monitoring,
+  #rehearsal-tools-panel
+) {
+  background: rgba(235, 244, 254, 0.90) !important;
+  border-color: rgba(18, 60, 138, 0.36) !important;
+}
 
-/* NieR: Automata crisp YoRHa hairline borders */
+/* Automata crisp tactical hairline borders */
 body[data-plate="nierAutomata"] :is(.track, .control-card-group, .sticky-edit-filter-bar, .mt-workspace-bar) {
   border-color: color-mix(in srgb, #454138 45%, transparent) !important;
 }
 
-/* Evangelion 01 neon-lime tactical accents & crisp legibility on dark titanium */
-body[data-plate="evangelion01"] :is(.track, .control-card-group, .sticky-edit-filter-bar, .mt-workspace-bar) {
-  border-color: color-mix(in srgb, #7dff3b 38%, transparent) !important;
+/* Robot (NERV HQ) Pass 2: Unit-01 purple hex backdrop + dark reinforced industrial steel consoles
+ * + high-contrast NERV MAGI amber-orange buttons & controls (zero purple-on-purple mud!) */
+body[data-plate="evangelion01"] :is(.top-controls-area, .global-app-controls, .control-card-group, .sticky-edit-filter-bar, #personal-monitoring, #rehearsal-tools-panel, .mt-workspace-bar) {
+  background: rgba(26, 20, 38, 0.93) !important;
+  border-color: rgba(255, 140, 26, 0.58) !important;
+}
+body[data-plate="evangelion01"] .track {
+  background: #231c33 !important;
+  border: 1.5px solid rgba(255, 140, 26, 0.62) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 168, 76, 0.22) !important;
+}
+body[data-plate="evangelion01"] .track.selected {
+  border-color: #7dff3b !important;
+  box-shadow: 0 0 0 1px rgba(125, 255, 59, 0.45), 0 8px 24px rgba(0, 0, 0, 0.48) !important;
+}
+body[data-plate="evangelion01"] .track :is(.measures-text, .bars-text, .track-slider-label, .track-volume-label, .track-slider-value) {
+  color: #f5f0ff !important;
+  text-shadow: none !important;
+}
+body[data-plate="evangelion01"] .bar-display-container {
+  background: rgba(18, 13, 30, 0.92) !important;
+  border: 1px solid rgba(255, 140, 26, 0.48) !important;
+}
+body[data-plate="evangelion01"] :is(
+  .track-action-row button,
+  .sound-label,
+  .sound-selector-trigger,
+  .mode-buttons-col button:not(.random-btn),
+  .su-bar-btn,
+  .sticky-edit-btn:not(.active):not(.is-active),
+  .sticky-edit-filter-bar .mt-tools-toggle:not(.is-active),
+  .sticky-util-btn:not(.sticky-add-track-btn),
+  .ux-meter-btn:not(.is-active),
+  .ux-mini-pill,
+  .preset-action-buttons button,
+  #add-track-btn,
+  .start-stop-btn,
+  .adjust-tempo,
+  #personal-monitoring button,
+  #rehearsal-tools-panel button
+) {
+  background-color: #f5952a !important;
+  color: #120b1c !important;
+  border-color: rgba(18, 11, 28, 0.45) !important;
+  text-shadow: none !important;
+}
+body[data-plate="evangelion01"] :is(
+  .top-controls-area button:not(.tap-tempo-btn):not(#share-btn),
+  .bar-beat-indicator,
+  .adjust-measure-length,
+  .adjust-bar-length
+) {
+  background-color: #e87214 !important;
+  color: #120b1c !important;
+  border-color: rgba(18, 11, 28, 0.45) !important;
+  text-shadow: none !important;
+}
+body[data-plate="evangelion01"] :is(
+  .track-name,
+  #share-btn,
+  .sticky-add-track-btn,
+  .sticky-edit-btn.active,
+  .sticky-edit-btn.is-active,
+  .ux-meter-btn.is-active
+) {
+  background-color: #7dff3b !important;
+  color: #100a18 !important;
+  border-color: rgba(16, 10, 24, 0.45) !important;
+}
+body[data-plate="evangelion01"] :is(.tap-tempo-btn, .random-btn) {
+  background-color: #c84b0c !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 168, 76, 0.5) !important;
+}
+body[data-plate="evangelion01"] :is(.compact-select, .compact-input, .total-beats-display) {
+  background-color: #2c2140 !important;
+  color: #ffbe66 !important;
+  border-color: rgba(255, 140, 26, 0.65) !important;
 }
 
 .song-section-reorder-actions button {
@@ -5275,11 +5384,7 @@ input[type="range"].ux-thumb-grabbed::-moz-range-thumb {
   }
 }
 
-/* Crisp dark labels on Evangelion 01 light-lavender Track 1 card */
-body[data-plate="evangelion01"] .track.track-color-0 :is(.measures-text, .bars-text) {
-  color: #140a24 !important;
-  text-shadow: none !important;
-}
+/* Robot (NERV HQ) Track cards use dark industrial steel bulkhead styling above */
 
 /* ===========================================================================
  * 15. Expandable Menu Layering, Fit & Zero-Cutoff Guarantees (All Themes + Synthwave)
