@@ -692,23 +692,13 @@ const TrackController = {
       trackElement.innerHTML = `
         <div class="track-controls">
           <span class="track-name">${track.name || `Track ${index + 1}`}</span>
-          <button class="record-btn track-record-btn ${AppState.isRecording() ? 'active' : ''}" aria-label="Toggle recording" title="Toggle Recording"><span class="control-icon" aria-hidden="true">●</span><span class="record-label">Rec</span></button>
           <button class="track-reuse-notes-btn" type="button" title="Copy this melody to another track’s instrument" ${track.melody?.bars?.some(bar => bar.length) ? '' : 'hidden'}>Use notes…</button>
-          <button class="track-mute-btn"
-            title="${track.muted ? "Unmute track" : "Mute track"}"
-            aria-label="${track.muted ? "Unmute track" : "Mute track"}"
-            aria-pressed="${track.muted}"><span class="track-action-icon" aria-hidden="true">${track.muted ? "◉" : "⍉"}</span><span class="track-action-label">${track.muted ? "Unmute" : "Mute"}</span></button>
-          <button class="track-solo-btn"
-            title="${track.solo ? "Unsolo track" : "Solo track"}"
-            aria-label="${track.solo ? "Unsolo track" : "Solo track"}"
-            aria-pressed="${track.solo}"><span class="track-action-icon" aria-hidden="true">★</span><span class="track-action-label">${track.solo ? "Unsolo" : "Solo"}</span></button>
-          <button class="track-remove-btn" title="Remove track" aria-label="Remove track"><span class="track-action-icon" aria-hidden="true">✖</span><span class="track-action-label">Remove</span></button>
         </div>
         <div class="track-action-row" aria-label="Track actions">
           <button class="duplicate-track-btn" type="button" title="Duplicate track"><span class="control-icon" aria-hidden="true">⧉</span> Track</button>
           <button class="duplicate-bar-btn" type="button" title="Duplicate selected bar"><span class="control-icon" aria-hidden="true">⧉</span> Bar</button>
           <button class="track-reset-btn" type="button" title="Reset track settings">↺ Reset</button>
-          <button class="random-btn" type="button" aria-label="Randomize pattern" title="Randomize track"><span class="control-icon" aria-hidden="true">↻</span> Rand</button>
+          <button class="track-remove-btn" type="button" title="Remove track" aria-label="Remove track"><span class="track-action-icon" aria-hidden="true">✖</span><span class="track-action-label">Remove</span></button>
         </div>
         <div class="track-volume-controls">
           <span class="track-volume-label"><span class="volume-label-text">Vol:</span><svg class="volume-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4.03v8.06A4.5 4.5 0 0 0 16.5 12Zm0-8.5v2.1A7 7 0 0 1 20 12a7 7 0 0 1-3.5 6.4v2.1A9 9 0 0 0 22 12a9 9 0 0 0-5.5-8.5Z"/></svg></span>
@@ -723,6 +713,18 @@ const TrackController = {
           <div class="sound-selectors-col">
             <div class="sound-selection main-sound-selection"></div>
             <div class="sound-selection sub-sound-selection"></div>
+          </div>
+          <div class="mode-buttons-col track-perf-buttons-col">
+            <button class="record-btn track-record-btn ${AppState.isRecording() ? 'active' : ''}" type="button" aria-label="Toggle recording" title="Toggle Recording"><span class="control-icon" aria-hidden="true">●</span><span class="record-label">Rec</span></button>
+            <button class="track-mute-btn" type="button"
+              title="${track.muted ? "Unmute track" : "Mute track"}"
+              aria-label="${track.muted ? "Unmute track" : "Mute track"}"
+              aria-pressed="${track.muted}"><span class="track-action-icon" aria-hidden="true">${track.muted ? "◉" : "⍉"}</span><span class="track-action-label">${track.muted ? "Unmute" : "Mute"}</span></button>
+            <button class="track-solo-btn" type="button"
+              title="${track.solo ? "Unsolo track" : "Solo track"}"
+              aria-label="${track.solo ? "Unsolo track" : "Solo track"}"
+              aria-pressed="${track.solo}"><span class="track-action-icon" aria-hidden="true">★</span><span class="track-action-label">${track.solo ? "Unsolo" : "Solo"}</span></button>
+            <button class="random-btn" type="button" aria-label="Randomize pattern" title="Randomize track"><span class="control-icon" aria-hidden="true">↻</span><span class="mode-label">Rand</span></button>
           </div>
         </div>
         <div class="track-bottom-sliders-row">

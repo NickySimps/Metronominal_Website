@@ -694,9 +694,76 @@ body.synthwave-theme .edit-buttons-col .sound-label {
   text-shadow: none;
 }
 
-.track-action-row .random-btn {
+.track-action-row .random-btn,
+.mode-buttons-col .random-btn {
+  background: var(--Alt1);
   color: var(--ReadableOnAlt1, #ffffff);
+  border: 1px solid var(--Highlight);
   text-shadow: none;
+}
+
+.mode-buttons-col .random-btn:hover,
+.mode-buttons-col .random-btn:focus-visible {
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+}
+
+.track-perf-buttons-col {
+  width: 156px;
+}
+
+.track-perf-buttons-col button {
+  min-width: 0;
+  gap: 3px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.track-perf-buttons-col .track-record-btn {
+  font-size: 0.76rem;
+  width: 100%;
+  margin: 0;
+}
+
+.track-perf-buttons-col .track-record-btn .control-icon {
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.track-perf-buttons-col .track-action-icon,
+.track-action-row .track-remove-btn .track-action-icon {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.88rem;
+  line-height: 1;
+}
+
+.track-action-row .track-remove-btn {
+  width: auto;
+  min-width: 0;
+  justify-self: stretch;
+}
+
+/* Narrow track card (<28rem, including mobile): keep 2x2 Rec/Mute/Solo/Rand with crisp labels */
+@container track-card (max-width: 28rem) {
+  .track-perf-buttons-col {
+    width: 100%;
+  }
+
+  .track-perf-buttons-col .mode-label,
+  .track-perf-buttons-col .record-label,
+  .track-perf-buttons-col .track-action-label {
+    display: inline !important;
+  }
+
+  .track-perf-buttons-col button {
+    padding: 0.35rem 0.45rem !important;
+    font-size: 0.82rem !important;
+    gap: 5px;
+  }
 }
 
 .track-controls > button,
@@ -755,9 +822,15 @@ body.synthwave-theme .edit-buttons-col .sound-label {
 .track.muted .track-mute-btn,
 .track.soloed .track-solo-btn,
 .track-controls > .track-record-btn.recording,
+.track-perf-buttons-col .track-record-btn.recording,
 .bar-beat-indicator {
   color: var(--ReadableOnMain, var(--TextOnMain));
   text-shadow: none;
+}
+
+.track-perf-buttons-col .track-record-btn.active {
+  background: var(--Alt2, #dc143c);
+  color: var(--ReadableOnAlt2, #ffffff);
 }
 
 /* Crisp readable numbers inside BEATS & BARS accent cards (fixes white-on-peach in Default) */
@@ -1740,41 +1813,41 @@ button:not(:disabled):active {
     width: min(96%, 1160px);
   }
 
-  /* Top-left (rows 1..2): Track 1 title + >=12px clearance + Rec/Mute/Solo/Remove */
+  /* Top-left row 1: Track 1 title (single clean row!) */
   body[data-track-count="1"] .track-controls {
     grid-column: 1;
-    grid-row: 1 / span 2;
-    row-gap: 10px;
+    grid-row: 1;
+    row-gap: 4px;
     margin-bottom: 0;
-    align-content: start;
+    align-content: center;
   }
 
   body[data-track-count="1"] .track-controls > .track-name {
-    margin-bottom: 4px;
-    padding: clamp(0.18rem, calc((100vh - 780px) * 0.015 + 0.18rem), 0.4rem) 0.75rem;
-    font-size: 0.92rem;
+    margin-bottom: 0;
+    padding: clamp(0.24rem, calc((100vh - 780px) * 0.015 + 0.24rem), 0.44rem) 0.75rem;
+    font-size: 0.94rem;
   }
 
-  /* Top-right row 1: Track Volume aligned alongside Track 1 title */
-  body[data-track-count="1"] .track-volume-controls {
+  /* Top-right row 1: Track/Bar/Reset/Remove aligned neatly alongside Track 1 title */
+  body[data-track-count="1"] .track-action-row {
     grid-column: 2;
     grid-row: 1;
     align-self: center;
-    margin: 0;
-    padding: 0;
-  }
-
-  /* Top-right row 2: Track/Bar/Reset/Rand aligned alongside Rec/Mute/Solo/Remove */
-  body[data-track-count="1"] .track-action-row {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: end;
     gap: 6px;
     margin: 0;
     height: auto;
   }
 
-  /* Middle-left row 3: Main & Sub sound selectors + 2x2 edit mode buttons */
+  /* Row 2 full width: Track Volume fader */
+  body[data-track-count="1"] .track-volume-controls {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: center;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Middle-left row 3: Main & Sub sound selectors + 2x2 Rec/Mute/Solo/Rand */
   body[data-track-count="1"] .track-sound-controls {
     grid-column: 1;
     grid-row: 3;
@@ -2669,23 +2742,27 @@ body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .tr
 
   body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-controls {
     grid-column: 1;
-    grid-row: 1 / span 2;
-    row-gap: 10px;
+    grid-row: 1;
+    row-gap: 4px;
     margin-bottom: 0;
-    align-content: start;
+    align-content: center;
   }
 
-  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-volume-controls {
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-controls > .track-name {
+    margin-bottom: 0;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-action-row {
     grid-column: 2;
     grid-row: 1;
     align-self: center;
     margin: 0;
   }
 
-  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-action-row {
-    grid-column: 2;
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-volume-controls {
+    grid-column: 1 / -1;
     grid-row: 2;
-    align-self: end;
+    align-self: center;
     margin: 0;
   }
 
@@ -2725,17 +2802,19 @@ body:not([data-track-count="1"]) .track.mt-folded {
   max-width: 100% !important;
   width: 100%;
   display: grid !important;
-  grid-template-columns: minmax(220px, 290px) minmax(130px, 190px) minmax(0, 1fr);
+  grid-template-columns: minmax(190px, 240px) auto minmax(110px, 165px) minmax(0, 1fr);
   align-items: center;
-  gap: 6px 12px;
+  gap: 6px 10px;
   padding: 6px 12px !important;
 }
 
 body:not([data-track-count="1"]) .track.mt-folded .track-action-row,
-body:not([data-track-count="1"]) .track.mt-folded .track-sound-controls,
+body:not([data-track-count="1"]) .track.mt-folded .edit-buttons-col,
+body:not([data-track-count="1"]) .track.mt-folded .sound-selectors-col,
 body:not([data-track-count="1"]) .track.mt-folded .track-bottom-sliders-row,
 body:not([data-track-count="1"]) .track.mt-folded .measures-container,
 body:not([data-track-count="1"]) .track.mt-folded .track-record-btn,
+body:not([data-track-count="1"]) .track.mt-folded .random-btn,
 body:not([data-track-count="1"]) .track.mt-folded .track-remove-btn,
 body:not([data-track-count="1"]) .track.mt-folded .track-reuse-notes-btn {
   display: none !important;
@@ -2745,7 +2824,7 @@ body:not([data-track-count="1"]) .track.mt-folded .track-controls {
   grid-column: 1 !important;
   grid-row: 1 !important;
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 5px;
   row-gap: 0;
@@ -2771,20 +2850,28 @@ body:not([data-track-count="1"]) .track.mt-folded .mt-track-header-tools {
   justify-self: start;
 }
 
-body:not([data-track-count="1"]) .track.mt-folded .track-mute-btn {
-  grid-column: 3 !important;
+body:not([data-track-count="1"]) .track.mt-folded .track-sound-controls {
+  grid-column: 2 !important;
   grid-row: 1 !important;
-  min-width: 30px !important;
-  width: 30px !important;
-  height: 28px !important;
-  min-height: 28px !important;
-  padding: 0 !important;
-  font-size: 0.78rem;
+  display: flex !important;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  width: auto;
+  min-height: 0;
 }
 
+body:not([data-track-count="1"]) .track.mt-folded .mode-buttons-col {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  width: auto !important;
+  min-height: 0 !important;
+  height: auto;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-mute-btn,
 body:not([data-track-count="1"]) .track.mt-folded .track-solo-btn {
-  grid-column: 4 !important;
-  grid-row: 1 !important;
   min-width: 30px !important;
   width: 30px !important;
   height: 28px !important;
@@ -2795,7 +2882,7 @@ body:not([data-track-count="1"]) .track.mt-folded .track-solo-btn {
 
 body:not([data-track-count="1"]) .track.mt-folded .track-mute-btn .track-action-label,
 body:not([data-track-count="1"]) .track.mt-folded .track-solo-btn .track-action-label {
-  display: none;
+  display: none !important;
 }
 
 body:not([data-track-count="1"]) .track.mt-folded .track-mute-btn .track-action-icon,
@@ -2806,7 +2893,7 @@ body:not([data-track-count="1"])[data-mt-view="mixer"] .track .control-icon {
 }
 
 body:not([data-track-count="1"]) .track.mt-folded .track-volume-controls {
-  grid-column: 2 !important;
+  grid-column: 3 !important;
   grid-row: 1 !important;
   margin: 0;
   padding: 0;
@@ -2817,7 +2904,7 @@ body:not([data-track-count="1"]) .track.mt-folded .track-volume-label {
 }
 
 body:not([data-track-count="1"]) .track.mt-folded .bar-display-container {
-  grid-column: 3 !important;
+  grid-column: 4 !important;
   grid-row: 1 !important;
   width: 100%;
   margin: 0;
@@ -2838,14 +2925,23 @@ body:not([data-track-count="1"]) .track.mt-folded .beat-square {
 
 @media (max-width: 720px) {
   body:not([data-track-count="1"]) .track.mt-folded {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 5px;
   }
 
-  body:not([data-track-count="1"]) .track.mt-folded .track-controls,
+  body:not([data-track-count="1"]) .track.mt-folded .track-controls {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+
+  body:not([data-track-count="1"]) .track.mt-folded .track-sound-controls {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+  }
+
   body:not([data-track-count="1"]) .track.mt-folded .track-volume-controls,
   body:not([data-track-count="1"]) .track.mt-folded .bar-display-container {
-    grid-column: 1 !important;
+    grid-column: 1 / -1 !important;
     grid-row: auto !important;
   }
 }
@@ -2879,7 +2975,7 @@ body:not([data-track-count="1"])[data-mt-view="mixer"] #all-tracks-wrapper > .tr
 
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-action-row,
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .sound-selectors-col,
-body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mode-buttons-col,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .random-btn,
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .measures-container,
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mt-collapse-btn,
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-reuse-notes-btn {
@@ -2888,9 +2984,9 @@ body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-reuse-notes
 
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-controls {
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-columns: minmax(0, 1fr) !important;
   gap: 4px;
-  row-gap: 6px;
+  row-gap: 4px;
   margin: 0;
 }
 
@@ -2911,19 +3007,13 @@ body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mt-track-header-t
   margin-right: 3px;
 }
 
-body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-record-btn {
-  grid-column: 1 !important;
-  grid-row: 2 !important;
-}
-
-body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-mute-btn {
-  grid-column: 2 !important;
-  grid-row: 2 !important;
-}
-
-body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-solo-btn {
-  grid-column: 3 !important;
-  grid-row: 2 !important;
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mode-buttons-col {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-rows: auto !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  gap: 4px;
 }
 
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-record-btn,
@@ -2943,7 +3033,7 @@ body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-remove-btn 
 
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-action-label,
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .record-label {
-  display: none;
+  display: none !important;
 }
 
 /* Vertical Volume Fader inside Channel Strip */
@@ -2984,9 +3074,11 @@ body:not([data-track-count="1"])[data-mt-view="mixer"] .track input[type="range"
   margin-left: calc((6px - var(--slider-thumb-size)) / 2) !important;
 }
 
-/* Quick Main / Sub Edit Buttons Row in Mixer Strip */
+/* Quick Rec/Mute/Solo + Main/Sub Edit Buttons Rows in Mixer Strip */
 body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-sound-controls {
-  display: block;
+  display: flex !important;
+  flex-direction: column;
+  gap: 5px;
   margin: 0;
 }
 
@@ -3063,19 +3155,21 @@ body:not([data-track-count="1"])[data-mt-view="align"] #all-tracks-wrapper > .tr
   max-width: 100% !important;
   width: 100%;
   display: grid !important;
-  grid-template-columns: 270px minmax(0, 1fr);
+  grid-template-columns: 205px 62px minmax(0, 1fr);
   grid-template-rows: auto auto;
-  column-gap: 12px;
+  column-gap: 8px;
   row-gap: 4px;
   align-items: center;
   padding: 7px 12px !important;
 }
 
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-action-row,
-body:not([data-track-count="1"])[data-mt-view="align"] .track .track-sound-controls,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .edit-buttons-col,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .sound-selectors-col,
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-bottom-sliders-row,
 body:not([data-track-count="1"])[data-mt-view="align"] .track .measures-container,
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-record-btn,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .random-btn,
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-remove-btn,
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-reuse-notes-btn,
 body:not([data-track-count="1"])[data-mt-view="align"] .track .mt-collapse-btn {
@@ -3086,7 +3180,7 @@ body:not([data-track-count="1"])[data-mt-view="align"] .track .track-controls {
   grid-column: 1 !important;
   grid-row: 1 !important;
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto auto auto !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
   align-items: center;
   gap: 4px;
   row-gap: 0;
@@ -3111,19 +3205,28 @@ body:not([data-track-count="1"])[data-mt-view="align"] .track .mt-track-header-t
   margin: 0;
 }
 
-body:not([data-track-count="1"])[data-mt-view="align"] .track .track-mute-btn {
-  grid-column: 3 !important;
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-sound-controls {
+  grid-column: 2 !important;
   grid-row: 1 !important;
-  width: 28px !important;
-  min-width: 28px !important;
-  height: 26px !important;
-  min-height: 26px !important;
-  padding: 0 !important;
+  display: flex !important;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  width: auto;
+  min-height: 0;
 }
 
+body:not([data-track-count="1"])[data-mt-view="align"] .track .mode-buttons-col {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  width: auto !important;
+  min-height: 0 !important;
+  height: auto;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-mute-btn,
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-solo-btn {
-  grid-column: 4 !important;
-  grid-row: 1 !important;
   width: 28px !important;
   min-width: 28px !important;
   height: 26px !important;
@@ -3132,7 +3235,7 @@ body:not([data-track-count="1"])[data-mt-view="align"] .track .track-solo-btn {
 }
 
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-action-label {
-  display: none;
+  display: none !important;
 }
 
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-action-icon {
@@ -3140,7 +3243,7 @@ body:not([data-track-count="1"])[data-mt-view="align"] .track .track-action-icon
 }
 
 body:not([data-track-count="1"])[data-mt-view="align"] .track .track-volume-controls {
-  grid-column: 1 !important;
+  grid-column: 1 / span 2 !important;
   grid-row: 2 !important;
   margin: 0;
   padding: 0;
@@ -3151,7 +3254,7 @@ body:not([data-track-count="1"])[data-mt-view="align"] .track .track-volume-labe
 }
 
 body:not([data-track-count="1"])[data-mt-view="align"] .track .bar-display-container {
-  grid-column: 2 !important;
+  grid-column: 3 !important;
   grid-row: 1 / span 2 !important;
   width: 100%;
   margin: 0;
@@ -3193,11 +3296,16 @@ body:not([data-track-count="1"])[data-mt-view="align"] .track .beat-square {
 
 @media (max-width: 780px) {
   body:not([data-track-count="1"])[data-mt-view="align"] #all-tracks-wrapper > .track {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="align"] .track .track-volume-controls {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
   }
 
   body:not([data-track-count="1"])[data-mt-view="align"] .track .bar-display-container {
-    grid-column: 1 !important;
+    grid-column: 1 / -1 !important;
     grid-row: 3 !important;
   }
 }

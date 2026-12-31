@@ -941,8 +941,12 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.locator('.mt-autofold-btn').click();
     await page.locator('#all-tracks-wrapper > .track').nth(1).locator('.track-mute-btn').click();
 
-    // 11. Batch 3: Global Third Sticky Edit-Mode & Filter bar, Adaptive Columns, Track Groups + Batch Mute, Banks (5 tracks), Floating Minimap
+    // 11. Batch 3: Global Third Sticky Edit-Mode & Filter bar, Rec/Mute/Solo/Rand in track sound row, Adaptive Columns, Track Groups + Batch Mute, Banks (5 tracks), Floating Minimap
     await expect(page.locator('.track .rest-button, .track .accent-button, .track .beat-edit-btn, .track .slice-btn')).toHaveCount(0);
+    await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .track-record-btn')).toHaveCount(1);
+    await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .track-mute-btn')).toHaveCount(1);
+    await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .track-solo-btn')).toHaveCount(1);
+    await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .random-btn')).toHaveCount(1);
     await expect(page.locator('#mt-minimap-drawer .mt-edit-btn, #mt-minimap-drawer .mt-tools-toggle')).toHaveCount(0);
     const sharedRest = page.locator('#sticky-edit-filter-bar .mt-edit-btn[data-mt-edit="rest"]');
     await sharedRest.click();
