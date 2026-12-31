@@ -1166,7 +1166,8 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
           backdropPos: getComputedStyle(bgEl).backgroundPosition,
         };
       });
-      expect(texCheck.beatBg).toContain(`assets/textures/${theme}_btn.png`);
+      const expectedBeatTex = theme === 'iceCream' ? 'assets/textures/iceCream_card.png' : `assets/textures/${theme}_btn.png`;
+      expect(texCheck.beatBg).toContain(expectedBeatTex);
       expect(texCheck.beatAttach).toBe('scroll');
       expect(texCheck.btnAttach).toBe('scroll');
       expect(texCheck.btnBgColor).not.toBe('rgba(0, 0, 0, 0)');

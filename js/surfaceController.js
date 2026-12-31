@@ -18,7 +18,7 @@ export const SURFACES = [
   { id: 'gundam', label: 'Distressed Armor', home: 'Gundam', tileSize: 1024, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'helloKitty', label: 'Puffy Quilt & Plaid', home: 'Hello Kitty', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'world' },
   { id: 'beach', label: 'Sand & Ocean Water', home: 'Beach', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
-  { id: 'iceCream', label: 'Waffle Cone', home: 'Ice Cream', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'world' },
+  { id: 'iceCream', label: 'Waffle & Sandwich', home: 'Ice Cream', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'world' },
   { id: 'tuxedo', label: 'Herringbone Silk', home: 'Tuxedo', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'pastel', label: 'Watercolor Paper', home: 'Pastel', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
   { id: 'colorblind', label: 'Drafting Vellum', home: 'Colorblind', tileSize: 256, cardSize: 256, btnSize: 256, mode: 'piece' },
