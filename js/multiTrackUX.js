@@ -556,7 +556,7 @@ function buildEditFilterBar() {
         <button type="button" class="sticky-edit-btn mt-edit-btn beat-edit-btn" data-mt-edit="beat" aria-pressed="false" aria-label="Toggle Beat Edit mode" title="Click a beat to edit its sound"><span class="control-icon" aria-hidden="true">✎</span><span class="mode-label">Beat</span></button>
         <button type="button" class="sticky-edit-btn mt-edit-btn slice-btn" data-mt-edit="slice" aria-pressed="false" aria-label="Toggle Slice mode" title="Slice a beat into glitch stutters"><span class="control-icon" aria-hidden="true">⫽</span><span class="mode-label">Slice</span></button>
       </div>
-      <button type="button" class="mt-tools-toggle" aria-expanded="false" title="Filter, Columns, Groups, Banks & Compare (/)">⚙ Filter</button>
+      <button type="button" class="mt-tools-toggle" aria-expanded="false" aria-label="Filter tracks" title="Filter, Columns, Groups, Banks & Compare (/)"><span class="control-icon" aria-hidden="true">⚙</span><span class="mode-label">Filter</span><span class="mt-filter-count" hidden></span></button>
     </div>
     <div class="mt-tools-drawer" hidden>
       <input type="search" class="mt-search-input" placeholder="Search tracks, groups, sounds…" aria-label="Filter tracks by name, group, or sound" />
@@ -1195,8 +1195,15 @@ function attachCardTools() {
   if (toolsBtnEl) {
     toolsBtnEl.classList.toggle('is-active', anyToolActive);
     toolsBtnEl.setAttribute('aria-expanded', String(state.toolsOpen));
-    const nextLabel = hasFilter ? `⚙ Filter (${visibleCount}/${tracks.length})` : '⚙ Filter';
-    if (toolsBtnEl.textContent !== nextLabel) toolsBtnEl.textContent = nextLabel;
+    const countEl = toolsBtnEl.querySelector('.mt-filter-count');
+    if (countEl) {
+      const nextCount = hasFilter ? `${visibleCount}/${tracks.length}` : '';
+      countEl.hidden = !hasFilter;
+      if (countEl.textContent !== nextCount) countEl.textContent = nextCount;
+    } else {
+      const nextLabel = hasFilter ? `⚙ Filter (${visibleCount}/${tracks.length})` : '⚙ Filter';
+      if (toolsBtnEl.textContent !== nextLabel) toolsBtnEl.textContent = nextLabel;
+    }
   }
 
   if (toolsDrawerEl) {

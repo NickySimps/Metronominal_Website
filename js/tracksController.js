@@ -695,9 +695,9 @@ const TrackController = {
           <button class="track-reuse-notes-btn" type="button" title="Copy this melody to another track’s instrument" ${track.melody?.bars?.some(bar => bar.length) ? '' : 'hidden'}>Use notes…</button>
         </div>
         <div class="track-action-row" aria-label="Track actions">
-          <button class="duplicate-track-btn" type="button" title="Duplicate track"><span class="control-icon" aria-hidden="true">⧉</span> Track</button>
-          <button class="duplicate-bar-btn" type="button" title="Duplicate selected bar"><span class="control-icon" aria-hidden="true">⧉</span> Bar</button>
-          <button class="track-reset-btn" type="button" title="Reset track settings">↺ Reset</button>
+          <button class="duplicate-track-btn" type="button" aria-label="Duplicate track" title="Duplicate track"><span class="control-icon" aria-hidden="true">⧉</span><span class="track-action-label">Track</span></button>
+          <button class="duplicate-bar-btn" type="button" aria-label="Duplicate selected bar" title="Duplicate selected bar"><span class="control-icon" aria-hidden="true">⊞</span><span class="track-action-label">Bar</span></button>
+          <button class="track-reset-btn" type="button" aria-label="Reset track settings" title="Reset track settings"><span class="control-icon" aria-hidden="true">↺</span><span class="track-action-label">Reset</span></button>
           <button class="track-remove-btn" type="button" title="Remove track" aria-label="Remove track"><span class="track-action-icon" aria-hidden="true">✖</span><span class="track-action-label">Remove</span></button>
         </div>
         <div class="track-volume-controls">
@@ -707,8 +707,8 @@ const TrackController = {
         </div>
         <div class="track-sound-controls">
           <div class="edit-buttons-col">
-            <span class="sound-label main-sound-label">✎ Main</span>
-            <span class="sound-label sub-sound-label">✎ Sub</span>
+            <span class="sound-label main-sound-label" title="Edit Main sound"><span class="control-icon" aria-hidden="true">✎</span><span class="sound-label-text">Main</span></span>
+            <span class="sound-label sub-sound-label" title="Edit Subdivision sound"><span class="control-icon" aria-hidden="true">✎</span><span class="sound-label-text">Sub</span></span>
           </div>
           <div class="sound-selectors-col">
             <div class="sound-selection main-sound-selection"></div>
@@ -724,7 +724,7 @@ const TrackController = {
               title="${track.solo ? "Unsolo track" : "Solo track"}"
               aria-label="${track.solo ? "Unsolo track" : "Solo track"}"
               aria-pressed="${track.solo}"><span class="track-action-icon" aria-hidden="true">★</span><span class="track-action-label">${track.solo ? "Unsolo" : "Solo"}</span></button>
-            <button class="random-btn" type="button" aria-label="Randomize pattern" title="Randomize track"><span class="control-icon" aria-hidden="true">↻</span><span class="mode-label">Rand</span></button>
+            <button class="random-btn" type="button" aria-label="Randomize pattern" title="Randomize track"><span class="control-icon" aria-hidden="true">?</span><span class="mode-label">Rand</span></button>
           </div>
         </div>
         <div class="track-bottom-sliders-row">

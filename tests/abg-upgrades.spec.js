@@ -298,7 +298,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
 
       const metrics = await page.evaluate(() => {
         const trackName = document.querySelector('.track-name');
-        const randomBtn = document.querySelector('.track-action-row .random-btn');
+        const randomBtn = document.querySelector('.track .random-btn');
         return {
           trackNameFg: trackName ? getComputedStyle(trackName).color : null,
           trackNameBg: trackName ? getComputedStyle(trackName).backgroundColor : null,
@@ -947,6 +947,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .track-mute-btn')).toHaveCount(1);
     await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .track-solo-btn')).toHaveCount(1);
     await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .random-btn')).toHaveCount(1);
+    await expect(page.locator('.track').first().locator('.track-sound-controls .mode-buttons-col .random-btn .control-icon')).toHaveText('?');
     await expect(page.locator('#mt-minimap-drawer .mt-edit-btn, #mt-minimap-drawer .mt-tools-toggle')).toHaveCount(0);
     const sharedRest = page.locator('#sticky-edit-filter-bar .mt-edit-btn[data-mt-edit="rest"]');
     await sharedRest.click();
