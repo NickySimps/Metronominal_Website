@@ -350,7 +350,15 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       const p = pending;
       if (!p || !enabled() || mode() !== p.mode || !sameTarget(p)) return cancel(true);
       p.holdMotion?.finish?.(); p.holdMotion = null;
+      if (p.mode === 'slice' && valid(p.beat)) {
+        const targetBeat = p.beat;
+        p.active = true; p.phase = 'slicepicker';
+        try { navigator.vibrate?.(16); } catch {}
+        doc.dispatchEvent(new CustomEvent('slicequickpicker', { detail: { beatSquare: targetBeat } }));
+        return;
+      }
       p.active = true; p.phase = 'picker'; picker = p;
+      try { navigator.vibrate?.(16); } catch {}
       BarDisplayController.beginSubdivisionGesture(p.bar, () => enabled() && mode() === p.mode && sameTarget(p));
     }, 380);
   }, true);
@@ -364,26 +372,49 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       const speed = Math.max(elapsed > 0 ? p.distance / elapsed : 0, distance > 0 && segment > 0 ? distance / segment : 0);
       p.path.push({x:event.clientX,y:event.clientY,time:event.timeStamp});
       p.x=event.clientX; p.y=event.clientY; p.time=event.timeStamp;
+      const dispX = p.x - p.startX, dispY = p.y - p.startY;
+      const disp = Math.hypot(dispX, dispY);
       const holdSlop = p.pointerType === 'mouse' && p.mode === 'normal' ? 24 : 10;
-      if (Math.hypot(p.x-p.startX,p.y-p.startY) <= holdSlop) return;
+      if (disp <= holdSlop) return;
       p.moved = true;
       // Normal-mode vertical movement belongs to native scrolling, not an
-      // editing lane. Explicit edit modes retain direct grid manipulation.
-      if (p.mode === 'normal' && Math.abs(p.y-p.startY) > Math.abs(p.x-p.startX)) { cancel(); return; }
-      clearTimeout(p.hold); p.holdMotion?.cancel?.(); p.holdMotion = null;
-      if (p.pointerType === 'mouse' && ['rest', 'accent', 'slice'].includes(p.mode)) {
+      // editing lane. Require a clear vertical swipe on touch so slight thumb
+      // flattening during a long-press does not cancel the subdivision hold.
+      const normalVerticalScroll = p.pointerType === 'touch'
+        ? Math.abs(dispY) > 18 && Math.abs(dispY) > Math.abs(dispX) * 1.15
+        : Math.abs(dispY) > Math.abs(dispX);
+      if (p.mode === 'normal' && normalVerticalScroll) { cancel(); return; }
+      const clearHold = () => { clearTimeout(p.hold); p.holdMotion?.cancel?.(); p.holdMotion = null; };
+      const isPaintMode = ['rest', 'accent', 'slice'].includes(p.mode);
+      if (p.pointerType === 'mouse' && isPaintMode) {
+        clearHold();
         p.active = true; p.phase = 'paint'; paintPath(p, p.path); p.path = null; updatePaintMotion(p, event.clientX, event.clientY); return;
       }
-      if (p.samples >= 1 && elapsed >= 16 && p.distance >= 24 && speed >= .6) {
+      const beatWidth = p.beat.getBoundingClientRect().width;
+      const touchDragPaint = p.pointerType === 'touch' && isPaintMode && (
+        // On normal/wide beats (>= 38px), any deliberate finger drag across beats should paint immediately.
+        (beatWidth >= 38 && disp >= 14)
+        // On dense tiny beats (< 38px), fast/normal swipes (>= 0.23 px/ms) or crossing onto another beat paint;
+        // slow <= 0.22 px/ms slides on a single dense beat still open the precision magnifier lens!
+        || (p.samples >= 1 && elapsed >= 16 && p.distance >= 14 && speed >= 0.23)
+        || (disp >= 22 && crossed(p.path[0], { x: p.x, y: p.y }).some(b => b !== p.beat))
+      );
+      if (touchDragPaint || (p.samples >= 1 && elapsed >= 16 && p.distance >= 24 && speed >= .6)) {
+        clearHold();
         p.active=true; p.phase='paint'; paintPath(p,p.path);p.path=null;updatePaintMotion(p,event.clientX,event.clientY);return;
       }
+      // On touchscreens, tolerate minor single-sample thumb wobble (<= 20px)
+      // without prematurely aborting the stationary long-press timer.
+      if (p.pointerType !== 'touch' || disp > 20) clearHold();
       if (p.samples < 2 || elapsed < 40 || speed > .6) return;
       // Precision is an explicit phase lock: later fast movement only navigates
       // its preview, never starts a surprise multi-beat paint stroke.
+      clearHold();
       p.active=true; p.phase='precision';
       p.vx=p.x; p.vy=p.y; p.beat=nearest(p.bar,p.vx,p.vy,p.beat);
       drawPreview(); dwell(); return;
     }
+    if (p.phase === 'slicepicker') return;
     if (p.phase === 'picker') {
       const option = BarDisplayController.moveSubdivisionGesture(event.clientX, event.clientY);
       if (option) p.pickerVisited = true;
@@ -431,6 +462,10 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   on(doc, 'pointerup', event => {
     const p = pending; if (!p || event.pointerId !== p.id) return;
     event.stopImmediatePropagation();
+    if (p.phase === 'slicepicker') {
+      clearTimeout(p.hold); p.holdMotion?.cancel?.(); p.holdMotion = null; pending = null;
+      return;
+    }
     if (p.phase === 'picker') {
       clearTimeout(p.hold); p.holdMotion?.cancel?.(); p.holdMotion = null; pending = null;
       if (!enabled() || mode() !== p.mode || !sameTarget(p)) cancel(true);
@@ -446,7 +481,9 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       const beat = valid(hit) ? hit : null;
       cancel(); if (beat) openBeat(beat); return;
     }
-    if (!p.active && (p.moved || Math.hypot(event.clientX-p.startX,event.clientY-p.startY) > 10)) { cancel(); return; }
+    const releaseDist = Math.hypot(event.clientX - p.startX, event.clientY - p.startY);
+    const tapSlop = p.pointerType === 'touch' ? 24 : 10;
+    if (!p.active && ((p.pointerType !== 'touch' && p.moved) || releaseDist > tapSlop)) { cancel(); return; }
     const r = p.bar.getBoundingClientRect();
     const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
     const unchanged = sameTarget(p);
@@ -516,7 +553,21 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     if (pending && (pending.active || pending.mode !== 'normal') && enabled() && mode() === pending.mode && event.cancelable) event.preventDefault();
   }, {capture:true,passive:false});
   on(interactionRoot, 'touchstart', event => { if (event.touches.length > 1) cancel(true); }, {capture:true,passive:true});
-  on(doc, 'pointercancel', () => cancel(true), true);
+  on(doc, 'pointercancel', () => {
+    if (picker || pending?.phase === 'slicepicker') {
+      // Preserve an already-opened subdivision or slice quick-picker on mobile
+      // even if the OS cancels the touch contact after a long-press.
+      if (pending) {
+        clearTimeout(pending.hold);
+        clearTimeout(pending.dwell);
+        pending.holdMotion?.cancel?.();
+        pending.holdMotion = null;
+        pending = null;
+      }
+      return;
+    }
+    cancel(true);
+  }, true);
   // Scrolling cancels a gesture/lens, not an already committed local target:
   // the user may need to scroll back to its explicit Edit action.
   on(doc, 'scroll', () => cancel(), true);
@@ -528,7 +579,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   on(window, 'blur', () => cancel(true));
   on(doc, 'visibilitychange', () => cancel(true));
   on(doc, 'syncrolechange', event => { role = { state: event.detail?.state, isHost: event.detail?.isHost === true }; cancel(true); render(); });
-  for (const name of ['roomauthoritychange', 'historyboundary', 'appstatechange', 'historyapplied']) on(doc, name, () => { cancel(true); render(); });
+  for (const name of ['roomauthoritychange', 'historyboundary', 'appstatechange', 'historyapplied', 'editmodechanged']) on(doc, name, () => { cancel(true); render(); });
   on(doc, 'playbackstatechange', () => { render(); });
   const observer = new MutationObserver(records => {
     const targetBar = selected?.closest('.bar-visual') || pending?.bar || picker?.bar;

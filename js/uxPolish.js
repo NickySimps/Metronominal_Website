@@ -312,7 +312,6 @@ function initDoubleClickSliderReset() {
 
   // Long-press (~420ms) any slider's name/label to reset that slider to its original position
   const LONG_PRESS_MS = 420;
-  const MOVE_TOLERANCE_PX = 14;
   let holdTimer = null;
   let holdState = null;
   let swallowNextClickUntil = 0;
@@ -340,6 +339,7 @@ function initDoubleClickSliderReset() {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
+      tolerance: e.pointerType === 'touch' ? 20 : 14,
       labelEl,
       slider,
     };
@@ -349,7 +349,7 @@ function initDoubleClickSliderReset() {
       cancelHold();
       if (!active) return;
       if (resetSliderToDefault(active.slider)) {
-        swallowNextClickUntil = Date.now() + 450;
+        swallowNextClickUntil = Date.now() + 550;
         try { navigator.vibrate?.(18); } catch {}
         active.labelEl.classList.remove('ux-label-reset-flash');
         void active.labelEl.offsetWidth;
@@ -361,7 +361,7 @@ function initDoubleClickSliderReset() {
 
   document.addEventListener('pointermove', (e) => {
     if (!holdState || e.pointerId !== holdState.pointerId) return;
-    if (Math.hypot(e.clientX - holdState.startX, e.clientY - holdState.startY) > MOVE_TOLERANCE_PX) {
+    if (Math.hypot(e.clientX - holdState.startX, e.clientY - holdState.startY) > holdState.tolerance) {
       cancelHold();
     }
   }, true);

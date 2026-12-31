@@ -618,7 +618,13 @@ function initInlineMiniFxPopover() {
   });
 
   let holdTimer = null;
+  let holdState = null;
   let suppressLabelClickUntil = 0;
+  const TOUCH_HOLD_SLOP_PX = 20;
+  const cancelHold = () => {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    holdState = null;
+  };
   document.addEventListener('click', (e) => {
     if (Date.now() < suppressLabelClickUntil && e.target?.closest?.('.main-sound-label, .sub-sound-label')) {
       e.preventDefault();
@@ -630,14 +636,29 @@ function initInlineMiniFxPopover() {
     const lbl = e.target?.closest?.('.main-sound-label, .sub-sound-label');
     if (!lbl || e.button > 0) return;
     if (e.pointerType === 'mouse') return; // Desktop uses right-click; touch uses long-press
-    clearTimeout(holdTimer);
+    cancelHold();
+    holdState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lbl };
     holdTimer = setTimeout(() => {
-      suppressLabelClickUntil = Date.now() + 500;
-      openForLabel(lbl);
+      const active = holdState;
+      cancelHold();
+      if (!active?.lbl?.isConnected) return;
+      const until = Date.now() + 700;
+      suppressLabelClickUntil = until;
+      window.__suSuppressSoundModalUntil = until;
+      try { navigator.vibrate?.(16); } catch {}
+      openForLabel(active.lbl);
     }, 420);
   }, true);
-  ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) => {
-    document.addEventListener(ev, () => { clearTimeout(holdTimer); holdTimer = null; }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (!holdState || e.pointerId !== holdState.pointerId) return;
+    if (Math.hypot(e.clientX - holdState.startX, e.clientY - holdState.startY) > TOUCH_HOLD_SLOP_PX) {
+      cancelHold();
+    }
+  }, true);
+  ['pointerup', 'pointercancel'].forEach((ev) => {
+    document.addEventListener(ev, (e) => {
+      if (holdState && e.pointerId === holdState.pointerId) cancelHold();
+    }, true);
   });
 }
 

@@ -572,8 +572,14 @@ const TrackController = {
     const trackWrapper = document.getElementById("all-tracks-wrapper");
     if (trackWrapper) {
       trackWrapper.addEventListener("pointerdown", TrackController.handleActionPointerDown);
+      trackWrapper.addEventListener("pointermove", TrackController.handleActionPointerMove);
       trackWrapper.addEventListener("pointerup", TrackController.handleActionPointerUp);
       trackWrapper.addEventListener("pointercancel", TrackController.handleActionPointerUp);
+      trackWrapper.addEventListener("contextmenu", (event) => {
+        if (event.target.closest?.(".track-reset-btn, .random-btn") && (TrackController.actionPressState || Date.now() < (TrackController.actionLongPressTriggeredUntil || 0))) {
+          event.preventDefault();
+        }
+      });
       trackWrapper.addEventListener("click", TrackController.handleTrackClicks);
       trackWrapper.addEventListener(
         "input",
@@ -1061,10 +1067,12 @@ const TrackController = {
         sendState(AppState.getCurrentStateForPreset(true));
         TrackController.renderTracks();
     } else if (target.matches(".track-reset-btn") || target.closest(".track-reset-btn")) {
-        if (TrackController.actionLongPressTriggered) {
+        if (TrackController.actionLongPressTriggered && Date.now() < (TrackController.actionLongPressTriggeredUntil || 0)) {
             TrackController.actionLongPressTriggered = false;
+            TrackController.actionLongPressTriggeredUntil = 0;
             return;
         }
+        TrackController.actionLongPressTriggered = false;
         const before = trackMotionSignature(containerIndex);
         AppState.resetTrack(containerIndex, { track: true, sounds: true, structure: true, pattern: true });
         if (trackMotionChanged(containerIndex, before)) {
@@ -1073,10 +1081,12 @@ const TrackController = {
         sendState(AppState.getCurrentStateForPreset(true));
         TrackController.renderTracks();
     } else if (target.matches(".random-btn") || target.closest(".random-btn")) {
-        if (TrackController.actionLongPressTriggered) {
+        if (TrackController.actionLongPressTriggered && Date.now() < (TrackController.actionLongPressTriggeredUntil || 0)) {
             TrackController.actionLongPressTriggered = false;
+            TrackController.actionLongPressTriggeredUntil = 0;
             return;
         }
+        TrackController.actionLongPressTriggered = false;
         const before = trackMotionSignature(containerIndex);
         const track = AppState.getTracks()[containerIndex];
         if (track && track.barSettings) {
@@ -1259,22 +1269,43 @@ const TrackController = {
   handleActionPointerDown: (event) => {
     const target = event.target.closest?.(".track-reset-btn, .random-btn");
     if (!target) return;
+    if (event.button !== 0 && event.pointerType === "mouse") return;
     const track = target.closest(".track");
     if (!track) return;
     const trackIndex = Number(track.dataset.containerIndex);
     TrackController.actionLongPressTriggered = false;
+    TrackController.actionLongPressTriggeredUntil = 0;
     clearTimeout(TrackController.actionLongPressTimer);
     actionHoldDecoration?.cancel();
+    TrackController.actionPressState = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      tolerance: event.pointerType === "touch" ? 20 : 12,
+    };
     actionHoldDecoration = beginInteractionHold(target, { duration: 350 });
     TrackController.actionLongPressTimer = setTimeout(() => {
       actionHoldDecoration?.cancel();
       actionHoldDecoration = null;
+      TrackController.actionPressState = null;
       TrackController.actionLongPressTriggered = true;
+      TrackController.actionLongPressTriggeredUntil = Date.now() + 700;
+      try { navigator.vibrate?.(16); } catch {}
       openTrackActionModal(target.matches(".track-reset-btn") ? "reset" : "random", trackIndex);
     }, 350);
   },
 
-  handleActionPointerUp: () => {
+  handleActionPointerMove: (event) => {
+    const st = TrackController.actionPressState;
+    if (!st || event.pointerId !== st.pointerId) return;
+    if (Math.hypot(event.clientX - st.startX, event.clientY - st.startY) > st.tolerance) {
+      TrackController.handleActionPointerUp(event);
+    }
+  },
+
+  handleActionPointerUp: (event) => {
+    if (event && TrackController.actionPressState && event.pointerId !== TrackController.actionPressState.pointerId) return;
+    TrackController.actionPressState = null;
     actionHoldDecoration?.cancel();
     actionHoldDecoration = null;
     clearTimeout(TrackController.actionLongPressTimer);
@@ -1286,6 +1317,10 @@ const TrackController = {
    */
   handleMouseDown: (event) => {
     if (event.button !== 0) return;
+    if (Date.now() < (window.__suSuppressSoundModalUntil || 0)) return;
+    // Skip synthetic touch mousedown so mobile touch long-press can open Quick FX
+    // cleanly; ordinary touch taps still open SoundSettingsModal via handleTrackClicks.
+    if (event.sourceCapabilities?.firesTouchEvents) return;
     // Resolve from the nearest label so clicks landing on padding still count.
     const target = event.target.closest?.(".sound-label");
     if (target) {

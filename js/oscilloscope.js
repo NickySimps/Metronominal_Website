@@ -208,16 +208,15 @@ const Oscilloscope = {
         this.cycleMode();
       });
       btn.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0) return;
-        if (event.pointerType === "touch") event.preventDefault();
-        modePressStart = { x: event.clientX, y: event.clientY };
+        if (event.button !== 0 && event.pointerType === "mouse") return;
         clearModePress();
+        modePressStart = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
         modeHoldFeedback = beginInteractionHold(btn, { duration: 500 });
         modePressTimer = setTimeout(openModeMenu, 500);
       });
       btn.addEventListener("pointermove", (event) => {
-        if (!modePressStart) return;
-        if (Math.hypot(event.clientX - modePressStart.x, event.clientY - modePressStart.y) > 18) clearModePress();
+        if (!modePressStart || event.pointerId !== modePressStart.pointerId) return;
+        if (Math.hypot(event.clientX - modePressStart.x, event.clientY - modePressStart.y) > 20) clearModePress();
       });
       btn.addEventListener("pointerup", clearModePress);
       btn.addEventListener("pointercancel", clearModePress);

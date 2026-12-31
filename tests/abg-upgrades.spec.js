@@ -1680,4 +1680,143 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('Mobile touch (390x844): all beat-edit modes (jitter taps & drag-to-paint) and all long-press effects work reliably', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', (e) => pageErrors.push(e.message));
+    try {
+      await page.goto(baseURL || 'http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+      await page.waitForSelector('.track .beat-square');
+      const skipTour = page.locator('#su-coachmark button:has-text("Skip")');
+      if (await skipTour.isVisible().catch(() => false)) await skipTour.click();
+
+      const cdp = await context.newCDPSession(page);
+
+      const centerOf = async (locator) => {
+        await locator.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+        await page.waitForTimeout(80);
+        const box = await locator.boundingBox();
+        return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+      };
+
+      const touchTap = async (x, y, jx = 0, jy = 0) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1, radiusX: 12, radiusY: 12 }] });
+        if (jx || jy) {
+          await page.waitForTimeout(20);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + jx, y: y + jy, id: 1, radiusX: 12, radiusY: 12 }] });
+        }
+        await page.waitForTimeout(30);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(100);
+      };
+
+      const touchHold = async (x, y, ms = 480, jx = 6, jy = 5) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1, radiusX: 12, radiusY: 12 }] });
+        await page.waitForTimeout(110);
+        if (jx || jy) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + jx, y: y + jy, id: 1, radiusX: 12, radiusY: 12 }] });
+        }
+        await page.waitForTimeout(ms - 110);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(140);
+      };
+
+      // 1. Rest mode: clean tap, 13px jitter tap, and normal-speed finger drag-to-paint across beats 2->3
+      await page.locator('#sticky-edit-filter-bar .rest-button').scrollIntoViewIfNeeded();
+      await page.locator('#sticky-edit-filter-bar .rest-button').tap();
+      const b0 = await centerOf(page.locator('.beat-square').nth(0));
+      const b1 = await centerOf(page.locator('.beat-square').nth(1));
+      const b2 = await centerOf(page.locator('.beat-square').nth(2));
+      const b3 = await centerOf(page.locator('.beat-square').nth(3));
+      await touchTap(b0.x, b0.y, 0, 0);
+      await touchTap(b1.x, b1.y, 12, 5);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b2.x, y: b2.y, id: 1 }] });
+      for (let i = 1; i <= 8; i++) {
+        await page.waitForTimeout(28);
+        const x = Math.round(b2.x + (b3.x - b2.x) * (i / 8));
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: b2.y, id: 1 }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(100);
+      const restedAll = await page.locator('.beat-square').evaluateAll((els) => els.map((e) => e.classList.contains('rested')));
+      expect(restedAll).toEqual([true, true, true, true]);
+
+      // 2. Accent mode: tap with 12px jitter applies accent
+      await page.locator('#sticky-edit-filter-bar .accent-button').scrollIntoViewIfNeeded();
+      await page.locator('#sticky-edit-filter-bar .accent-button').tap();
+      const a1 = await centerOf(page.locator('.beat-square').nth(1));
+      await touchTap(a1.x, a1.y, 11, 4);
+      await expect(page.locator('.beat-square').nth(1)).toHaveClass(/accent-note/);
+
+      // 3. Slice mode: tap cycles slice AND long-press opens #ux-slice-picker
+      await page.locator('#sticky-edit-filter-bar .slice-btn').scrollIntoViewIfNeeded();
+      await page.locator('#sticky-edit-filter-bar .slice-btn').tap();
+      const s2 = await centerOf(page.locator('.beat-square').nth(2));
+      await touchTap(s2.x, s2.y, 10, 4);
+      await expect(page.locator('.beat-square').nth(2)).toHaveAttribute('data-slice-count', '2');
+      const s0 = await centerOf(page.locator('.beat-square').nth(0));
+      await touchHold(s0.x, s0.y, 480, 6, 4);
+      await expect(page.locator('#ux-slice-picker')).toBeVisible();
+      await page.locator('#ux-slice-picker .ux-slice-opt[data-slice-val="4"]').tap();
+      await expect(page.locator('.beat-square').nth(0)).toHaveAttribute('data-slice-count', '4');
+
+      // 4. Beat Edit mode: tap with jitter opens Sound Settings Modal for that beat
+      await page.locator('#sticky-edit-filter-bar .beat-edit-btn').scrollIntoViewIfNeeded();
+      await page.locator('#sticky-edit-filter-bar .beat-edit-btn').tap();
+      const e3 = await centerOf(page.locator('.beat-square').nth(3));
+      await touchTap(e3.x, e3.y, 11, 4);
+      await expect(page.locator('#sound-settings-modal')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => { const m = document.getElementById('sound-settings-modal'); if (m) m.style.display = 'none'; });
+      await page.locator('#sticky-edit-filter-bar .beat-edit-btn').scrollIntoViewIfNeeded();
+      await page.locator('#sticky-edit-filter-bar .beat-edit-btn').tap();
+
+      // 5. Measure bar long-press with 14px thumb wobble opens subdivision menu and stays open after release + pointercancel
+      const barP = await centerOf(page.locator('.beat-square').nth(0));
+      await touchHold(barP.x, barP.y, 480, 12, 7);
+      await expect(page.locator('.subdivision-options-container.visible')).toHaveCount(2);
+      await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, pointerType: 'touch' })));
+      await expect(page.locator('.subdivision-options-container.visible')).toHaveCount(2);
+      await page.locator('.subdivision-option[data-value="2"]').tap();
+      await expect(page.locator('.bar-visual .beat-square')).toHaveCount(8);
+
+      // 6. Main Sound label long-press with 6px wobble opens Quick FX popover WITHOUT opening full Sound Settings modal
+      const mainP = await centerOf(page.locator('.main-sound-label').first());
+      await touchHold(mainP.x, mainP.y, 500, 6, 4);
+      await expect(page.locator('#su-mini-fx-popover')).toBeVisible();
+      await expect(page.locator('#sound-settings-modal')).toBeHidden();
+      await page.locator('#su-mini-fx-popover .su-pop-close').tap();
+
+      // 7. Slider label long-press resets Pitch slider to 0
+      await page.evaluate(() => {
+        const sl = document.querySelector('.track-pitch-slider');
+        if (sl) { sl.value = '6'; sl.dispatchEvent(new Event('input', { bubbles: true })); }
+      });
+      const pitchP = await centerOf(page.locator('.track-slider-label').first());
+      await touchHold(pitchP.x, pitchP.y, 500, 8, 5);
+      await expect(page.locator('.track-pitch-slider').first()).toHaveValue('0');
+
+      // 8. Track Reset button long-press opens Track Action modal
+      const resetP = await centerOf(page.locator('.track-reset-btn').first());
+      await touchHold(resetP.x, resetP.y, 460, 6, 4);
+      await expect(page.locator('#track-action-modal')).toBeVisible();
+      await page.keyboard.press('Escape');
+
+      // 9. Visualizer mode button long-press opens Visualizer mode menu
+      const vizP = await centerOf(page.locator('#visualizer-mode-btn'));
+      await touchHold(vizP.x, vizP.y, 560, 6, 4);
+      await expect(page.locator('#visualizer-mode-menu')).toBeVisible();
+
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
 });
