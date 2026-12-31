@@ -376,6 +376,14 @@ export function setToolsDrawerOpen(open, { focusSearch = false } = {}) {
     state.toolsOpen = next;
     syncMultiTrackUI();
   }, { duration: 220 });
+  if (state.toolsOpen && editFilterBarEl && window.innerWidth < 768 && !document.body.classList.contains('su-mobile-bottom-dock')) {
+    requestAnimationFrame(() => {
+      const r = toolsDrawerEl?.getBoundingClientRect();
+      if (r && r.bottom > window.innerHeight - 12) {
+        editFilterBarEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+      }
+    });
+  }
   if (state.toolsOpen && focusSearch && searchInputEl) {
     searchInputEl.focus();
     searchInputEl.select();

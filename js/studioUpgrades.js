@@ -1080,6 +1080,106 @@ function closeCoachmarkTour() {
   try { localStorage.setItem(PREF_TOUR_DONE, '1'); } catch {}
 }
 
+/** Synthwave Option 3: Holographic Chromatic Warp-Portal Iris Burst & Beat-Reactive Rim */
+let swPortalDecayTimer = null;
+function triggerSynthwaveIrisBurst(el) {
+  if (!el || !document.body.classList.contains('synthwave-theme') || prefersReducedMotion()) return;
+  const r = el.getBoundingClientRect();
+  if (r.width < 20 || r.height < 20 || r.bottom < 0 || r.top > window.innerHeight) return;
+  const burst = document.createElement('div');
+  burst.className = 'sw-portal-iris-burst';
+  burst.setAttribute('aria-hidden', 'true');
+  const padX = Math.min(28, Math.round(r.width * 0.08));
+  const padY = Math.min(22, Math.round(r.height * 0.1));
+  burst.style.left = `${Math.round(r.left - padX)}px`;
+  burst.style.top = `${Math.round(r.top - padY)}px`;
+  burst.style.width = `${Math.round(r.width + padX * 2)}px`;
+  burst.style.height = `${Math.round(r.height + padY * 2)}px`;
+  document.body.appendChild(burst);
+  if (typeof burst.animate === 'function') {
+    const anim = burst.animate(
+      [
+        { transform: 'scale(0.62)', opacity: 0.92 },
+        { transform: 'scale(1.06)', opacity: 0.65, offset: 0.55 },
+        { transform: 'scale(1.16)', opacity: 0 },
+      ],
+      { duration: 340, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+    );
+    anim.finished.then(() => burst.remove()).catch(() => burst.remove());
+  } else {
+    setTimeout(() => burst.remove(), 340);
+  }
+}
+
+function initSynthwaveWarpPortals() {
+  const portalSelectors = [
+    '#theme-menu',
+    '#visualizer-mode-menu',
+    '#mt-minimap-drawer',
+    '#su-mini-fx-popover',
+    '#su-bar-tempo-popover',
+    '#ux-slice-picker',
+    '#su-coachmark',
+    '#song-mode-panel',
+  ];
+  const watchHiddenOpen = (el) => {
+    if (!el || el.dataset.swPortalWatched === '1') return;
+    el.dataset.swPortalWatched = '1';
+    let wasHidden = el.hidden || getComputedStyle(el).display === 'none';
+    const mo = new MutationObserver(() => {
+      const nowHidden = el.hidden || getComputedStyle(el).display === 'none';
+      if (wasHidden && !nowHidden) {
+        requestAnimationFrame(() => triggerSynthwaveIrisBurst(el));
+      }
+      wasHidden = nowHidden;
+    });
+    mo.observe(el, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+  };
+  const attachPortalWatchers = () => {
+    portalSelectors.forEach((sel) => watchHiddenOpen(document.querySelector(sel)));
+    document.querySelectorAll('#sticky-edit-filter-bar .mt-tools-drawer').forEach((d) => watchHiddenOpen(d));
+  };
+  attachPortalWatchers();
+  setTimeout(attachPortalWatchers, 600);
+
+  // Fire iris burst when <details> disclosures expand in Synthwave
+  document.addEventListener('toggle', (e) => {
+    const det = e.target;
+    if (det instanceof HTMLDetailsElement && det.open) {
+      requestAnimationFrame(() => triggerSynthwaveIrisBurst(det));
+    }
+  }, true);
+
+  // Watch dynamically appended floating menus (.subdivision-options-container)
+  new MutationObserver((records) => {
+    if (!document.body.classList.contains('synthwave-theme')) return;
+    for (const rec of records) {
+      for (const node of rec.addedNodes) {
+        if (node instanceof HTMLElement && node.classList.contains('subdivision-options-container')) {
+          requestAnimationFrame(() => requestAnimationFrame(() => triggerSynthwaveIrisBurst(node)));
+        }
+      }
+    }
+  }).observe(document.body, { childList: true });
+
+  // Beat-reactive chromatic rim pulse ONLY while playing (0 when silent!)
+  document.addEventListener('metronomebeatprogress', (e) => {
+    const d = e.detail || {};
+    if (d.stopped || !document.body.classList.contains('synthwave-theme') || prefersReducedMotion()) {
+      clearTimeout(swPortalDecayTimer);
+      document.body.style.setProperty('--sw-portal-beat', '0');
+      return;
+    }
+    const low = Number(window.__metroVisualBus?.audio?.low ?? 0);
+    const pulse = d.beat === 0 ? Math.max(0.75, Math.min(1, low + 0.55)) : Math.max(0.32, Math.min(0.7, low + 0.28));
+    document.body.style.setProperty('--sw-portal-beat', pulse.toFixed(2));
+    clearTimeout(swPortalDecayTimer);
+    swPortalDecayTimer = setTimeout(() => {
+      document.body.style.setProperty('--sw-portal-beat', '0');
+    }, 150);
+  });
+}
+
 export function initializeStudioUpgrades() {
   if (initialized) return;
   initialized = true;
@@ -1093,6 +1193,7 @@ export function initializeStudioUpgrades() {
   mountDrawerStudioControls();
   mountMobileBottomDockToggle();
   initBeatCues();
+  initSynthwaveWarpPortals();
 
   // #9 Timeline bar jump delegation
   document.addEventListener('click', (e) => {

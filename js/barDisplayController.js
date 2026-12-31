@@ -710,20 +710,25 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
         const lower = panels.find((panel) => panel.classList.contains('lower-panel'));
         const higher = panels.find((panel) => panel.classList.contains('higher-panel'));
         if (!lower || !higher) return;
-        const margin = 8;
-        const gap = 8;
-        const anchorX = barRect.left + barRect.width / 2;
-        const anchorY = barRect.top + barRect.height / 2;
+        const margin = 10;
         const lowerRect = lower.getBoundingClientRect();
         const higherRect = higher.getBoundingClientRect();
+        const gap = (lowerRect.width + higherRect.width + margin * 2 + 8 <= window.innerWidth) ? 8 : 6;
+        const anchorX = barRect.left + barRect.width / 2;
+        const anchorY = barRect.top + barRect.height / 2;
         const maxTop = Math.max(margin, window.innerHeight - Math.max(lowerRect.height, higherRect.height) - margin);
         const top = Math.min(Math.max(margin, anchorY - Math.max(lowerRect.height, higherRect.height) / 2), maxTop);
-        const lowerLeft = Math.min(Math.max(margin, anchorX - gap - lowerRect.width), window.innerWidth - margin - lowerRect.width);
-        const higherLeft = Math.min(Math.max(margin, anchorX + gap), window.innerWidth - margin - higherRect.width);
-        lower.style.left = `${lowerLeft}px`;
-        higher.style.left = `${higherLeft}px`;
-        lower.style.top = `${top}px`;
-        higher.style.top = `${top}px`;
+        const totalPairW = lowerRect.width + gap + higherRect.width;
+        let lowerLeft = anchorX - gap / 2 - lowerRect.width;
+        if (lowerLeft < margin) lowerLeft = margin;
+        if (lowerLeft + totalPairW > window.innerWidth - margin) {
+            lowerLeft = Math.max(margin, window.innerWidth - margin - totalPairW);
+        }
+        const higherLeft = Math.min(lowerLeft + lowerRect.width + gap, window.innerWidth - margin - higherRect.width);
+        lower.style.left = `${Math.round(lowerLeft)}px`;
+        higher.style.left = `${Math.round(higherLeft)}px`;
+        lower.style.top = `${Math.round(top)}px`;
+        higher.style.top = `${Math.round(top)}px`;
     });
     subdivisionTriggerElement = barElement;
     subdivisionKeydownHandler = (event) => {

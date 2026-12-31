@@ -643,6 +643,10 @@ const ThemeController = {
         // Palette popover: one compact button opens the theme grid.
         const themeMenuToggle = document.getElementById('theme-menu-toggle');
         const themeMenu = document.getElementById('theme-menu');
+        const themeControls = document.querySelector('.theme-controls');
+        if (themeControls && themeControls.parentElement !== document.body) {
+            document.body.appendChild(themeControls);
+        }
         const themeButtons = [...(themeMenu?.querySelectorAll('[data-theme]') || [])];
         themeButtons.forEach(button => {
             button.setAttribute('role', 'menuitem');

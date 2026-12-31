@@ -688,9 +688,12 @@ body[data-texture-strength="off"] .theme-menu::before {
   white-space: nowrap;
 }
 
-/* Synthwave uses --BorderRadius: 50%. Keep signature circles on #theme-menu,
- * #theme-menu-toggle, .start-stop-btn & .adjust-tempo, while capping extreme pill
- * radii on wide horizontal bars/cards/inputs so curves never slice off text! */
+/* Synthwave uses --BorderRadius: 50%. Keep signature circles ONLY on true
+ * round icon buttons (#theme-menu-toggle, .start-stop-btn, .adjust-tempo,
+ * .ux-meter-btn, .sticky-play-btn, .sticky-btn, close buttons), while giving
+ * EVERY rectangular panel, expandable menu, modal, drawer, popover, card,
+ * input, select, and pill button a crisp rounded-rectangle radius so curves
+ * NEVER slice off text or spill elements outside their container! */
 body.synthwave-theme :is(
   .top-controls-area,
   .global-app-controls,
@@ -705,6 +708,7 @@ body.synthwave-theme :is(
   .mode-buttons-col button,
   .track-slider-label,
   .track-slider-value,
+  .volume-percentage,
   .bar-display-container,
   .bar-visual,
   .beat-square,
@@ -717,9 +721,84 @@ body.synthwave-theme :is(
   .top-controls-area button,
   .preset-action-buttons button,
   .subdivision-options-container,
-  .subdivision-option
+  .subdivision-option,
+  #theme-menu,
+  #visualizer-mode-menu,
+  #personal-monitoring,
+  #monitor-tracks,
+  #rehearsal-tools-panel,
+  #rehearsal-tools .rehearsal-feature,
+  #sticky-edit-filter-bar,
+  #sticky-mobile-controls,
+  #mt-workspace-bar,
+  #mt-minimap-drawer,
+  #song-mode-panel,
+  .song-section-row,
+  .modal-content,
+  .sound-picker-group,
+  .sound-picker-card,
+  .su-popover,
+  .ux-slice-picker,
+  .su-coachmark,
+  .beat-precision-preview,
+  details.keyboard-shortcuts,
+  #st-status-box
 ) {
-  border-radius: 14px;
+  border-radius: 16px !important;
+}
+
+body.synthwave-theme :is(
+  #theme-menu button,
+  #theme-menu select,
+  #personal-monitoring button,
+  #rehearsal-tools-panel button,
+  #rehearsal-tools input,
+  #rehearsal-tools select,
+  #sticky-edit-filter-bar button,
+  #sticky-edit-filter-bar input,
+  #sticky-edit-filter-bar select,
+  #mt-workspace-bar button,
+  #mt-minimap-drawer button,
+  #mt-minimap-toggle,
+  #song-mode-panel button,
+  #song-mode-panel input,
+  #song-mode-panel select,
+  #song-mode-panel label.song-mode-button,
+  .song-mode-button,
+  #ab-loop-toggle-btn,
+  .modal-content button:not(.close-button):not(.sound-picker-close):not(.sound-effects-close),
+  .modal-content input:not([type="checkbox"]):not([type="range"]),
+  .modal-content select,
+  .sound-picker-select,
+  .sound-picker-preview,
+  .sound-picker-bottom-close,
+  .su-bar-btn,
+  .su-extra-btn,
+  .su-tl-bar,
+  .su-popover button:not(.su-pop-close),
+  .su-popover input:not([type="checkbox"]):not([type="range"]),
+  .ux-slice-opt,
+  .ux-mini-pill,
+  .ux-mix-clear-btn,
+  .ux-edit-exit-btn,
+  .su-coachmark button,
+  .beat-precision-cell,
+  .visualizer-mode-option,
+  .sticky-edit-modes,
+  .sticky-history-group
+) {
+  border-radius: 11px !important;
+}
+
+/* On mobile scrolled full-bleed sticky bars, keep flush 0px edges in Synthwave too */
+@media (max-width: 767px) {
+  body.synthwave-theme.sticky-playback-active #sticky-mobile-controls,
+  body.synthwave-theme.sticky-playback-active:not(.mt-header-collapsed) #sticky-edit-filter-bar,
+  body.synthwave-theme.mt-header-collapsed #sticky-edit-filter-bar,
+  body.synthwave-theme.su-mobile-bottom-dock #sticky-edit-filter-bar,
+  body.synthwave-theme.su-mobile-bottom-dock #sticky-mobile-controls {
+    border-radius: 0 !important;
+  }
 }
 
 body.synthwave-theme .edit-buttons-col {
@@ -5223,6 +5302,333 @@ body[data-plate="evangelion01"] .track.track-color-0 :is(.measures-text, .bars-t
   text-shadow: none !important;
 }
 
+/* ===========================================================================
+ * 15. Expandable Menu Layering, Fit & Zero-Cutoff Guarantees (All Themes + Synthwave)
+ * =========================================================================== */
+
+/* Always stack expandable menus & disclosures cleanly on top of their container */
+details.keyboard-shortcuts,
+#personal-monitoring,
+#rehearsal-tools-panel,
+#song-mode-panel {
+  position: relative;
+  z-index: 20;
+}
+details.keyboard-shortcuts[open],
+#personal-monitoring[open],
+#rehearsal-tools-panel[open] {
+  z-index: 40;
+}
+#sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])) {
+  z-index: 980 !important;
+}
+#mt-minimap-shell {
+  z-index: 1350 !important;
+}
+#visualizer-mode-menu {
+  z-index: 1400 !important;
+}
+.modal {
+  z-index: 2500 !important;
+}
+
+/* Theme menu: wide enough for NieR: Automata / Evangelion 01 / Spider-Man with zero horizontal overflow */
+.theme-menu {
+  width: min(404px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100vh - 96px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+.theme-menu button {
+  min-width: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Subdivision floating panels: crisp readable ui-sans sizing so Synthwave wide pixel font never clips */
+.subdivision-options-container {
+  min-width: 176px !important;
+  width: auto !important;
+  max-width: min(216px, calc(48vw - 10px)) !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+}
+.subdivision-option {
+  font-family: var(--ui-sans) !important;
+  font-size: 0.78rem !important;
+  font-weight: 800;
+  padding: 8px 10px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+/* Track Map drawer: never clip utility buttons horizontally; hide mobile-only Bottom Dock toggle on desktop */
+#mt-minimap-drawer {
+  min-width: 248px;
+  max-width: calc(100vw - 24px);
+  overflow-x: hidden;
+}
+.mt-mm-utility-row {
+  flex-wrap: wrap;
+}
+@media (min-width: 768px) {
+  .su-mm-dock-btn {
+    display: none !important;
+  }
+}
+
+/* Mobile bottom-dock mode: expand Filter drawer UPWARD so it never opens off the bottom edge */
+@media (max-width: 767px) {
+  body.su-mobile-bottom-dock #sticky-edit-filter-bar {
+    flex-direction: column-reverse !important;
+  }
+  body.su-mobile-bottom-dock #sticky-edit-filter-bar .mt-tools-drawer {
+    max-height: 46vh;
+  }
+}
+
+/* Final Synthwave Option 3: Holographic Chromatic Warp-Portal Expandable Menus
+ * - Circular/oval Synthwave portal (::before, border-radius: 50%, RGB cyan/magenta
+ *   chromatic split + receding retro wireframe grid) sits strictly BEHIND (z-index: -1)
+ * - Every interactive control pops forward cleanly ON TOP (z-index: 2) with zero clipping!
+ * - Outer chromatic rim subtly pulses with real Web Audio bass (--sw-portal-beat, 0 when silent). */
+body.synthwave-theme {
+  --sw-portal-beat: 0;
+}
+
+/* Crisp foreground shapes for controls, rows & buttons so text is never clipped by ovals */
+body.synthwave-theme :is(
+  #personal-monitoring #monitor-tracks,
+  #rehearsal-tools-status,
+  #rehearsal-tools .rehearsal-feature,
+  .song-section-row,
+  .song-import-button,
+  .mt-minimap-row,
+  .volume-display,
+  #volume-display,
+  .volume-value,
+  #volume-value
+) {
+  border-radius: 11px !important;
+}
+
+/* Floating overlays: pure chromatic oval warp-portal behind floating controls (no competing outer rectangle!) */
+body.synthwave-theme :is(
+  #theme-menu,
+  #visualizer-mode-menu,
+  #mt-minimap-drawer,
+  #su-mini-fx-popover,
+  #su-bar-tempo-popover,
+  #ux-slice-picker,
+  #su-coachmark,
+  .subdivision-options-container,
+  .beat-precision-preview
+) {
+  isolation: isolate;
+  overflow: visible !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Inline expandable panels keep subtle dark glass so full-width text stays crystal clear over the oval portal */
+body.synthwave-theme :is(
+  #song-mode-panel,
+  #personal-monitoring[open],
+  #rehearsal-tools-panel[open],
+  #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])),
+  details.keyboard-shortcuts[open]
+) {
+  position: relative;
+  isolation: isolate;
+  overflow: visible !important;
+  border-color: rgba(0, 245, 255, 0.34) !important;
+  background: rgba(12, 6, 32, 0.78) !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52) !important;
+}
+
+/* Keep fixed/absolute positioning intact on floating overlays */
+body.synthwave-theme #theme-menu,
+body.synthwave-theme #visualizer-mode-menu {
+  position: absolute !important;
+}
+body.synthwave-theme :is(
+  #su-mini-fx-popover,
+  #su-bar-tempo-popover,
+  #ux-slice-picker,
+  #su-coachmark,
+  .subdivision-options-container,
+  .beat-precision-preview
+) {
+  position: fixed !important;
+}
+body.synthwave-theme #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])) {
+  position: sticky !important;
+}
+@media (max-width: 767px) {
+  body.synthwave-theme.su-mobile-bottom-dock #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])) {
+    position: fixed !important;
+  }
+}
+
+/* Pop every foreground child forward cleanly ON TOP of the oval warp-portal */
+body.synthwave-theme :is(
+  #theme-menu,
+  #visualizer-mode-menu,
+  #mt-minimap-drawer,
+  #su-mini-fx-popover,
+  #su-bar-tempo-popover,
+  #ux-slice-picker,
+  #su-coachmark,
+  .subdivision-options-container,
+  .beat-precision-preview,
+  #song-mode-panel,
+  #personal-monitoring[open],
+  #rehearsal-tools-panel[open],
+  #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])),
+  details.keyboard-shortcuts[open]
+) > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Back layer (z-index: -1): Oversized Holographic Chromatic-Aberration Oval Warp-Portal */
+body.synthwave-theme #theme-menu::before,
+body.synthwave-theme #visualizer-mode-menu::before,
+body.synthwave-theme #mt-minimap-drawer::before,
+body.synthwave-theme #su-mini-fx-popover::before,
+body.synthwave-theme #su-bar-tempo-popover::before,
+body.synthwave-theme #ux-slice-picker::before,
+body.synthwave-theme #su-coachmark::before,
+body.synthwave-theme .subdivision-options-container::before,
+body.synthwave-theme .beat-precision-preview::before,
+body.synthwave-theme #song-mode-panel::before,
+body.synthwave-theme #personal-monitoring[open]::before,
+body.synthwave-theme #rehearsal-tools-panel[open]::before,
+body.synthwave-theme #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden]))::before,
+body.synthwave-theme details.keyboard-shortcuts[open]::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: -14px -22px !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(255, 42, 212, 0.82) !important;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(42, 12, 92, 0.92) 0%, rgba(16, 6, 44, 0.95) 62%, rgba(8, 3, 24, 0.98) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 245, 255, 0.14) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, rgba(255, 0, 204, 0.11) 0 1px, transparent 1px 22px) !important;
+  background-blend-mode: normal, screen, screen !important;
+  box-shadow:
+    calc(-4px - var(--sw-portal-beat, 0) * 4px) -2px 0 1px rgba(0, 245, 255, 0.78),
+    calc(4px + var(--sw-portal-beat, 0) * 4px) 2px 0 1px rgba(255, 0, 204, 0.78),
+    0 0 calc(22px + var(--sw-portal-beat, 0) * 26px) rgba(255, 0, 204, 0.45),
+    0 0 calc(38px + var(--sw-portal-beat, 0) * 34px) rgba(0, 245, 255, 0.28),
+    inset 0 0 28px rgba(255, 0, 204, 0.3),
+    inset 0 0 16px rgba(0, 245, 255, 0.22) !important;
+  transform: scale(calc(1 + var(--sw-portal-beat, 0) * 0.025));
+  transition: transform 90ms ease-out, box-shadow 110ms ease-out;
+}
+
+/* Modals (.modal-content) get a framed chromatic oval portal behind their glass card */
+body.synthwave-theme .modal-content {
+  position: relative;
+  isolation: isolate;
+  border-color: rgba(0, 245, 255, 0.45) !important;
+  background: rgba(14, 7, 36, 0.92) !important;
+}
+body.synthwave-theme .modal-content::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: -12px -18px !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(255, 42, 212, 0.75) !important;
+  background: radial-gradient(ellipse at 50% 50%, rgba(120, 20, 210, 0.36) 0%, rgba(10, 4, 28, 0.88) 76%) !important;
+  box-shadow:
+    -4px -2px 0 1px rgba(0, 245, 255, 0.72),
+    4px 2px 0 1px rgba(255, 0, 204, 0.72),
+    0 0 36px rgba(255, 0, 204, 0.4),
+    0 0 54px rgba(0, 245, 255, 0.24) !important;
+}
+body.synthwave-theme .modal-content > :not(.close-button):not(.sound-picker-close):not(.sound-effects-close) {
+  position: relative;
+  z-index: 2;
+}
+body.synthwave-theme .modal-content > :is(.close-button, .sound-picker-close, .sound-effects-close) {
+  z-index: 4;
+}
+
+/* Tighten oval halo bleed on mobile phones so the chromatic glow stays inside the 390px viewport */
+@media (max-width: 767px) {
+  body.synthwave-theme #theme-menu {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  body.synthwave-theme #theme-menu::before,
+  body.synthwave-theme #visualizer-mode-menu::before,
+  body.synthwave-theme #mt-minimap-drawer::before,
+  body.synthwave-theme #su-mini-fx-popover::before,
+  body.synthwave-theme #su-bar-tempo-popover::before,
+  body.synthwave-theme #ux-slice-picker::before,
+  body.synthwave-theme #su-coachmark::before,
+  body.synthwave-theme .subdivision-options-container::before,
+  body.synthwave-theme #song-mode-panel::before,
+  body.synthwave-theme #personal-monitoring[open]::before,
+  body.synthwave-theme #rehearsal-tools-panel[open]::before,
+  body.synthwave-theme #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden]))::before {
+    inset: -6px -8px !important;
+  }
+}
+
+/* Compact menus & tall Rehearsal panel keep elegant halo proportions */
+body.synthwave-theme #rehearsal-tools-panel[open]::before {
+  inset: -10px -14px !important;
+  border-radius: 48px / 18% !important;
+}
+@media (min-width: 768px) {
+  body.synthwave-theme :is(
+    #theme-menu,
+    #mt-minimap-drawer,
+    #su-mini-fx-popover,
+    #su-bar-tempo-popover
+  )::before {
+    inset: -18px -28px !important;
+  }
+}
+
+/* Opening laser-iris burst ring (WAAPI driven in js/studioUpgrades.js) */
+.sw-portal-iris-burst {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2999;
+  border-radius: 50%;
+  border: 2px solid #00f5ff;
+  box-shadow:
+    -3px -1px 0 1px rgba(0, 245, 255, 0.85),
+    3px 1px 0 1px rgba(255, 0, 204, 0.85),
+    0 0 26px rgba(255, 0, 204, 0.55),
+    inset 0 0 18px rgba(0, 245, 255, 0.35);
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-portal-iris-burst {
+    display: none !important;
+  }
+  body.synthwave-theme {
+    --sw-portal-beat: 0 !important;
+  }
+}
+
 /* #19: Subtle Screen-Edge Beat Flash Vignette (prefers-reduced-motion guarded) */
 @keyframes suEdgeFlash {
   0% { opacity: 0.72; }
@@ -5255,8 +5661,8 @@ body[data-plate="evangelion01"] .track.track-color-0 :is(.measures-text, .bars-t
 .su-coachmark {
   position: fixed;
   right: 14px;
-  bottom: 14px;
-  z-index: 1700;
+  bottom: 84px;
+  z-index: 3100;
   width: min(320px, calc(100vw - 28px));
   padding: 12px 14px;
   border-radius: var(--BorderRadius, 12px);

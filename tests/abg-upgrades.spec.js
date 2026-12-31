@@ -1559,4 +1559,125 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('Synthwave expandable menus render cleanly on top of containers with zero oval cutoffs or horizontal overflow', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoReady(page);
+    await expect(page.locator('#share-btn')).toHaveClass(/(?:^|\s)connected(?:\s|$)/);
+
+    await page.locator('#theme-menu-toggle').click();
+    await page.locator('#theme-menu button[data-theme="synthwave"]').click();
+    await page.waitForTimeout(350);
+
+    const checkMenu = (sel) => page.evaluate((s) => {
+      const el = document.querySelector(s);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const beforeCs = getComputedStyle(el, '::before');
+      const cx = Math.max(1, Math.min(window.innerWidth - 2, r.left + r.width / 2));
+      const cy = Math.max(1, Math.min(window.innerHeight - 2, r.top + r.height / 2));
+      const topEl = document.elementFromPoint(cx, cy);
+      const clippedControls = [...el.querySelectorAll('button, input, select')].filter((b) => {
+        const br = b.getBoundingClientRect();
+        return br.width > 0 && br.height > 0 && (br.right > r.right + 3 || br.left < r.left - 3);
+      }).length;
+      return {
+        borderRadius: cs.borderRadius,
+        beforeBorderRadius: beforeCs.borderRadius,
+        beforeZ: beforeCs.zIndex,
+        clippedControls,
+        onTop: Boolean(topEl && (el === topEl || el.contains(topEl))),
+        offscreenX: r.left < -1 || r.right > window.innerWidth + 1,
+        parentTag: el.parentElement?.tagName,
+      };
+    }, sel);
+
+    // #theme-menu promoted out of .main-container, chromatic 50% oval portal strictly behind (z-index: -1), controls on top
+    const tm = await checkMenu('#theme-menu');
+    expect(tm.borderRadius).toBe('16px');
+    expect(tm.beforeBorderRadius).toBe('50%');
+    expect(tm.beforeZ).toBe('-1');
+    expect(tm.clippedControls).toBe(0);
+    expect(tm.onTop).toBe(true);
+    expect(tm.offscreenX).toBe(false);
+    await page.keyboard.press('Escape');
+
+    // #personal-monitoring ("My sound")
+    await page.locator('#personal-monitoring > summary').click();
+    const pm = await checkMenu('#personal-monitoring');
+    expect(pm.borderRadius).toBe('16px');
+    expect(pm.beforeBorderRadius).toBe('50%');
+    expect(pm.beforeZ).toBe('-1');
+    expect(pm.clippedControls).toBe(0);
+    expect(pm.onTop).toBe(true);
+    await page.locator('#personal-monitoring > summary').click();
+
+    // #song-mode-panel
+    await page.locator('#song-mode-enabled').click();
+    const sm = await checkMenu('#song-mode-panel');
+    expect(sm.borderRadius).toBe('16px');
+    expect(sm.beforeBorderRadius).toBe('50%');
+    expect(sm.clippedControls).toBe(0);
+    expect(sm.onTop).toBe(true);
+    await page.locator('#song-mode-enabled').click();
+
+    // Filter drawer
+    await page.locator('#sticky-edit-filter-bar .mt-tools-toggle').click();
+    const fd = await checkMenu('#sticky-edit-filter-bar .mt-tools-drawer');
+    expect(fd.clippedControls).toBe(0);
+    expect(fd.onTop).toBe(true);
+    await page.locator('#sticky-edit-filter-bar .mt-tools-toggle').click();
+
+    // Subdivision floating menu (desktop)
+    await page.waitForTimeout(280);
+    const beat = page.locator('.bar-visual .beat-square').first();
+    await beat.scrollIntoViewIfNeeded();
+    const bb = await beat.boundingBox();
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(450);
+    await page.mouse.up();
+    await expect(page.locator('.subdivision-options-container.visible')).toHaveCount(2);
+    const subCheck = await page.evaluate(() => [...document.querySelectorAll('.subdivision-options-container.visible')].map((el) => {
+      const r = el.getBoundingClientRect();
+      const clipped = [...el.querySelectorAll('.subdivision-option')].filter((o) => {
+        const or = o.getBoundingClientRect();
+        return or.right > r.right + 2 || or.left < r.left - 2;
+      }).length;
+      return {
+        beforeRadius: getComputedStyle(el, '::before').borderRadius,
+        beforeZ: getComputedStyle(el, '::before').zIndex,
+        clipped,
+      };
+    }));
+    for (const s of subCheck) {
+      expect(s.beforeRadius).toBe('50%');
+      expect(s.beforeZ).toBe('-1');
+      expect(s.clipped).toBe(0);
+    }
+    await page.keyboard.press('Escape');
+
+    // Mini FX popover
+    await page.locator('.main-sound-label').first().click({ button: 'right' });
+    const fx = await checkMenu('#su-mini-fx-popover');
+    expect(fx.beforeBorderRadius).toBe('50%');
+    expect(fx.beforeZ).toBe('-1');
+    expect(fx.onTop).toBe(true);
+    await page.locator('#su-mini-fx-popover .su-pop-close').click();
+
+    // Map drawer (2 tracks)
+    await page.locator('#sticky-add-track-btn').click();
+    await page.locator('#mt-minimap-toggle').click();
+    const mm = await checkMenu('#mt-minimap-drawer');
+    expect(mm.beforeBorderRadius).toBe('50%');
+    expect(mm.beforeZ).toBe('-1');
+    expect(mm.clippedControls).toBe(0);
+    expect(mm.onTop).toBe(true);
+
+    expect(pageErrors).toEqual([]);
+  });
 });
