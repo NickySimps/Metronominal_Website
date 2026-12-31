@@ -4685,3 +4685,40 @@ body[data-mt-view="align"] .track .mt-track-meta-badge {
     font-size: 0.84rem;
   }
 }
+
+/* ===========================================================================
+ * 13. Mobile Thumb-Only Slider Grab & Confidence-Ranked Beat Picker Polish
+ * =========================================================================== */
+@media (pointer: coarse) {
+  input[type="range"] {
+    pointer-events: none;
+    touch-action: pan-y;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    pointer-events: auto;
+    touch-action: none;
+  }
+}
+
+input[type="range"].ux-thumb-grabbed::-webkit-slider-thumb {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--Accent, var(--Main)) 55%, transparent), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+input[type="range"].ux-thumb-grabbed::-moz-range-thumb {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--Accent, var(--Main)) 55%, transparent), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.beat-precision-preview.beat-confidence-picker {
+  border-radius: var(--BorderRadius, 12px);
+  border: 2px solid var(--Main);
+  background: color-mix(in srgb, var(--Background, #fff) 95%, var(--Main, #000) 5%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+}

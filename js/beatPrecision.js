@@ -39,7 +39,8 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   }
   function render() {
     if (destroyed) return;
-    const shown = editing() && mode() !== 'normal' && allowed(), tracks = new Set([...interactionRoot.querySelectorAll('.track')].filter(track=>track.querySelector('.beat-edit-btn')));
+    const hasEditControls = Boolean(doc.querySelector('.beat-edit-btn'));
+    const shown = editing() && mode() !== 'normal' && allowed(), tracks = new Set(hasEditControls ? [...interactionRoot.querySelectorAll('.track')] : []);
     for (const [track,ui] of groups) if (!tracks.has(track)) { ui.group.remove(); groups.delete(track); }
     for (const track of tracks) {
       let ui = groups.get(track);
@@ -66,7 +67,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     interactionRoot.classList.toggle('beat-precision-editing',enabled() && mode() !== 'normal');
   }
   function select(beat) { selected?.classList.remove('beat-precision-selected'); selected = valid(beat) ? beat : null; selected?.classList.add('beat-precision-selected'); render(); }
-  let pending = null, preview = null, picker = null;
+  let pending = null, preview = null, picker = null, confidenceActive = false;
   const lensTargets = new WeakMap();
   const lensHit = event => {
     const cell = doc.elementFromPoint(event.clientX, event.clientY)?.closest('.beat-precision-cell');
@@ -78,6 +79,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     if (pending) { clearTimeout(pending.hold); clearTimeout(pending.dwell); pending.holdMotion?.cancel?.(); pending.holdMotion = null; pending.paintMotion?.cancel(); pending.paintMotion = null; if (pending.transaction) commitEditTransaction(pending.transaction); }
     if (picker) { BarDisplayController.cancelSubdivisionGesture(); picker = null; }
     pending = null;
+    confidenceActive = false;
     if (preview) { emitInteractionMotion(preview, clear ? 'cancel' : 'close'); preview.remove(); preview = null; }
     if (clear) select(null); else if (painting) render();
     const ui = focus ? groups.get(track) : null;
@@ -88,6 +90,120 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     const measure = beat => { const r = beat.getBoundingClientRect(); return Math.hypot(x - r.x - r.width / 2, y - r.y - r.height / 2); };
     for (const beat of bar.querySelectorAll(BEAT)) { const d = measure(beat); if (d < distance) { best = beat; distance = d; } }
     return current && best !== current && measure(current) - distance < 4 ? current : best;
+  }
+
+  /** Spatial Gaussian Confidence Estimator for tiny / crowded beats:
+   * Computes a normalized posterior probability distribution P(beat | x, y) using
+   * touch/pointer uncertainty sigma and beat geometry, flagging ambiguous taps
+   * on very small beats so the user gets a 1-tap confidence-ranked magnified picker
+   * instead of mis-tapping a neighbor. */
+  function estimateBeatConfidence(bar, x, y, pointerType = 'touch', contactWidth = 0) {
+    const beats = [...bar.querySelectorAll(BEAT)];
+    if (!beats.length) return null;
+    const isTouch = pointerType === 'touch';
+    const baseSigma = isTouch
+      ? Math.max(9.5, Math.min(20, contactWidth > 1 ? contactWidth / 2 : 10.5))
+      : (pointerType === 'pen' ? 4 : 5);
+    const scored = beats.map((beat) => {
+      const r = beat.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const dx = x - cx;
+      const outsideY = y < r.top ? (r.top - y) : y > r.bottom ? (y - r.bottom) : 0;
+      const dy = outsideY > 0 ? outsideY + r.height * 0.28 : (y - cy) * 0.2;
+      const sigmaX = Math.max(baseSigma, r.width * 0.36);
+      const sigmaY = outsideY > 0 ? Math.max(5, Math.min(baseSigma * 0.65, r.height * 0.38)) : Math.max(baseSigma, r.height * 0.55);
+      const z2 = (dx * dx) / (sigmaX * sigmaX) + (dy * dy) / (sigmaY * sigmaY);
+      const weight = Math.exp(-0.5 * z2);
+      return { beat, rect: r, weight, dist: Math.hypot(dx, outsideY) };
+    });
+    const totalWeight = scored.reduce((sum, s) => sum + s.weight, 0) || 1;
+    const probs = new WeakMap();
+    for (const s of scored) {
+      s.prob = s.weight / totalWeight;
+      probs.set(s.beat, s.prob);
+    }
+    scored.sort((a, b) => b.prob - a.prob || a.dist - b.dist);
+    const top = scored[0];
+    const second = scored[1] || { prob: 0 };
+    const beatW = top.rect.width;
+    const smallThreshold = isTouch ? 34 : 18;
+    const isSmall = beatW < smallThreshold && beats.length > 1;
+    const margin = top.prob - second.prob;
+    const confident = !isSmall || (top.prob >= 0.78 && margin >= 0.45);
+    return { top, second, probs, scored, beatW, isSmall, margin, confident };
+  }
+
+  function openConfidencePicker(bar, x, y, estimate) {
+    if (!bar || !estimate?.top?.beat || !enabled()) return;
+    cancel();
+    confidenceActive = true;
+    const topBeat = estimate.top.beat;
+    const rect = topBeat.getBoundingClientRect();
+    preview = doc.createElement('aside');
+    preview.className = 'beat-precision-preview beat-confidence-picker';
+    preview.dataset.beatPrecisionLens = '';
+    preview.dataset.confidencePicker = 'true';
+    preview.dataset.scale = 'fine';
+    preview.setAttribute('role', 'dialog');
+    preview.setAttribute('aria-label', 'Confirm small beat selection');
+    doc.body.append(preview);
+
+    const pct = Math.round(estimate.top.prob * 100);
+    const heading = doc.createElement('div');
+    heading.className = 'beat-confidence-header';
+    heading.innerHTML = `<span class="beat-confidence-title">Tap exact beat · ${label(topBeat)}</span><span class="beat-confidence-badge">${pct}% match</span>`;
+    preview.append(heading);
+
+    const row = doc.createElement('div');
+    row.className = 'beat-precision-cells';
+    preview.append(row);
+
+    const beats = [...bar.querySelectorAll(BEAT)];
+    const index = beats.indexOf(topBeat);
+    const count = Math.max(2, Math.min(5, Math.floor((window.innerWidth - 36) / 62)));
+    const start = Math.max(0, Math.min(index - Math.floor(count / 2), beats.length - count));
+    for (const beat of beats.slice(start, start + count)) {
+      const pVal = estimate.probs.get(beat) || 0;
+      const pPct = Math.round(pVal * 100);
+      const cell = doc.createElement('button');
+      cell.type = 'button';
+      cell.className = 'beat-precision-cell';
+      cell.dataset.current = String(beat === topBeat);
+      cell.dataset.confidence = String(pPct);
+      cell.style.setProperty('--beat-conf', `${Math.max(4, pPct)}%`);
+      cell.textContent = String(Number(beat.dataset.beatIndex) + 1);
+      cell.setAttribute('aria-label', `${mode()==='edit'?'Edit':mode()==='normal'?'Select':mode()} beat ${Number(beat.dataset.beatIndex) + 1} (${pPct}% match)`);
+      const detail = doc.createElement('small');
+      detail.textContent = pPct >= 5 ? `${pPct}%` : (beat.classList.contains('rested') ? 'Rest' : beat.classList.contains('accent-note') ? '▲' : beat.classList.contains('main-beat-marker') ? '●' : '•');
+      const barMeter = doc.createElement('span');
+      barMeter.className = 'beat-conf-meter';
+      barMeter.setAttribute('aria-hidden', 'true');
+      cell.append(detail, barMeter);
+      lensTargets.set(cell, beat);
+      cell.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        cancel();
+        openBeat(beat);
+      });
+      row.append(cell);
+    }
+
+    const bounds = window.visualViewport;
+    const left = bounds?.offsetLeft || 0, top = bounds?.offsetTop || 0;
+    const width = bounds?.width || window.innerWidth, height = bounds?.height || window.innerHeight;
+    preview.style.maxWidth = `${Math.max(44, width - 16)}px`;
+    const box = preview.getBoundingClientRect(), w = box.width, h = box.height;
+    const clamp = (v, min, max) => Math.max(min, Math.min(v, Math.max(min, max)));
+    const minX = left + 8, minY = top + 8, maxX = left + width - w - 8, maxY = top + height - h - 8;
+    const avoid = { left: Math.min(rect.left, x - 24), right: Math.max(rect.right, x + 24), top: Math.min(rect.top, y - 28), bottom: Math.max(rect.bottom, y + 28) };
+    const centered = clamp(x - w / 2, minX, maxX);
+    const candidates = [[centered, avoid.top - h - 12], [centered, avoid.bottom + 12], [minX, minY], [maxX, minY]];
+    const overlap = (cx, cy, r) => Math.max(0, Math.min(cx + w, r.right) - Math.max(cx, r.left)) * Math.max(0, Math.min(cy + h, r.bottom) - Math.max(cy, r.top));
+    const ranked = candidates.map(([cx, cy], i) => { cx = clamp(cx, minX, maxX); cy = clamp(cy, minY, maxY); return { x: cx, y: cy, score: overlap(cx, cy, avoid) * 100 + i }; }).sort((a, b) => a.score - b.score);
+    preview.style.top = `${ranked[0].y}px`;
+    preview.style.left = `${ranked[0].x}px`;
+    emitInteractionMotion(preview, 'open');
   }
   const captureScene=()=>[...interactionRoot.querySelectorAll('.bar-visual')].map(bar=>({bar,parent:bar.parentElement,track:bar.dataset.containerIndex,index:bar.dataset.barIndex,beats:[...bar.querySelectorAll(BEAT)].map(b=>[b,b.dataset.beatIndex])}));
   function sameTarget(p) {
@@ -109,15 +225,19 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     const heading = doc.createElement('div'); heading.textContent = label(p.beat); preview.append(heading);
     const row = doc.createElement('div'); row.className = 'beat-precision-cells'; preview.append(row);
     const beats = [...p.bar.querySelectorAll(BEAT)], index = beats.indexOf(p.beat);
+    const est = estimateBeatConfidence(p.bar, p.vx, p.vy, p.pointerType, p.contactWidth);
     const count = Math.max(1, Math.min(5, Math.floor((window.innerWidth - 40) / (p.fine ? 64 : 48))));
     const start = Math.max(0, Math.min(index - Math.floor(count / 2), beats.length - count));
     for (const beat of beats.slice(start, start + count)) {
+      const pPct = Math.round((est?.probs?.get(beat) || 0) * 100);
       const cell = doc.createElement('button'); cell.type = 'button'; cell.className = 'beat-precision-cell'; cell.textContent = String(Number(beat.dataset.beatIndex) + 1);
+      cell.style.setProperty('--beat-conf', `${Math.max(4, pPct)}%`);
       cell.setAttribute('aria-label', `${mode()==='edit'?'Edit':mode()==='normal'?'Select':mode()} beat ${Number(beat.dataset.beatIndex) + 1}`);
       const indicators = [beat.classList.contains('rested') ? 'Rest' : beat.classList.contains('accent-note') ? 'Accent' : beat.classList.contains('ghost-note') ? 'Ghost' : beat.classList.contains('main-beat-marker') ? 'Main' : 'Beat', beat.dataset.sliceCount ? `${beat.dataset.sliceCount} slices` : '', beat.classList.contains('beat-edited') ? 'Edited' : ''].filter(Boolean).join(' · ');
       const detail = doc.createElement('small');
       detail.textContent = [beat.classList.contains('rested') ? 'Rest' : beat.classList.contains('accent-note') ? '▲' : beat.classList.contains('ghost-note') ? '◦' : beat.classList.contains('main-beat-marker') ? '●' : '•', beat.dataset.sliceCount ? `×${beat.dataset.sliceCount}` : '', beat.classList.contains('beat-edited') ? '✦' : ''].filter(Boolean).join(' ');
-      cell.setAttribute('aria-description',indicators); cell.append(detail); cell.title = indicators; lensTargets.set(cell, beat);
+      const barMeter = doc.createElement('span'); barMeter.className = 'beat-conf-meter'; barMeter.setAttribute('aria-hidden', 'true');
+      cell.setAttribute('aria-description',indicators); cell.append(detail, barMeter); cell.title = indicators; lensTargets.set(cell, beat);
       cell.addEventListener('click', () => { cancel(); openBeat(beat); });
       cell.dataset.current = String(beat === p.beat); row.append(cell);
     }
@@ -201,18 +321,31 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     clearTimeout(pending.dwell);
     pending.dwell = setTimeout(() => { if (pending?.active) { pending.fine = true; drawPreview(); } }, 280);
   }
-  on(doc, 'pointerdown', event => { if (pending && (event.pointerId !== pending.id || event.isPrimary === false || !interactionRoot.contains(event.target) && !preview?.contains(event.target))) cancel(true); }, true);
+  on(doc, 'pointerdown', event => {
+    if (confidenceActive && preview && !preview.contains(event.target)) { cancel(true); return; }
+    if (pending && (event.pointerId !== pending.id || event.isPrimary === false || !interactionRoot.contains(event.target) && !preview?.contains(event.target))) cancel(true);
+  }, true);
   on(interactionRoot, 'pointerdown', event => {
     if (rangePicking()) { cancel(true); return; }
     if (!editing() || event.button > 0) return;
-    const beat = event.target.closest?.(BEAT);
+    const directBeat = event.target.closest?.(BEAT);
     const bar = event.target.closest?.('.bar-visual'); if (!bar || !interactionRoot.contains(bar)) return;
     if (!allowed()) { event.stopImmediatePropagation(); cancel(true); return; }
-    if (!enabled() || !beat && mode() === 'normal') return;
+    const currentMode = mode();
+    let beat = directBeat;
+    let landedOnSeam = false;
+    if (!beat && currentMode !== 'normal') {
+      const est = estimateBeatConfidence(bar, event.clientX, event.clientY, event.pointerType, event.width || 0);
+      if (est?.top?.beat && est.top.dist <= Math.max(24, est.beatW)) {
+        beat = est.top.beat;
+        landedOnSeam = true;
+      }
+    }
+    if (!enabled() || !beat && currentMode === 'normal') return;
     event.stopImmediatePropagation(); cancel();
     if (event.isPrimary === false) return;
     if (!beat) return;
-    pending = { id: event.pointerId, pointerType: event.pointerType, mode:mode(), scene:captureScene(), bar, beat, trackId: bar.dataset.containerIndex, barId: bar.dataset.barIndex, topology: [...bar.querySelectorAll(BEAT)].map(b=>[b,b.dataset.beatIndex]), x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, vx: event.clientX, vy: event.clientY, time: event.timeStamp, startTime: event.timeStamp, samples: 0, distance: 0, path: [{x:event.clientX,y:event.clientY,time:event.timeStamp}], active: false, fine: false, holdMotion: beginInteractionHold(beat, { duration: 380, x: event.clientX, y: event.clientY }) };
+    pending = { id: event.pointerId, pointerType: event.pointerType, contactWidth: event.width || 0, landedOnSeam, mode:currentMode, scene:captureScene(), bar, beat, trackId: bar.dataset.containerIndex, barId: bar.dataset.barIndex, topology: [...bar.querySelectorAll(BEAT)].map(b=>[b,b.dataset.beatIndex]), x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, vx: event.clientX, vy: event.clientY, time: event.timeStamp, startTime: event.timeStamp, samples: 0, distance: 0, path: [{x:event.clientX,y:event.clientY,time:event.timeStamp}], active: false, fine: false, holdMotion: beginInteractionHold(beat, { duration: 380, x: event.clientX, y: event.clientY }) };
     pending.hold = setTimeout(() => {
       const p = pending;
       if (!p || !enabled() || mode() !== p.mode || !sameTarget(p)) return cancel(true);
@@ -317,6 +450,21 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     const r = p.bar.getBoundingClientRect();
     const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
     const unchanged = sameTarget(p);
+    // For direct taps (not an already-opened slow-slide lens) in edit modes on very small beats,
+    // run spatial Gaussian confidence estimation so ambiguous taps open the 1-tap magnified picker!
+    if (!p.active && unchanged && enabled() && mode() === p.mode && p.mode !== 'normal' && inside) {
+      const est = estimateBeatConfidence(p.bar, event.clientX, event.clientY, p.pointerType, p.contactWidth);
+      if (est && (p.landedOnSeam || !est.confident)) {
+        openConfidencePicker(p.bar, event.clientX, event.clientY, est);
+        return;
+      }
+      if (est?.top?.beat && valid(est.top.beat)) {
+        const bestBeat = est.top.beat;
+        cancel();
+        openBeat(bestBeat);
+        return;
+      }
+    }
     const beat = unchanged && enabled() && mode() === p.mode ? lensHit(event) || (inside && valid(p.beat) ? p.beat : null) : null; cancel(); if (beat) openBeat(beat);
   }, true);
   for (const name of ['contextmenu', 'dragstart']) on(interactionRoot, name, event => { if (enabled() && event.target.closest?.('.bar-visual')) event.preventDefault(); }, true);

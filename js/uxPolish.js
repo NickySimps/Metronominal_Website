@@ -847,12 +847,117 @@ function initCountInOverlay() {
   document.addEventListener('playbackstopped', hide);
 }
 
+/** Mobile / Touch Thumb-Only Slider Grab:
+ * Prevents accidental slider jumps while scrolling on mobile by requiring
+ * touch contacts to land on (or immediately around) the slider thumb. */
+function getRangeThumbCenter(slider) {
+  const rect = slider.getBoundingClientRect();
+  const min = Number(slider.min === '' ? 0 : slider.min);
+  const max = Number(slider.max === '' ? 100 : slider.max);
+  const val = Number(slider.value);
+  const ratio = max > min && Number.isFinite(val)
+    ? Math.max(0, Math.min(1, (val - min) / (max - min)))
+    : 0.5;
+  const cs = getComputedStyle(slider);
+  const thumbSize = parseFloat(cs.getPropertyValue('--slider-thumb-size')) || 20;
+  const isVertical = cs.writingMode?.startsWith('vertical');
+  if (isVertical) {
+    const travel = Math.max(0, rect.height - thumbSize);
+    const reversed = cs.direction === 'rtl';
+    const cy = reversed
+      ? rect.bottom - thumbSize / 2 - ratio * travel
+      : rect.top + thumbSize / 2 + ratio * travel;
+    return { x: rect.left + rect.width / 2, y: cy, isVertical: true, thumbSize };
+  }
+  const travel = Math.max(0, rect.width - thumbSize);
+  const cx = rect.left + thumbSize / 2 + ratio * travel;
+  return { x: cx, y: rect.top + rect.height / 2, isVertical: false, thumbSize };
+}
+
+function isPointOnRangeThumb(slider, clientX, clientY) {
+  const thumb = getRangeThumbCenter(slider);
+  const grabRadius = Math.max(26, thumb.thumbSize * 1.25);
+  const crossRadius = Math.max(28, thumb.thumbSize * 1.35);
+  if (thumb.isVertical) {
+    return Math.abs(clientY - thumb.y) <= grabRadius && Math.abs(clientX - thumb.x) <= crossRadius;
+  }
+  return Math.abs(clientX - thumb.x) <= grabRadius && Math.abs(clientY - thumb.y) <= crossRadius;
+}
+
+function initMobileThumbOnlySliders() {
+  const isCoarseViewport = () => (
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
+    || window.innerWidth <= 767
+  );
+
+  const handleTouchContact = (slider, clientX, clientY) => {
+    if (!slider || slider.disabled) return;
+    if (isPointOnRangeThumb(slider, clientX, clientY)) {
+      delete slider.dataset.uxBlockedUntil;
+      delete slider.dataset.uxBlockedVal;
+      slider.dataset.uxThumbActive = '1';
+      slider.classList.add('ux-thumb-grabbed');
+    } else {
+      delete slider.dataset.uxThumbActive;
+      slider.classList.remove('ux-thumb-grabbed');
+      slider.dataset.uxBlockedVal = slider.value;
+      slider.dataset.uxBlockedUntil = String(Date.now() + 650);
+    }
+  };
+
+  const clearThumbState = () => {
+    document.querySelectorAll('input[type="range"].ux-thumb-grabbed').forEach((s) => {
+      s.classList.remove('ux-thumb-grabbed');
+      delete s.dataset.uxThumbActive;
+    });
+  };
+
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' && !isCoarseViewport()) return;
+    // Allow fine mouse clicks on desktop; enforce thumb-grab on touch pointers or coarse mobile devices
+    if (e.pointerType === 'mouse' && !(typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)) return;
+    const slider = e.target?.closest?.('input[type="range"]');
+    if (!slider) return;
+    handleTouchContact(slider, e.clientX, e.clientY);
+  }, true);
+
+  document.addEventListener('touchstart', (e) => {
+    const touch = e.changedTouches?.[0];
+    const slider = e.target?.closest?.('input[type="range"]');
+    if (!touch || !slider) return;
+    handleTouchContact(slider, touch.clientX, touch.clientY);
+  }, { capture: true, passive: true });
+
+  // Revert & suppress any stray native input/change emitted by an off-thumb touch tap
+  const guardRangeEvent = (e) => {
+    const slider = e.target;
+    if (!slider || slider.tagName !== 'INPUT' || slider.type !== 'range') return;
+    const blockedUntil = Number(slider.dataset.uxBlockedUntil || 0);
+    if (blockedUntil && Date.now() < blockedUntil && slider.dataset.uxThumbActive !== '1') {
+      const saved = slider.dataset.uxBlockedVal;
+      if (saved !== undefined && slider.value !== saved) {
+        slider.value = saved;
+        updateRangeFill(slider);
+      }
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+  };
+  document.addEventListener('input', guardRangeEvent, true);
+  document.addEventListener('change', guardRangeEvent, true);
+
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach((ev) => {
+    document.addEventListener(ev, clearThumbState, true);
+  });
+}
+
 let initialized = false;
 export function initializeUXPolish() {
   if (initialized) return;
   initialized = true;
 
   initTempoUX();
+  initMobileThumbOnlySliders();
   initDoubleClickSliderReset();
   initMeterPresets();
   initTrackStatusBar();

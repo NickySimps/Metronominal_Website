@@ -1326,4 +1326,90 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('mobile thumb-only slider grab ignores off-thumb touch taps and small-beat confidence estimator disambiguates tiny beats', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoReady(page);
+    await expect(page.locator('#share-btn')).toHaveClass(/(?:^|\s)connected(?:\s|$)/);
+    await page.waitForTimeout(250);
+
+    // 1. Mobile touch thumb-only guard on Track Pitch slider (value starts at 0, thumb is centered at 50%)
+    const pitchSlider = page.locator('#all-tracks-wrapper > .track').first().locator('.track-pitch-slider');
+    await expect(pitchSlider).toBeVisible();
+    await pitchSlider.scrollIntoViewIfNeeded();
+    const offThumbResult = await pitchSlider.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      // Touch far left (off-thumb, ~10% from left when thumb is at 50%)
+      el.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 11, isPrimary: true,
+        clientX: r.left + 8, clientY: r.top + r.height / 2,
+      }));
+      el.value = '-10';
+      el.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
+      el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 11, isPrimary: true }));
+      return el.value;
+    });
+    expect(offThumbResult).toBe('0');
+
+    // Touch directly on the thumb center -> allowed to adjust smoothly!
+    const onThumbResult = await pitchSlider.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 12, isPrimary: true,
+        clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+      }));
+      const grabbed = el.classList.contains('ux-thumb-grabbed');
+      el.value = '6';
+      el.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
+      el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 12, isPrimary: true }));
+      return { value: el.value, grabbed };
+    });
+    expect(onThumbResult.grabbed).toBe(true);
+    expect(onThumbResult.value).toBe('6');
+
+    // 2. Small-beat Gaussian confidence estimator: 32nd-note bar (32 tiny beats on 390px)
+    await page.evaluate(async () => {
+      const a = (await import('./js/appState.js')).default;
+      const d = (await import('./js/barDisplayController.js')).default;
+      const b0 = a.getTracks()[0].barSettings[0];
+      a.updateTrack(0, { barSettings: [{ ...b0, beats: 4, subdivision: 8, rests: [], velocities: {}, beatSounds: {} }] });
+      d.renderBarsAndControls(-1);
+    });
+    await page.locator('#sticky-edit-filter-bar .rest-button').click();
+    const tinyBeat = page.locator('.beat-square').nth(10);
+    await tinyBeat.scrollIntoViewIfNeeded();
+    // Ambiguous touch near the seam between Beat 11 and Beat 12 -> opens confidence-ranked picker!
+    await tinyBeat.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const x = r.right - 1;
+      const y = r.top + r.height / 2;
+      el.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 15, isPrimary: true, button: 0, width: 28, clientX: x, clientY: y,
+      }));
+      el.dispatchEvent(new PointerEvent('pointerup', {
+        bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 15, isPrimary: true, button: 0, width: 28, clientX: x, clientY: y,
+      }));
+    });
+    const picker = page.locator('[data-confidence-picker="true"]');
+    await expect(picker).toBeVisible();
+    const confSummary = await picker.evaluate((el) => ({
+      badge: el.querySelector('.beat-confidence-badge')?.textContent || '',
+      cells: [...el.querySelectorAll('.beat-precision-cell')].map((c) => Number(c.dataset.confidence || 0)),
+    }));
+    expect(confSummary.badge).toMatch(/\d+% match/);
+    expect(confSummary.cells.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(85);
+
+    // One tap on candidate Beat 12 (index 11) commits the exact rest and dismisses the picker!
+    await picker.locator('.beat-precision-cell', { hasText: /^12/ }).click();
+    await expect(picker).toBeHidden();
+    const rested = await page.evaluate(async () => {
+      const a = (await import('./js/appState.js')).default;
+      return a.getTracks()[0].barSettings[0].rests;
+    });
+    expect(rested).toContain(11);
+    expect(pageErrors).toEqual([]);
+  });
 });
