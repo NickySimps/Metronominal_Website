@@ -992,4 +992,92 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('#mt-minimap-shell')).toBeHidden();
     expect(pageErrors).toEqual([]);
   });
+
+  test('mobile (<768px): top share bar stays fixed above sticky play/tempo bar, Map is bottom-left, and long-pressing slider labels resets them', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoReady(page);
+
+    // Add 2 more tracks (3 tracks total so floating Map appears and page scrolls)
+    for (let i = 0; i < 2; i++) {
+      await page.locator('#add-track-btn').click();
+      await expect(page.locator('#all-tracks-wrapper > .track')).toHaveCount(i + 2);
+    }
+
+    // Scroll down past the main transport so sticky mobile controls engage
+    await page.evaluate(() => {
+      window.scrollTo(0, 900);
+      const mc = document.querySelector('.main-container');
+      if (mc) mc.scrollTop = 900;
+    });
+    await page.waitForTimeout(250);
+
+    const mobileCheck = await page.evaluate(() => {
+      const topBar = document.querySelector('.top-controls-area');
+      const stickyBar = document.getElementById('sticky-mobile-controls');
+      const mapBtn = document.getElementById('mt-minimap-toggle');
+      const topRect = topBar.getBoundingClientRect();
+      const stickyRect = stickyBar.getBoundingClientRect();
+      const mapRect = mapBtn.getBoundingClientRect();
+      return {
+        topPosition: getComputedStyle(topBar).position,
+        topTop: Math.round(topRect.top),
+        topBottom: Math.round(topRect.bottom),
+        stickyActive: stickyBar.classList.contains('sticky-active'),
+        stickyTop: Math.round(stickyRect.top),
+        mapLeft: Math.round(mapRect.left),
+        mapBottom: Math.round(mapRect.bottom),
+        vpWidth: window.innerWidth,
+        vpHeight: window.innerHeight,
+      };
+    });
+
+    // 1. Top share/sync bar stays fixed at top: 0, flush above sticky play/tempo bar
+    expect(mobileCheck.topPosition).toBe('fixed');
+    expect(mobileCheck.topTop).toBe(0);
+    expect(mobileCheck.topBottom).toBeGreaterThanOrEqual(50);
+    expect(mobileCheck.stickyActive).toBe(true);
+    expect(Math.abs(mobileCheck.stickyTop - mobileCheck.topBottom)).toBeLessThanOrEqual(3);
+
+    // 2. Floating Track Map sits in the bottom-left corner
+    expect(mobileCheck.mapLeft).toBeLessThan(40);
+    expect(mobileCheck.mapBottom).toBeGreaterThan(mobileCheck.vpHeight - 60);
+
+    // 3. Long-pressing a slider's label resets it to its original position (test Pitch & Swing on Track 1)
+    const pitchSlider = page.locator('#all-tracks-wrapper > .track').first().locator('.track-pitch-slider');
+    const pitchLabel = page.locator('#all-tracks-wrapper > .track').first().locator('.track-pitch-group .track-slider-label');
+    await pitchSlider.scrollIntoViewIfNeeded();
+    await pitchSlider.fill('8');
+    await pitchSlider.dispatchEvent('input');
+    await expect(pitchSlider).toHaveValue('8');
+
+    await pitchLabel.scrollIntoViewIfNeeded();
+    const pBox = await pitchLabel.boundingBox();
+    expect(pBox).toBeTruthy();
+    await page.mouse.move(pBox.x + pBox.width / 2, pBox.y + pBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(480);
+    await page.mouse.up();
+    await expect(pitchSlider).toHaveValue('0');
+    await expect(page.locator('#ux-toast')).toContainText('Track pitch reset to 0st');
+
+    // Also verify Swing label long-press reset
+    const swingSlider = page.locator('#all-tracks-wrapper > .track').first().locator('.track-swing-slider');
+    const swingLabel = page.locator('#all-tracks-wrapper > .track').first().locator('.track-swing-group .track-slider-label');
+    await swingSlider.fill('65');
+    await swingSlider.dispatchEvent('input');
+    await expect(swingSlider).toHaveValue('65');
+    await swingLabel.scrollIntoViewIfNeeded();
+    const sBox = await swingLabel.boundingBox();
+    await page.mouse.move(sBox.x + sBox.width / 2, sBox.y + sBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(480);
+    await page.mouse.up();
+    await expect(swingSlider).toHaveValue('0');
+    await expect(page.locator('#ux-toast')).toContainText('Track swing reset to 0%');
+
+    expect(pageErrors).toEqual([]);
+  });
 });

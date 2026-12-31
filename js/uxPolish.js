@@ -70,7 +70,12 @@ export function updateRangeFill(slider) {
 }
 
 export function syncAllRangeFills(root = document) {
-  root.querySelectorAll('input[type="range"]').forEach(updateRangeFill);
+  root.querySelectorAll('input[type="range"]').forEach((slider) => {
+    if (slider.dataset.originalValue === undefined) {
+      slider.dataset.originalValue = slider.defaultValue !== '' ? slider.defaultValue : slider.value;
+    }
+    updateRangeFill(slider);
+  });
 }
 
 /** 1. Inline Click-to-Type BPM Editor + 9. Half-Time (1/2x) & Double-Time (2x) buttons */
@@ -220,39 +225,163 @@ function initTempoUX() {
   bindStepButton(DOM.increaseTempoBtn, 1);
 }
 
-/** 3. DAW-style double-click reset on sliders */
+/** 3. Shared slider default resolver + DAW-style double-click & label long-press reset */
+function getSliderResetSpec(slider) {
+  if (!slider || slider.disabled) return null;
+  if (slider.id === 'volume-slider-input') {
+    return { value: '1', message: 'Master volume reset to 100%' };
+  }
+  if (slider.id === 'audio-latency-slider') {
+    return { value: '0', message: 'Latency offset reset to 0 ms' };
+  }
+  if (slider.classList.contains('track-volume-slider')) {
+    return { value: '1', message: 'Track volume reset to 100%' };
+  }
+  if (slider.classList.contains('track-pitch-slider')) {
+    return { value: '0', message: 'Track pitch reset to 0st' };
+  }
+  if (slider.classList.contains('track-swing-slider')) {
+    return { value: '0', message: 'Track swing reset to 0%' };
+  }
+  if (slider.classList.contains('slider') && slider.closest('.tempo-slider')) {
+    return { value: '120', message: 'Tempo reset to 120 BPM' };
+  }
+  const orig = slider.dataset.originalValue ?? (slider.defaultValue !== '' ? slider.defaultValue : null);
+  if (orig !== null) {
+    const labelEl = slider.closest('.slider-container, .fx-slider-group, .latency-control-group, .track-slider-row')?.querySelector('label, .track-slider-label');
+    const cleanName = labelEl ? labelEl.textContent.replace(/:\s*$/, '').trim() : 'Slider';
+    return { value: String(orig), message: `${cleanName} reset to default` };
+  }
+  return null;
+}
+
+function resetSliderToDefault(slider) {
+  const spec = getSliderResetSpec(slider);
+  if (!spec) return false;
+  slider.value = spec.value;
+  updateRangeFill(slider);
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+  slider.dispatchEvent(new Event('change', { bubbles: true }));
+  if (slider.id === 'volume-slider-input') {
+    AppState.setVolume(Number(spec.value));
+    VolumeController.updateVolumeDisplay({ animate: false });
+    sendState(AppState.getCurrentStateForPreset(true));
+  } else if (slider.classList.contains('slider') && slider.closest('.tempo-slider')) {
+    AppState.setTempo(Number(spec.value));
+    TempoController.updateTempoDisplay({ animate: false });
+    sendState(AppState.getCurrentStateForPreset(true));
+  }
+  UIController.showTemporaryMessage(spec.message, 'info');
+  return true;
+}
+
+function findSliderForLabel(target) {
+  const labelEl = target?.closest?.(
+    '.track-volume-label, .track-slider-label, .volume-controls-container label, .bpm-display .bpm-text, .bpm-display .tempo-text-box, .slider-container label, .fx-slider-group label, .latency-control-group label, .sticky-tempo-display, .sticky-volume-display'
+  );
+  if (!labelEl) return null;
+
+  if (labelEl.matches('.sticky-tempo-display, .bpm-display .bpm-text, .bpm-display .tempo-text-box')) {
+    return { labelEl, slider: DOM.tempoSlider || document.querySelector('.tempo-slider input[type="range"]') };
+  }
+  if (labelEl.matches('.sticky-volume-display, .volume-controls-container label')) {
+    return { labelEl, slider: document.getElementById('volume-slider-input') };
+  }
+  if (labelEl.matches('.track-volume-label')) {
+    return { labelEl, slider: labelEl.closest('.track-volume-controls')?.querySelector('.track-volume-slider') };
+  }
+  if (labelEl.matches('.track-slider-label')) {
+    return { labelEl, slider: labelEl.closest('.track-slider-row')?.querySelector('input[type="range"]') };
+  }
+  if (labelEl.htmlFor) {
+    const byFor = document.getElementById(labelEl.htmlFor);
+    if (byFor?.type === 'range') return { labelEl, slider: byFor };
+  }
+  const siblingSlider = labelEl.closest('.slider-container, .fx-slider-group, .latency-control-group')?.querySelector('input[type="range"]');
+  return siblingSlider ? { labelEl, slider: siblingSlider } : null;
+}
+
 function initDoubleClickSliderReset() {
   document.addEventListener('dblclick', (e) => {
     const slider = e.target?.closest?.('input[type="range"]');
     if (!slider || slider.disabled) return;
-    let defaultVal = null;
-    let label = '';
-    if (slider.id === 'volume-slider-input') {
-      defaultVal = '0.8';
-      label = 'Master volume reset to 80%';
-    } else if (slider.id === 'audio-latency-slider') {
-      defaultVal = '0';
-      label = 'Latency offset reset to 0 ms';
-    } else if (slider.classList.contains('track-volume-slider')) {
-      defaultVal = '1';
-      label = 'Track volume reset to 100%';
-    } else if (slider.classList.contains('track-pitch-slider')) {
-      defaultVal = '0';
-      label = 'Track pitch reset to 0st';
-    } else if (slider.classList.contains('track-swing-slider')) {
-      defaultVal = '0';
-      label = 'Track swing reset to 0%';
-    } else if (slider.classList.contains('slider') && slider.closest('.tempo-slider')) {
-      defaultVal = '120';
-      label = 'Tempo reset to 120 BPM';
-    }
-    if (defaultVal === null) return;
-    slider.value = defaultVal;
-    updateRangeFill(slider);
-    slider.dispatchEvent(new Event('input', { bubbles: true }));
-    slider.dispatchEvent(new Event('change', { bubbles: true }));
-    UIController.showTemporaryMessage(label, 'info');
+    resetSliderToDefault(slider);
   });
+
+  // Long-press (~420ms) any slider's name/label to reset that slider to its original position
+  const LONG_PRESS_MS = 420;
+  const MOVE_TOLERANCE_PX = 14;
+  let holdTimer = null;
+  let holdState = null;
+  let swallowNextClickUntil = 0;
+
+  const cancelHold = () => {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    if (holdState?.labelEl) {
+      holdState.labelEl.classList.remove('ux-label-holding');
+    }
+    holdState = null;
+  };
+
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const match = findSliderForLabel(e.target);
+    if (!match || !match.slider || match.slider.disabled) return;
+
+    cancelHold();
+    const { labelEl, slider } = match;
+    labelEl.classList.add('ux-label-holding');
+    holdState = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      labelEl,
+      slider,
+    };
+
+    holdTimer = setTimeout(() => {
+      const active = holdState;
+      cancelHold();
+      if (!active) return;
+      if (resetSliderToDefault(active.slider)) {
+        swallowNextClickUntil = Date.now() + 450;
+        try { navigator.vibrate?.(18); } catch {}
+        active.labelEl.classList.remove('ux-label-reset-flash');
+        void active.labelEl.offsetWidth;
+        active.labelEl.classList.add('ux-label-reset-flash');
+        setTimeout(() => active.labelEl.classList.remove('ux-label-reset-flash'), 360);
+      }
+    }, LONG_PRESS_MS);
+  }, true);
+
+  document.addEventListener('pointermove', (e) => {
+    if (!holdState || e.pointerId !== holdState.pointerId) return;
+    if (Math.hypot(e.clientX - holdState.startX, e.clientY - holdState.startY) > MOVE_TOLERANCE_PX) {
+      cancelHold();
+    }
+  }, true);
+
+  ['pointerup', 'pointercancel'].forEach((ev) => {
+    document.addEventListener(ev, (e) => {
+      if (holdState && e.pointerId === holdState.pointerId) cancelHold();
+    }, true);
+  });
+
+  document.addEventListener('contextmenu', (e) => {
+    if (holdState || Date.now() < swallowNextClickUntil) {
+      if (findSliderForLabel(e.target)) e.preventDefault();
+    }
+  }, true);
+
+  document.addEventListener('click', (e) => {
+    if (Date.now() < swallowNextClickUntil && findSliderForLabel(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
 }
 
 /** 8. Mathrock / odd-meter quick time-signature presets */

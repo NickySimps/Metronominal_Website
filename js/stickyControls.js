@@ -91,6 +91,7 @@ const StickyControls = {
   },
 
   setupScrollListener: () => {
+    const mainContainer = document.querySelector(".main-container");
     const updateFloatingState = () => {
       const startStopBtn = DOM.startStopBtn;
       if (!startStopBtn) return;
@@ -99,9 +100,11 @@ const StickyControls = {
       const transform = getComputedStyle(startStopBtn).transform;
       const explicitlyTranslatedOffscreen = transform !== "none"
         && new DOMMatrixReadOnly(transform).m42 < -1;
-      const mainTransportIsVisible = window.scrollY <= 1 && !explicitlyTranslatedOffscreen
+      const scrollOffset = Math.max(window.scrollY || 0, mainContainer ? mainContainer.scrollTop : 0);
+      const topSafeEdge = window.innerWidth <= 767 ? 52 : 0;
+      const mainTransportIsVisible = scrollOffset <= 1 && !explicitlyTranslatedOffscreen
         ? true
-        : rect.bottom > 0
+        : rect.bottom > topSafeEdge
           && rect.top < window.innerHeight
           && rect.right > 0
           && rect.left < window.innerWidth;
@@ -112,6 +115,9 @@ const StickyControls = {
     };
 
     window.addEventListener("scroll", updateFloatingState, { passive: true });
+    if (mainContainer) {
+      mainContainer.addEventListener("scroll", updateFloatingState, { passive: true });
+    }
     window.addEventListener("resize", updateFloatingState);
     if ("IntersectionObserver" in window) {
       StickyControls.visibilityObserver = new IntersectionObserver(updateFloatingState, { threshold: 0 });

@@ -81,8 +81,13 @@ body[data-texture-strength="bold"] #surface-texture {
 
 /* Apply tactile surface texture to EVERY structural container via single-pass 1x ::after.
  * isolation: isolate + ::after at z-index: -1 paints texture directly onto each
- * container's own background while remaining strictly beneath all interactive children. */
-.top-controls-area,
+ * container's own background while remaining strictly beneath all interactive children.
+ * Note: keep .top-controls-area position: fixed on mobile (<768px) so the top share/sync bar
+ * stays pinned flush above .sticky-mobile-controls instead of scrolling offscreen! */
+.top-controls-area {
+  isolation: isolate;
+}
+
 .global-app-controls,
 .control-card-group,
 .track,
@@ -283,9 +288,50 @@ body[data-texture-strength="off"] .theme-menu::before {
 /* Top toolbar: wrap cleanly on desktop so right-most buttons never clip */
 @media (min-width: 768px) {
   .top-controls-area {
+    position: relative;
     flex-wrap: wrap;
     justify-content: center;
     overflow-x: visible;
+  }
+}
+
+/* Mobile (<768px): keep .top-controls-area (TAP, Sync/Share, Accel, Perform, Visualizer, Reset, Samples, Keep Awake)
+ * pinned fixed at top: 0..55px flush above .sticky-mobile-controls (top: 55px) */
+@media (max-width: 767px) {
+  .top-controls-area {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw;
+    max-width: 100vw;
+    height: 55px;
+    min-height: 55px;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    z-index: 1000 !important;
+  }
+
+  /* Avoid colliding with mobile's dual fixed top bars unless user folds the header */
+  body:not(.mt-header-collapsed) .mt-workspace-bar {
+    position: relative;
+    top: auto;
+    z-index: 100;
+  }
+
+  body.mt-header-collapsed .sticky-mobile-controls {
+    display: none !important;
+  }
+
+  body.mt-header-collapsed .mt-workspace-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    margin: 0;
+    border-radius: 0;
+    z-index: 1000;
   }
 }
 
@@ -1913,9 +1959,11 @@ body[data-track-count="1"] .mt-minimap-shell {
 /* View Mode Switcher & Header Collapse Button */
 .mt-bar-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 
 .mt-view-switcher {
@@ -3157,8 +3205,57 @@ body:not(.mt-header-collapsed) .tempo-container {
   cursor: default;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (max-width: 768px) {
+  .mt-minimap-shell {
+    left: 12px;
+    right: auto;
+    top: auto;
+    bottom: max(14px, env(safe-area-inset-bottom, 14px));
+    transform: none;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+
   .mt-minimap-drawer {
+    width: min(240px, calc(100vw - 24px));
+    max-height: 55vh;
+  }
+}
+
+/* Long-press slider label reset tactile feedback */
+.track-volume-label,
+.track-slider-label,
+.volume-controls-container label,
+.slider-container label,
+.fx-slider-group label,
+.latency-control-group label,
+.sticky-tempo-display,
+.sticky-volume-display {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.ux-label-holding {
+  transform: scale(0.94);
+  box-shadow: 0 0 0 2px var(--Accent, var(--Main)) !important;
+}
+
+@keyframes uxLabelResetPop {
+  0% { transform: scale(0.92); box-shadow: 0 0 0 0 var(--Accent, var(--Main)); }
+  50% { transform: scale(1.1); box-shadow: 0 0 0 5px color-mix(in srgb, var(--Accent, var(--Main)) 45%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+}
+
+.ux-label-reset-flash {
+  animation: uxLabelResetPop 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-minimap-drawer,
+  .ux-label-reset-flash {
     animation: none !important;
   }
 }
