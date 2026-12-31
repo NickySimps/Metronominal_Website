@@ -541,7 +541,7 @@ function initInlineMiniFxPopover() {
     </div>
     <div class="su-fx-sliders">
       <label><span>Pitch</span><input type="range" data-fx-key="pitchShift" min="-12" max="12" step="1" value="0" /><output>0st</output></label>
-      <label><span>Distort</span><input type="range" data-fx-key="distortion" min="0" max="100" step="1" value="0" /><output>0%</output></label>
+      <label><span>Distort</span><input type="range" data-fx-key="distortion" min="0" max="1" step="0.02" value="0" /><output>0%</output></label>
       <label><span>Delay</span><input type="range" data-fx-key="delayMix" min="0" max="1" step="0.02" value="0" /><output>0%</output></label>
       <label><span>Reverb</span><input type="range" data-fx-key="reverbMix" min="0" max="1" step="0.02" value="0" /><output>0%</output></label>
     </div>
@@ -556,7 +556,7 @@ function initInlineMiniFxPopover() {
   const close = () => { pop.hidden = true; target = null; };
   pop.querySelector('.su-pop-close').addEventListener('click', close);
 
-  const fmt = (key, val) => key === 'pitchShift' ? `${val > 0 ? '+' : ''}${val}st` : key === 'distortion' ? `${Math.round(val)}%` : `${Math.round(val * 100)}%`;
+  const fmt = (key, val) => key === 'pitchShift' ? `${val > 0 ? '+' : ''}${val}st` : `${Math.round(val * 100)}%`;
 
   const syncFromTrack = () => {
     if (!target) return;

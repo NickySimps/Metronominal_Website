@@ -12,6 +12,20 @@ const impulseResponseCache = new WeakMap();
 const MAX_DISTORTION_CURVES = 32;
 const MAX_IMPULSES = 8;
 
+// Pooled live FX buses per destination (real-time AudioContext only).
+// Reusing persistent ConvolverNode / DelayNode / WaveShaperNode per track bus
+// prevents per-beat FFT convolver storms and cyclic DelayNode memory leaks that
+// otherwise starve the Web Audio render thread and cause audio dropouts.
+const liveDestinationBuses = new WeakMap();
+const liveContextConvolverCount = new WeakMap();
+const liveSharedReverbBuses = new WeakMap();
+const MAX_LIVE_DEDICATED_CONVOLVERS = 6;
+const MAX_LIVE_REVERB_SECONDS = 3.0;
+
+function isOfflineAudioContext(audioContext) {
+  return typeof OfflineAudioContext !== 'undefined' && audioContext instanceof OfflineAudioContext;
+}
+
 function getCachedResource(cache, key) {
   if (!cache.has(key)) return undefined;
   const resource = cache.get(key);
@@ -85,26 +99,6 @@ function clampFrequency(value, fallback, sampleRate) {
   return Math.min(nyquist, Math.max(DEFAULT_HIGH_PASS, Number.isFinite(numeric) ? numeric : fallback));
 }
 
-export function createSoundFilterInput(audioContext, destination, settings = {}) {
-  if (settings.fxBypass === true) {
-    const bypass = audioContext.createGain();
-    bypass.connect(destination || audioContext.destination);
-    return bypass;
-  }
-  const highPass = audioContext.createBiquadFilter();
-  const lowPass = audioContext.createBiquadFilter();
-  highPass.type = 'highpass';
-  lowPass.type = 'lowpass';
-  highPass.frequency.value = clampFrequency(settings.highPassFrequency, DEFAULT_HIGH_PASS, audioContext.sampleRate);
-  lowPass.frequency.value = Math.max(
-    highPass.frequency.value,
-    clampFrequency(settings.lowPassFrequency, DEFAULT_LOW_PASS, audioContext.sampleRate),
-  );
-  highPass.connect(lowPass);
-  lowPass.connect(createEffectRackInput(audioContext, destination || audioContext.destination, settings));
-  return highPass;
-}
-
 function makeDistortionCurve(amount = 0) {
   const drive = Math.max(0, Math.min(1, Number(amount) || 0));
   const cached = getCachedResource(distortionCurveCache, drive);
@@ -150,6 +144,211 @@ export function normalizeEffectSettings(settings = {}) {
   return settings;
 }
 
+function quantizeLiveReverbSeconds(reverbFeedback) {
+  const raw = 0.2 + reverbFeedback * (MAX_LIVE_REVERB_SECONDS - 0.2);
+  return Math.max(0.2, Math.min(MAX_LIVE_REVERB_SECONDS, Math.round(raw * 6) / 6));
+}
+
+function getSharedFallbackReverb(audioContext, destination, seconds) {
+  let map = liveSharedReverbBuses.get(audioContext);
+  if (!map) {
+    map = new Map();
+    liveSharedReverbBuses.set(audioContext, map);
+  }
+  // Bucket into Short (0.8s), Medium (1.8s), Long (2.8s) so shared aux convolvers stay <= 3 total
+  const bucket = seconds < 1.2 ? 0.8 : seconds < 2.2 ? 1.8 : 2.8;
+  let shared = map.get(bucket);
+  if (!shared) {
+    const input = audioContext.createGain();
+    const convolver = audioContext.createConvolver();
+    convolver.buffer = createImpulseResponse(audioContext, bucket);
+    input.connect(convolver);
+    convolver.connect(destination || audioContext.destination);
+    shared = { input, convolver, bucket, destination };
+    map.set(bucket, shared);
+  }
+  return shared;
+}
+
+function getOrCreateLiveFxBus(audioContext, destination) {
+  let bus = liveDestinationBuses.get(destination);
+  if (bus && bus.audioContext === audioContext) return bus;
+  bus = {
+    audioContext,
+    destination,
+    shaper: null,
+    shaperDrive: -1,
+    delay: null,
+    delayFeedback: null,
+    convolver: null,
+    convolverSeconds: -1,
+    ownsConvolver: false,
+  };
+  liveDestinationBuses.set(destination, bus);
+  return bus;
+}
+
+/**
+ * Explicitly disconnects & releases pooled live FX nodes attached to a destination gate
+ * (called by AudioPlaybackLifetime.cancel() on Stop so cyclic DelayNodes & ConvolverNodes
+ * immediately drop to 0% CPU and zero memory retention).
+ */
+export function releaseDestinationFxBuses(destination) {
+  if (!destination) return;
+  const bus = liveDestinationBuses.get(destination);
+  if (!bus) return;
+  liveDestinationBuses.delete(destination);
+  try { bus.shaper?.disconnect(); } catch (_) {}
+  try { bus.delay?.disconnect(); } catch (_) {}
+  try { bus.delayFeedback?.disconnect(); } catch (_) {}
+  try { bus.convolver?.disconnect(); } catch (_) {}
+  if (bus.ownsConvolver) {
+    const cur = liveContextConvolverCount.get(bus.audioContext) || 0;
+    const next = Math.max(0, cur - 1);
+    liveContextConvolverCount.set(bus.audioContext, next);
+    if (next === 0) {
+      const sharedMap = liveSharedReverbBuses.get(bus.audioContext);
+      if (sharedMap) {
+        for (const shared of sharedMap.values()) {
+          try { shared.input.disconnect(); } catch (_) {}
+          try { shared.convolver.disconnect(); } catch (_) {}
+        }
+        sharedMap.clear();
+      }
+    }
+  }
+  bus.shaper = null;
+  bus.delay = null;
+  bus.delayFeedback = null;
+  bus.convolver = null;
+  bus.ownsConvolver = false;
+}
+
+function routeThroughLiveEffectBus(audioContext, destination, settings) {
+  normalizeEffectSettings(settings);
+  const now = audioContext.currentTime || 0;
+  const hasDist = settings.distortion > 0.001;
+  const hasDelay = settings.delayMix > 0.001;
+  const hasReverb = settings.reverbMix > 0.001;
+
+  // Fast dry-only path: zero extra DSP nodes allocated!
+  if (!hasDist && !hasDelay && !hasReverb) {
+    const direct = audioContext.createGain();
+    direct.connect(destination);
+    return direct;
+  }
+
+  const bus = getOrCreateLiveFxBus(audioContext, destination);
+  const voiceInput = audioContext.createGain();
+  const dry = audioContext.createGain();
+  const wetGainScale = 0.35;
+  const wetMixTotal = (hasDist ? settings.distortion : 0)
+    + (hasDelay ? settings.delayMix : 0)
+    + (hasReverb ? settings.reverbMix : 0);
+  const gainBudget = 1 + wetGainScale * wetMixTotal;
+  const dryGain = 1 / gainBudget;
+  const wetGain = (mix) => (mix * wetGainScale) / gainBudget;
+
+  dry.gain.value = dryGain;
+  voiceInput.connect(dry);
+  dry.connect(destination);
+
+  if (hasDist) {
+    const quantizedDrive = Math.round(settings.distortion * 20) / 20;
+    if (!bus.shaper) {
+      bus.shaper = audioContext.createWaveShaper();
+      bus.shaper.oversample = '2x';
+      bus.shaper.connect(destination);
+    }
+    if (bus.shaperDrive !== quantizedDrive) {
+      bus.shaper.curve = makeDistortionCurve(quantizedDrive);
+      bus.shaperDrive = quantizedDrive;
+    }
+    const send = audioContext.createGain();
+    send.gain.value = wetGain(settings.distortion);
+    voiceInput.connect(send);
+    send.connect(bus.shaper);
+  }
+
+  if (hasDelay) {
+    if (!bus.delay) {
+      bus.delay = audioContext.createDelay(1);
+      bus.delayFeedback = audioContext.createGain();
+      bus.delay.connect(bus.delayFeedback);
+      bus.delayFeedback.connect(bus.delay);
+      bus.delay.connect(destination);
+    }
+    bus.delay.delayTime.setTargetAtTime(settings.delayTime, now, 0.015);
+    bus.delayFeedback.gain.setTargetAtTime(settings.delayFeedback, now, 0.015);
+    const send = audioContext.createGain();
+    send.gain.value = wetGain(settings.delayMix);
+    voiceInput.connect(send);
+    send.connect(bus.delay);
+  }
+
+  if (hasReverb) {
+    const seconds = quantizeLiveReverbSeconds(settings.reverbFeedback);
+    let reverbInput = bus.convolver;
+    if (!reverbInput) {
+      const activeCount = liveContextConvolverCount.get(audioContext) || 0;
+      if (activeCount < MAX_LIVE_DEDICATED_CONVOLVERS) {
+        bus.convolver = audioContext.createConvolver();
+        bus.convolver.buffer = createImpulseResponse(audioContext, seconds);
+        bus.convolverSeconds = seconds;
+        bus.convolver.connect(destination);
+        bus.ownsConvolver = true;
+        liveContextConvolverCount.set(audioContext, activeCount + 1);
+        reverbInput = bus.convolver;
+      } else {
+        reverbInput = getSharedFallbackReverb(audioContext, destination, seconds).input;
+      }
+    } else if (bus.convolverSeconds !== seconds) {
+      bus.convolver.buffer = createImpulseResponse(audioContext, seconds);
+      bus.convolverSeconds = seconds;
+    }
+    const send = audioContext.createGain();
+    send.gain.value = wetGain(settings.reverbMix);
+    voiceInput.connect(send);
+    send.connect(reverbInput);
+  }
+
+  return voiceInput;
+}
+
+export function createSoundFilterInput(audioContext, destination, settings = {}) {
+  const target = destination || audioContext.destination;
+  if (settings.fxBypass === true) {
+    const bypass = audioContext.createGain();
+    bypass.connect(target);
+    return bypass;
+  }
+
+  const nyquist = Math.max(DEFAULT_HIGH_PASS, (audioContext.sampleRate || 48000) / 2);
+  const hpFreq = clampFrequency(settings.highPassFrequency, DEFAULT_HIGH_PASS, audioContext.sampleRate);
+  const lpFreq = Math.max(hpFreq, clampFrequency(settings.lowPassFrequency, DEFAULT_LOW_PASS, audioContext.sampleRate));
+  const useLivePool = !isOfflineAudioContext(audioContext) && typeof audioContext.currentTime === 'number';
+  const rackInput = useLivePool
+    ? routeThroughLiveEffectBus(audioContext, target, { ...settings })
+    : createEffectRackInput(audioContext, target, settings);
+
+  // Skip redundant BiquadFilter nodes in live playback when HP/LP are wide open
+  const needsHp = hpFreq > DEFAULT_HIGH_PASS + 0.5;
+  const needsLp = lpFreq < Math.min(DEFAULT_LOW_PASS, nyquist) - 1;
+  if (useLivePool && !needsHp && !needsLp) {
+    return rackInput;
+  }
+
+  const highPass = audioContext.createBiquadFilter();
+  const lowPass = audioContext.createBiquadFilter();
+  highPass.type = 'highpass';
+  lowPass.type = 'lowpass';
+  highPass.frequency.value = hpFreq;
+  lowPass.frequency.value = lpFreq;
+  highPass.connect(lowPass);
+  lowPass.connect(rackInput);
+  return highPass;
+}
+
 export function createEffectRackInput(audioContext, destination, settings = {}) {
   normalizeEffectSettings(settings);
   const input = audioContext.createGain();
@@ -168,7 +367,7 @@ export function createEffectRackInput(audioContext, destination, settings = {}) 
     const shaper = audioContext.createWaveShaper();
     const wet = audioContext.createGain();
     shaper.curve = makeDistortionCurve(settings.distortion);
-    shaper.oversample = "4x";
+    shaper.oversample = "2x";
     wet.gain.value = wetGain(settings.distortion);
     input.connect(shaper);
     shaper.connect(wet);

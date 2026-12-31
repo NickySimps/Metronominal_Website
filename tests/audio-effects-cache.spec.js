@@ -183,3 +183,46 @@ test('reversed buffer cache bounds retain count and evicts LRU', async ({ page }
   expect(result.hotRetained).toBe(true);
   expect(result.coldEvicted).toBe(true);
 });
+
+test('live AudioContext pools ConvolverNode, DelayNode, and WaveShaperNode across rapid beats and caps convolvers', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { createSoundFilterInput, releaseDestinationFxBuses } = await import(new URL('audioEffects.js', document.baseURI));
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    let convolverCount = 0;
+    let delayCount = 0;
+    let shaperCount = 0;
+    const origConv = ctx.createConvolver.bind(ctx);
+    const origDelay = ctx.createDelay.bind(ctx);
+    const origShaper = ctx.createWaveShaper.bind(ctx);
+    ctx.createConvolver = () => { convolverCount += 1; return origConv(); };
+    ctx.createDelay = (...a) => { delayCount += 1; return origDelay(...a); };
+    ctx.createWaveShaper = () => { shaperCount += 1; return origShaper(); };
+
+    const gate = ctx.createGain();
+    gate.connect(ctx.destination);
+    const heavy = { distortion: 0.9, delayMix: 0.8, delayTime: 0.25, delayFeedback: 0.6, reverbMix: 1, reverbFeedback: 1 };
+    for (let i = 0; i < 64; i += 1) {
+      createSoundFilterInput(ctx, gate, { ...heavy });
+    }
+    const singleTrackCounts = { convolverCount, delayCount, shaperCount };
+
+    // 12 simultaneous heavy-reverb tracks must stay bounded by dedicated + shared cap (<= 9)
+    const extraGates = [];
+    for (let t = 0; t < 11; t += 1) {
+      const g = ctx.createGain();
+      g.connect(ctx.destination);
+      extraGates.push(g);
+      createSoundFilterInput(ctx, g, { reverbMix: 1, reverbFeedback: (t % 5) / 4 });
+    }
+    const multiTrackConvolvers = convolverCount;
+
+    releaseDestinationFxBuses(gate);
+    extraGates.forEach((g) => releaseDestinationFxBuses(g));
+    await ctx.close();
+    return { singleTrackCounts, multiTrackConvolvers };
+  });
+
+  expect(result.singleTrackCounts).toEqual({ convolverCount: 1, delayCount: 1, shaperCount: 1 });
+  expect(result.multiTrackConvolvers).toBeLessThanOrEqual(9);
+});

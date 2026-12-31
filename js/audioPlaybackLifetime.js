@@ -1,3 +1,5 @@
+import { releaseDestinationFxBuses } from './audioEffects.js';
+
 /** One engine generation owns pending continuations, native voices and post-FX routes.
  * Cancellation is irreversible: a later Play receives a different lifetime.
  * Auditions omit this optional owner and never enter a playback generation.
@@ -50,7 +52,10 @@ export default class AudioPlaybackLifetime {
         for (const timer of this.timers) clearTimeout(timer);
         this.timers.clear();
         // Gates sit AFTER each voice's FX: queued delay/reverb tails cannot leak.
-        for (const gate of this.routes.values()) gate.disconnect();
+        for (const gate of this.routes.values()) {
+            releaseDestinationFxBuses(gate);
+            gate.disconnect();
+        }
         this.routes.clear();
         for (const [source, release] of this.sources) {
             try { source.stop(); } catch { /* Already ended. */ }

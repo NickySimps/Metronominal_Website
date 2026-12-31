@@ -110,12 +110,27 @@ const Monitoring = {
     if (!outputs.has(context)) {
       const output = context.createGain();
       output.gain.value = muted ? 0 : volume;
-      output.connect(context.destination);
+      // Transparent master safety limiter prevents stacked reverb/delay/distortion peaks
+      // from hard-clipping or triggering OS/browser audio dropouts.
+      let limiter = null;
+      if (typeof context.createDynamicsCompressor === 'function') {
+        limiter = context.createDynamicsCompressor();
+        limiter.threshold.value = -2;
+        limiter.knee.value = 6;
+        limiter.ratio.value = 12;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.08;
+        output.connect(limiter);
+        limiter.connect(context.destination);
+      } else {
+        output.connect(context.destination);
+      }
       outputs.set(context, output);
       trackOutputs.set(context, new Map());
       context.addEventListener('statechange', () => {
         if (context.state === 'closed') {
           output.disconnect();
+          try { limiter?.disconnect(); } catch (_) {}
           for (const node of trackOutputs.get(context).values()) node.disconnect();
           trackOutputs.delete(context);
           outputs.delete(context);
