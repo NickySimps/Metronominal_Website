@@ -264,7 +264,6 @@ body[data-plate="3dRoom"] #surface-texture {
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
   .ux-slice-opt,
-  .ux-history-btn,
   .sticky-util-btn,
   #personal-monitoring button,
   #rehearsal-tools-panel button
@@ -463,7 +462,6 @@ body[data-texture-strength="off"] :is(
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
   .ux-slice-opt,
-  .ux-history-btn,
   .sticky-util-btn,
   #personal-monitoring button,
   #rehearsal-tools-panel button
@@ -4273,42 +4271,6 @@ body:not(.mt-header-collapsed) .tempo-container {
   background: var(--Accent, var(--Main));
   color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
   border-color: var(--ReadableOnBackground, currentColor);
-}
-
-/* Upgrade #2: Global Undo / Redo Pill in Top Bar & Map Header */
-.ux-history-pill {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.top-controls-area .ux-history-btn {
-  min-width: 34px !important;
-  width: 34px !important;
-  padding: 0 !important;
-  font-size: 1rem !important;
-  font-weight: 800 !important;
-}
-.ux-history-btn:disabled,
-.mt-mm-hist-btn:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
-}
-.mt-mm-hist-btn {
-  width: 24px;
-  height: 22px;
-  min-width: 24px;
-  min-height: 22px;
-  padding: 0;
-  margin: 0;
-  border-radius: var(--BorderRadius, 6px);
-  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
-  background: var(--Highlight);
-  color: var(--ReadableOnHighlight, var(--TextPrimary));
-  font-size: 0.8rem;
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
 }
 
 /* Upgrade #3: Auto-hide Keyboard Shortcuts disclosure on touch-only devices */

@@ -28,7 +28,6 @@ import UIController from './uiController.js';
 import { sendState } from './webrtc.js';
 import { initializeMultiTrackUX, syncMultiTrackUI } from './multiTrackUX.js';
 import { assignPieceTextureOffsets } from './surfaceController.js';
-import { triggerUndo, triggerRedo, getHistoryState } from './editHistory.js';
 
 const METER_PRESETS = [
   { label: '4/4', beats: 4, subdivision: 1 },
@@ -813,45 +812,6 @@ function initSliceQuickPicker() {
   });
 }
 
-/** Upgrade #2: Global Undo / Redo Pill in the Top Bar (synced with editHistory.js) */
-function initGlobalUndoRedoPill() {
-  const topBar = document.querySelector('.top-controls-area');
-  if (!topBar || topBar.querySelector('.ux-history-pill')) return;
-
-  const pill = document.createElement('div');
-  pill.className = 'ux-history-pill';
-  pill.setAttribute('role', 'group');
-  pill.setAttribute('aria-label', 'Quick Undo and Redo');
-  pill.innerHTML = `
-    <button type="button" id="ux-top-undo-btn" class="ux-history-btn" aria-label="Undo last edit" title="Undo (Ctrl+Z)" disabled>↶</button>
-    <button type="button" id="ux-top-redo-btn" class="ux-history-btn" aria-label="Redo edit" title="Redo (Ctrl+Y)" disabled>↷</button>
-  `;
-
-  const shareBtn = document.getElementById('share-btn');
-  if (shareBtn && shareBtn.parentElement === topBar) {
-    shareBtn.insertAdjacentElement('afterend', pill);
-  } else {
-    topBar.appendChild(pill);
-  }
-
-  const undoBtn = pill.querySelector('#ux-top-undo-btn');
-  const redoBtn = pill.querySelector('#ux-top-redo-btn');
-
-  undoBtn.addEventListener('click', () => { triggerUndo(); });
-  redoBtn.addEventListener('click', () => { triggerRedo(); });
-
-  const applyState = (st) => {
-    if (!st) return;
-    undoBtn.disabled = !st.canUndo;
-    redoBtn.disabled = !st.canRedo;
-    undoBtn.title = st.undoCount ? `Undo (${st.undoCount} available · Ctrl+Z)` : 'Undo (Ctrl+Z)';
-    redoBtn.title = st.redoCount ? `Redo (${st.redoCount} available · Ctrl+Y)` : 'Redo (Ctrl+Y)';
-  };
-
-  document.addEventListener('edithistorystate', (e) => applyState(e.detail));
-  applyState(getHistoryState());
-}
-
 /** Upgrade #7: Visual Count-In Countdown Overlay (1 · 2 · 3 · 4 pulse badge) */
 function initCountInOverlay() {
   if (document.getElementById('ux-countin-overlay')) return;
@@ -901,7 +861,6 @@ export function initializeUXPolish() {
   initModalDismissUX();
   initPowerShortcuts();
   initSliceQuickPicker();
-  initGlobalUndoRedoPill();
   initCountInOverlay();
   initializeMultiTrackUX();
 

@@ -1245,16 +1245,13 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('#ux-slice-picker')).toBeHidden();
     await expect(beat2).toHaveAttribute('data-slice-count', '6');
 
-    // #2 Global Undo / Redo in Top Bar & Third Sticky Bar work end-to-end
-    const topUndo = page.locator('#ux-top-undo-btn');
-    const topRedo = page.locator('#ux-top-redo-btn');
+    // #2 Global Undo / Redo live in Third Sticky Bar only (removed from Top Bar & Map)
+    await expect(page.locator('.top-controls-area .ux-history-pill, #ux-top-undo-btn, #ux-top-redo-btn')).toHaveCount(0);
     const stickyUndo = page.locator('#sticky-undo-btn');
     const stickyRedo = page.locator('#sticky-redo-btn');
-    await expect(topUndo).toBeEnabled();
     await expect(stickyUndo).toBeEnabled();
     await stickyUndo.click();
     await expect(beat2).not.toHaveAttribute('data-slice-count', '6');
-    await expect(topRedo).toBeEnabled();
     await expect(stickyRedo).toBeEnabled();
     await stickyRedo.click();
     await expect(beat2).toHaveAttribute('data-slice-count', '6');
