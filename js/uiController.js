@@ -146,14 +146,25 @@ const UIController = {
         }
     },
 
-    // Placeholder for user feedback messages
     showTemporaryMessage: (message, type = 'info') => {
-        // A more robust implementation would create a styled element on the page
-        // and remove it after a timeout. For now, we'll just log.
-        console.log(`UI Message (${type}): ${message}`);
-        // Example: alert(`(${type.toUpperCase()}) ${message}`);
-
-        // Initial UI updates for tempo/volume are now handled in script.js after controller initializations
+        if (!message || typeof document === 'undefined' || !document.body) return;
+        let toast = document.getElementById('ux-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'ux-toast';
+            toast.className = 'ux-toast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            toast.setAttribute('aria-atomic', 'true');
+            document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.dataset.type = type;
+        toast.classList.add('visible');
+        clearTimeout(UIController._toastTimer);
+        UIController._toastTimer = setTimeout(() => {
+            toast.classList.remove('visible');
+        }, 2400);
     }
 };
 

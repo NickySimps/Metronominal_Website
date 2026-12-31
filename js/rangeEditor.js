@@ -151,7 +151,7 @@ export function initializeRangeEditor(root, options = {}) {
   let generation = 0, pending = null, clipboard = null, picking = null, applying = false, destroyed = false;
   let suppressClick = null, touchPick = null;
   let role = { state: doc.querySelector('#share-btn.connected') ? 'connected' : 'solo', isHost: window.isHost === true };
-  const allowed = () => !destroyed && root.isConnected && !AppState.isPlaying() && (role.state === 'solo' || role.isHost) && (!doc.querySelector('#share-btn.connected') || window.isHost === true);
+  const allowed = () => !destroyed && root.isConnected && (role.state === 'solo' || role.isHost) && (!doc.querySelector('#share-btn.connected') || window.isHost === true);
   const listeners = [];
   function on(target, type, handler, opts) { target?.addEventListener(type, handler, opts); listeners.push(() => target?.removeEventListener(type, handler, opts)); }
   function message(text) { status.textContent = text; }
@@ -180,7 +180,7 @@ export function initializeRangeEditor(root, options = {}) {
     field('destinationBar').max = destinationBars.length;
     field('destinationBeat').max = getVisualBeatSlots(destinationBars[Number(field('destinationBar').value) - 1] || { beats: 1 }).length;
     for (const name of ['preview', 'copy', 'pick']) button(name).disabled = !allowed();
-    if (!allowed()) { stopPicking(); button('apply').disabled = true; message(AppState.isPlaying() ? 'Stop playback to edit ranges' : 'Only the host can edit ranges'); }
+    if (!allowed()) { stopPicking(); button('apply').disabled = true; message('Only the host can edit ranges'); }
     highlight();
   }
   const renderedTopology = () => [...(interactionRoot?.querySelectorAll('.bar-visual,.beat-square') || [])].map(node => ({ node, indices: ['data-container-index', 'data-bar-index', 'data-beat-index'].map(key => node.getAttribute(key)).join(':') }));

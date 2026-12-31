@@ -166,8 +166,12 @@ function updateBeatSquareClasses(
 
   if (isMainBeat(indexInBar, currentBeatMultiplier, mainBeatsInBar)) {
     beatSquare.classList.add("main-beat-marker");
+    const subFloat = parseFloat(currentBeatMultiplier);
+    const beatNum = subFloat > 1 ? Math.floor(indexInBar / subFloat) + 1 : indexInBar + 1;
+    beatSquare.dataset.beatNum = String(beatNum);
   } else {
     beatSquare.classList.add("subdivision");
+    delete beatSquare.dataset.beatNum;
 
     const subdivisionFloat = parseFloat(currentBeatMultiplier);
     if (subdivisionFloat > 1) { // Only apply grouping if there are actual subdivisions
@@ -273,7 +277,7 @@ function getBeatActionMode() {
   return document.body.classList.contains('beat-edit-mode') ? 'edit' : 'normal';
 }
 function canActOnBeat() {
-  return !AppState.isPlaying() && (!document.querySelector('#share-btn.connected') || window.isHost === true);
+  return !document.querySelector('#share-btn.connected') || window.isHost === true;
 }
 function applyBeatAction(beat, { mode = getBeatActionMode(), paint = null } = {}) {
   if (!canActOnBeat() || mode !== getBeatActionMode() || !beat?.isConnected || !beat.matches('.beat-square[data-beat-index]:not(.removing-beat-animation)')) return null;
@@ -324,12 +328,13 @@ function onBarPointerDown(event) {
   if (event.currentTarget.closest('[data-range-selection]')) return;
   if (event.button !== 0) return;
 
+  if (!canActOnBeat()) { resetLongPressState(); return; }
+
   event.preventDefault();
   longPressedBarElement = event.currentTarget;
   longPressInitialPosition = { x: event.clientX, y: event.clientY };
   lastPaintedBeatSquare = event.target.closest(".beat-square");
 
-  if (!canActOnBeat()) { resetLongPressState(); return; }
   if (lastPaintedBeatSquare && ['rest','accent','slice'].includes(getBeatActionMode())) {
     const result = applyBeatAction(lastPaintedBeatSquare);
     dragPaintAction = result?.action; dragPaintTargetVel = result?.velocity;
@@ -418,12 +423,6 @@ async function applySubdivisionChange(containerIndex, barIndex, newSubdivision, 
         return;
     }
 
-
-    const wasPlaying = AppState.isPlaying();
-    if (wasPlaying) {
-        await MetronomeEngine.togglePlay();
-    }
-
     const beforeSubdivision = AppState.getTracks()[containerIndex]?.barSettings?.[barIndex]?.subdivision;
     try { feedback?.beforeCommit(); } catch { /* Decoration cannot gate the native edit. */ }
     AppState.setSelectedTrackIndex(containerIndex);
@@ -437,10 +436,6 @@ async function applySubdivisionChange(containerIndex, barIndex, newSubdivision, 
     const acceptedSubdivision = AppState.getTracks()[containerIndex]?.barSettings?.[barIndex]?.subdivision;
     if (acceptedSubdivision !== beforeSubdivision && Number(acceptedSubdivision) === Number(newSubdivision)) {
         try { feedback?.accepted(); } catch { /* Decoration never gates playback. */ }
-    }
-
-    if (wasPlaying && AppState.getBarSettings(containerIndex).length > 0) {
-        await MetronomeEngine.togglePlay();
     }
 
     if (ThemeController.is3DSceneActive()) {
@@ -483,26 +478,37 @@ async function selectSubdivisionOption(option) {
 }
 
 async function onWindowPointerUp(event) {
-  if (isLongPressActive && hoveredSubdivisionOption && !subdivisionSelectionInProgress) {
-    await selectSubdivisionOption(hoveredSubdivisionOption);
+  if (isLongPressActive) {
+    if (hoveredSubdivisionOption && !subdivisionSelectionInProgress) {
+      subdivisionSelectionInProgress = true;
+      await selectSubdivisionOption(hoveredSubdivisionOption);
+      return;
+    }
+    // Keep the opened subdivision menu open after releasing a long-press in place
+    // so desktop and mobile users can tap an option without needing to hold-drag.
+    cleanupPointerListeners();
+    isLongPressActive = false;
+    longPressTimer = null;
     return;
   }
   if (!isLongPressActive && longPressTimer) {
     event.preventDefault();
     clearTimeout(longPressTimer);
-    const clickedBarIndex = parseInt(longPressedBarElement.dataset.barIndex, 10);
-    const clickedContainerIndex = parseInt(longPressedBarElement.dataset.containerIndex, 10);
-    if (AppState.getSelectedTrackIndex() !== clickedContainerIndex || AppState.getSelectedBarIndexInContainer() !== clickedBarIndex) {
-      AppState.setSelectedTrackIndex(clickedContainerIndex);
-      AppState.setSelectedBarIndexInContainer(clickedBarIndex);
-      sendState(AppState.getCurrentStateForPreset(true));
-      BarDisplayController.renderBarsAndControls();
-      BarControlsController.updateBeatControlsDisplay();
-      if (AppState.getSelectedTrackIndex() === clickedContainerIndex && AppState.getSelectedBarIndexInContainer() === clickedBarIndex) {
-        emitInteractionMotion(document.querySelector(`.bar-visual[data-container-index="${clickedContainerIndex}"][data-bar-index="${clickedBarIndex}"]`), 'select');
+    if (canActOnBeat() && longPressedBarElement) {
+      const clickedBarIndex = parseInt(longPressedBarElement.dataset.barIndex, 10);
+      const clickedContainerIndex = parseInt(longPressedBarElement.dataset.containerIndex, 10);
+      if (AppState.getSelectedTrackIndex() !== clickedContainerIndex || AppState.getSelectedBarIndexInContainer() !== clickedBarIndex) {
+        AppState.setSelectedTrackIndex(clickedContainerIndex);
+        AppState.setSelectedBarIndexInContainer(clickedBarIndex);
+        sendState(AppState.getCurrentStateForPreset(true));
+        BarDisplayController.renderBarsAndControls();
+        BarControlsController.updateBeatControlsDisplay();
+        if (AppState.getSelectedTrackIndex() === clickedContainerIndex && AppState.getSelectedBarIndexInContainer() === clickedBarIndex) {
+          emitInteractionMotion(document.querySelector(`.bar-visual[data-container-index="${clickedContainerIndex}"][data-bar-index="${clickedBarIndex}"]`), 'select');
+        }
+      } else {
+        sendState(AppState.getCurrentStateForPreset(true));
       }
-    } else {
-      sendState(AppState.getCurrentStateForPreset(true));
     }
   }
 
@@ -601,10 +607,11 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
       event.stopPropagation();
       hideSubdivisionSelector();
     });
+    // Swallow any trailing synthetic click from releasing the opening long-press
+    // without dismissing the newly opened menu.
     subdivisionShield.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      hideSubdivisionSelector();
     });
     document.body.appendChild(subdivisionShield);
 
@@ -632,21 +639,27 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
             
             element.addEventListener('pointerenter', () => {
                 if (!subdivisionSelectionInProgress) {
+                    document.querySelectorAll('.subdivision-options-container .subdivision-option.hovered').forEach((el) => {
+                        if (el !== element) el.classList.remove('hovered');
+                    });
                     hoveredSubdivisionOption = element;
                     element.classList.add('hovered');
                 }
             });
 
-            // Handle click for selection (useful when opened via indicator click)
+            element.addEventListener('pointerleave', () => {
+                element.classList.remove('hovered');
+                if (hoveredSubdivisionOption === element) {
+                    hoveredSubdivisionOption = null;
+                }
+            });
+
+            // Handle click for selection (works for tap, mouse click, and keyboard Enter/Space)
             element.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 if (subdivisionSelectionInProgress) return;
-                if (subdivisionCanCommit && !subdivisionCanCommit()) { hideSubdivisionSelector(); return; }
-                const option = element, newSubdivision = element.dataset.value;
-                if (newSubdivision) {
-                    const transaction = subdivisionCanCommit ? beginEditTransaction("Subdivision") : null; if (subdivisionCanCommit && !transaction) { hideSubdivisionSelector(); cleanupPointerListeners(); resetLongPressState(); return; } try { await applySubdivisionChange(containerIndex, barIndex, newSubdivision, subdivisionOutcomeFeedback(option, containerIndex, barIndex)); } finally { if (transaction) commitEditTransaction(transaction); }
-                }
-                hideSubdivisionSelector();
+                subdivisionSelectionInProgress = true;
+                await selectSubdivisionOption(element);
             });
 
             element.addEventListener('keydown', (event) => {
@@ -660,10 +673,11 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
         });
 
         document.body.appendChild(container);
-        container.addEventListener('pointerup', () => {
-            if (hoveredSubdivisionOption && !subdivisionSelectionInProgress) {
+        container.addEventListener('pointerup', (event) => {
+            const targetOption = event.target.closest?.('.subdivision-option') || hoveredSubdivisionOption;
+            if (isLongPressActive && targetOption && !subdivisionSelectionInProgress) {
                 subdivisionSelectionInProgress = true;
-                void selectSubdivisionOption(hoveredSubdivisionOption);
+                void selectSubdivisionOption(targetOption);
             }
         });
         container.style.left = `${barRect.left + barRect.width / 2}px`;
@@ -673,19 +687,6 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
         requestAnimationFrame(() => {
             if (!container.isConnected || subdivisionTriggerElement !== barElement) return; container.classList.add("visible");
         });
-        
-        // Hide if clicking outside the container
-        currentHideOnClickOutside = (e) => {
-            if (!container.contains(e.target)) {
-                hideSubdivisionSelector();
-            }
-        };
-        // Use a timeout to avoid immediate closure from the same click that opened it
-        setTimeout(() => {
-            if (currentHideOnClickOutside) {
-                window.addEventListener('click', currentHideOnClickOutside);
-            }
-        }, 10);
         
         return container;
     };
@@ -729,6 +730,8 @@ function hideSubdivisionSelector({ restoreFocus = true, immediate = false } = {}
     const trigger = subdivisionTriggerElement;
     subdivisionCanCommit = null;
     subdivisionTriggerElement = null;
+    subdivisionSelectionInProgress = false;
+    hoveredSubdivisionOption = null;
     if (subdivisionKeydownHandler) {
         document.removeEventListener('keydown', subdivisionKeydownHandler);
         subdivisionKeydownHandler = null;

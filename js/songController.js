@@ -452,7 +452,7 @@ function validatePayload(payload) {
 }
 
 async function applyPayload(payload, { allowBeforeConnection = false, shouldApply = () => true } = {}) {
-  const canLoad = () => canEditSong && getSyncDiagnostics().role !== 'client' && !AppState.isPlaying()
+  const canLoad = () => canEditSong && getSyncDiagnostics().role !== 'client'
     && (allowBeforeConnection || window.isHost);
   if (!shouldApply()) throw new DOMException('Song import cancelled.', 'AbortError');
   if (!canLoad()) {
@@ -579,7 +579,7 @@ function getMetadataChangeSpec(target, nextSong) {
 async function publishSongChange(nextSong, shouldRender = true, onAccepted = null) {
   const syncRole = getSyncDiagnostics().role;
   const connectedClient = syncRole === "client";
-  if (connectedClient || !canEditSong || AppState.isPlaying()) {
+  if (connectedClient || !canEditSong) {
     render();
     return;
   }
@@ -669,7 +669,6 @@ async function goToSection(index) {
   if (!Number.isInteger(index) || !canEditSong) return false;
   const currentSong = updatedSongFromFields();
   if (!currentSong.sections[index]) return false;
-  if (AppState.isPlaying()) await MetronomeEngine.togglePlay(true);
   selectedSectionIndex = index;
   const section = await loadSectionSnapshot(currentSong, index, { enableSong: true });
   refreshApplicationUI({ animate: false });
@@ -739,7 +738,7 @@ function updateNowPlaying() {
 
 function render() {
   const song = AppState.getSong();
-  const editable = canEditSong && !AppState.isPlaying();
+  const editable = canEditSong;
   const panel = document.getElementById("song-mode-panel");
   const enabled = document.getElementById("song-mode-enabled");
   const name = document.getElementById("song-name-input");
@@ -830,7 +829,7 @@ function escapeHtml(value) {
 }
 
 async function updateSection(index) {
-  if (!canEditSong || AppState.isPlaying()) return;
+  if (!canEditSong) return;
   const song = updatedSongFromFields();
   const section = song.sections[index];
   if (!section) return;
@@ -842,7 +841,7 @@ async function updateSection(index) {
 }
 
 async function applySection(index) {
-  if (!canEditSong || AppState.isPlaying()) return;
+  if (!canEditSong) return;
   const song = updatedSongFromFields();
   const section = song.sections[index];
   if (!section?.tracks?.length) return;
@@ -865,7 +864,7 @@ async function applySection(index) {
     refreshApplicationUI({ animate: false });
     sendState(AppState.getCurrentStateForPreset(true));
     announce(`${section.name} tracks applied.`);
-    if (preparationCurrent && feedbackEpoch === sectionFeedbackEpoch && canEditSong && !AppState.isPlaying() && getSyncDiagnostics().role !== 'client'
+    if (preparationCurrent && feedbackEpoch === sectionFeedbackEpoch && canEditSong && getSyncDiagnostics().role !== 'client'
       && feedback?.isCurrent()) emitSongSectionMotion(feedback.targetIndex, 'load', 'apply');
   } finally {
     feedback?.dispose();
@@ -876,7 +875,7 @@ async function applySection(index) {
 }
 
 async function copySection(index) {
-  if (!canEditSong || AppState.isPlaying()) return;
+  if (!canEditSong) return;
   const song = updatedSongFromFields();
   const source = song.sections[index];
   if (!source || song.sections.length >= 32) return;
@@ -897,7 +896,7 @@ async function copySection(index) {
 }
 
 async function moveSection(index, direction) {
-  if (!canEditSong || AppState.isPlaying()) return;
+  if (!canEditSong) return;
   const song = updatedSongFromFields();
   const targetIndex = index + direction;
   if (!song.sections[index] || !song.sections[targetIndex]) return;
@@ -979,7 +978,7 @@ async function initialize(callback) {
       await moveSection(index, -1);
     } else if (action === "move-down") {
       await moveSection(index, 1);
-    } else if (action === "remove" && index >= 0 && AppState.getSong().sections.length > 1 && canEditSong && !AppState.isPlaying()) {
+    } else if (action === "remove" && index >= 0 && AppState.getSong().sections.length > 1 && canEditSong) {
       const song = updatedSongFromFields();
       song.sections.splice(index, 1);
       if (index === 0 && song.sections[0]) song.sections[0].startBar = 0;

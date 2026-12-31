@@ -37,7 +37,6 @@ function assertVoiceDestination(session) {
     if (session.authorityGeneration !== recordingAuthorityGeneration || session.authority !== window.isHost
         || (isSynchronizationJoined() && window.isHost !== true))
         throw new Error('Voice Apply refused: host authority changed. Discard and capture again.');
-    if (AppState.isPlaying()) throw new Error('Stop playback before applying voice notes.');
     if (!session.track || !AppState.getTracks().includes(session.track) || JSON.stringify(session.track.barSettings) !== session.barFingerprint)
         throw new Error('Voice Apply refused: the exact source track or its bars changed. Discard and capture again.');
 }
@@ -361,9 +360,6 @@ const AudioController = {
             discardVoiceReview();
         };
         window.addEventListener('pagehide', cancelVoice);
-        document.addEventListener('playbackstatechange', () => {
-            if (AppState.isPlaying()) cancelVoice();
-        });
         const dismissRecording = () => {
             AudioController.recordingSession?.cancel();
             discardVoiceReview();
@@ -511,11 +507,6 @@ const AudioController = {
             }
         };
         AudioController.recordingSession = session;
-        if (session.mode === 'voice' && AppState.isPlaying()) {
-            session.cancel();
-            showIdleMessage('Stop playback before voice capture. Notes use capture-relative timing, not song alignment. Nothing was recorded or saved.');
-            return;
-        }
         try {
             const audioContext = AppState.getAudioContext() || AppState.initializeAudioContext();
             session.captureOrigin = audioContext.currentTime;

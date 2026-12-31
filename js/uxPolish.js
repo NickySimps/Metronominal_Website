@@ -1,0 +1,665 @@
+/**
+ * uxPolish.js
+ * High-impact UX & UI ergonomics layer for Metronominal:
+ *  - Inline click-to-type BPM editor
+ *  - Half-time (1/2x) & double-time (2x) quick tempo buttons
+ *  - Hold-to-repeat & Shift+Click +/-10 BPM on tempo buttons
+ *  - DAW-style double-click reset on track & master sliders
+ *  - Live filled progress tracks (--slider-fill-start / --slider-fill-end) on every range slider
+ *  - Active edit mode banner (Rest / Accent / Beat Edit / Slice) + Escape to exit
+ *  - One-click Clear Mutes/Solos quick pill when any track is muted or soloed
+ *  - Mathrock / odd-meter quick time-signature presets (4/4, 3/4, 5/4, 6/8, 7/8, 9/8, 11/8)
+ *  - Auto-clearing tap-tempo status feedback
+ *  - Active FX micro-badge sync on track Main / Sub sound buttons
+ *  - Dynamic transport aria-label, tooltips, and Speed Trainer active badge
+ *  - Universal Escape & backdrop dismissal for modals/popovers
+ *  - Preset slot occupancy markers & toast confirmations
+ *  - Power-user keyboard shortcuts (M Mute, O Solo, V Visualizer, Shift+Arrows/+-)
+ */
+
+import AppState from './appState.js';
+import DOM from './domSelectors.js';
+import BarDisplayController from './barDisplayController.js';
+import BarControlsController from './barControlsController.js';
+import TrackController from './tracksController.js';
+import TempoController from './tempoController.js';
+import VolumeController from './volumeController.js';
+import UIController from './uiController.js';
+import { sendState } from './webrtc.js';
+import { initializeMultiTrackUX, syncMultiTrackUI } from './multiTrackUX.js';
+
+const METER_PRESETS = [
+  { label: '4/4', beats: 4, subdivision: 1 },
+  { label: '3/4', beats: 3, subdivision: 1 },
+  { label: '5/4', beats: 5, subdivision: 1 },
+  { label: '6/8', beats: 6, subdivision: 2 },
+  { label: '7/8', beats: 7, subdivision: 2 },
+  { label: '9/8', beats: 9, subdivision: 2 },
+  { label: '11/8', beats: 11, subdivision: 2 },
+];
+
+function isTypingTarget(el) {
+  return Boolean(
+    el && (
+      el instanceof HTMLInputElement
+      || el instanceof HTMLTextAreaElement
+      || el instanceof HTMLSelectElement
+      || el.isContentEditable
+    )
+  );
+}
+
+/** 6. Update live filled progress bar variables on any <input type="range"> */
+export function updateRangeFill(slider) {
+  if (!slider || slider.type !== 'range') return;
+  const min = Number(slider.min === '' ? 0 : slider.min);
+  const max = Number(slider.max === '' ? 100 : slider.max);
+  const val = Number(slider.value);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min || !Number.isFinite(val)) return;
+  const pct = Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100));
+  if (min < 0 && max > 0) {
+    const zeroPct = ((0 - min) / (max - min)) * 100;
+    const start = Math.min(zeroPct, pct);
+    const end = Math.max(zeroPct, pct);
+    slider.style.setProperty('--slider-fill-start', `${start.toFixed(2)}%`);
+    slider.style.setProperty('--slider-fill-end', `${end.toFixed(2)}%`);
+  } else {
+    slider.style.setProperty('--slider-fill-start', '0%');
+    slider.style.setProperty('--slider-fill-end', `${pct.toFixed(2)}%`);
+  }
+}
+
+export function syncAllRangeFills(root = document) {
+  root.querySelectorAll('input[type="range"]').forEach(updateRangeFill);
+}
+
+/** 1. Inline Click-to-Type BPM Editor + 9. Half-Time (1/2x) & Double-Time (2x) buttons */
+function initTempoUX() {
+  const bpmDisplay = document.querySelector('.bpm-display');
+  const tempoSpan = DOM.tempoDisplay;
+  if (!bpmDisplay || !tempoSpan) return;
+
+  tempoSpan.setAttribute('role', 'button');
+  tempoSpan.setAttribute('tabindex', '0');
+  tempoSpan.title = 'Click to type BPM directly (20–300)';
+  tempoSpan.classList.add('ux-bpm-editable');
+
+  const commitTempo = (rawVal) => {
+    const parsed = Math.round(Number(rawVal));
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.max(20, Math.min(300, parsed));
+    if (clamped !== AppState.getTempo()) {
+      AppState.setTempo(clamped);
+      TempoController.updateTempoDisplay({ animate: false });
+      sendState(AppState.getCurrentStateForPreset(true));
+      UIController.showTemporaryMessage(`Tempo set to ${clamped} BPM`, 'info');
+    }
+  };
+
+  const openInlineBpmInput = () => {
+    if (bpmDisplay.querySelector('.ux-bpm-input')) return;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '20';
+    input.max = '300';
+    input.step = '1';
+    input.value = String(AppState.getTempo());
+    input.className = 'ux-bpm-input';
+    input.setAttribute('aria-label', 'Type BPM value between 20 and 300');
+
+    tempoSpan.hidden = true;
+    tempoSpan.after(input);
+    input.focus();
+    input.select();
+
+    let closed = false;
+    const close = (shouldCommit) => {
+      if (closed) return;
+      closed = true;
+      const val = input.value;
+      input.remove();
+      tempoSpan.hidden = false;
+      if (shouldCommit) commitTempo(val);
+    };
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        close(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close(false);
+        tempoSpan.focus();
+      }
+    });
+    input.addEventListener('blur', () => close(true));
+  };
+
+  tempoSpan.addEventListener('click', openInlineBpmInput);
+  tempoSpan.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openInlineBpmInput();
+    }
+  });
+
+  // 9. Half-time (1/2x) & Double-time (2x) quick multiplier buttons
+  if (!bpmDisplay.querySelector('.ux-tempo-multipliers')) {
+    const multWrap = document.createElement('div');
+    multWrap.className = 'ux-tempo-multipliers';
+    multWrap.setAttribute('role', 'group');
+    multWrap.setAttribute('aria-label', 'Quick tempo multipliers');
+
+    const halfBtn = document.createElement('button');
+    halfBtn.type = 'button';
+    halfBtn.className = 'ux-mini-pill ux-tempo-half';
+    halfBtn.textContent = '½×';
+    halfBtn.title = 'Half tempo (÷2)';
+    halfBtn.setAttribute('aria-label', 'Half tempo');
+    halfBtn.addEventListener('click', () => {
+      const next = Math.max(20, Math.round(AppState.getTempo() / 2));
+      commitTempo(next);
+    });
+
+    const doubleBtn = document.createElement('button');
+    doubleBtn.type = 'button';
+    doubleBtn.className = 'ux-mini-pill ux-tempo-double';
+    doubleBtn.textContent = '2×';
+    doubleBtn.title = 'Double tempo (×2)';
+    doubleBtn.setAttribute('aria-label', 'Double tempo');
+    doubleBtn.addEventListener('click', () => {
+      const next = Math.min(300, Math.round(AppState.getTempo() * 2));
+      commitTempo(next);
+    });
+
+    multWrap.append(halfBtn, doubleBtn);
+    bpmDisplay.appendChild(multWrap);
+  }
+
+  // 2. Shift+Click (+/-10 BPM) & Hold-to-Repeat on Tempo - / +
+  const bindStepButton = (btn, delta) => {
+    if (!btn) return;
+    btn.title = delta > 0
+      ? 'Increase tempo (+1 BPM · Shift+Click +10 · Hold to repeat)'
+      : 'Decrease tempo (-1 BPM · Shift+Click -10 · Hold to repeat)';
+
+    // Shift+Click adjusts by +/-10 instead of +/-1 (offsetting the native +/-1 by +/-9)
+    btn.addEventListener('click', (e) => {
+      if (!e.shiftKey) return;
+      const next = Math.max(20, Math.min(300, AppState.getTempo() + delta * 9));
+      AppState.setTempo(next);
+      TempoController.updateTempoDisplay({ animate: false });
+      sendState(AppState.getCurrentStateForPreset(true));
+    });
+
+    let holdDelay = null;
+    let holdInterval = null;
+    const stopRepeat = () => {
+      clearTimeout(holdDelay);
+      clearInterval(holdInterval);
+      holdDelay = null;
+      holdInterval = null;
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      stopRepeat();
+      holdDelay = setTimeout(() => {
+        holdInterval = setInterval(() => {
+          const next = Math.max(20, Math.min(300, AppState.getTempo() + delta));
+          AppState.setTempo(next);
+          TempoController.updateTempoDisplay({ animate: false });
+          sendState(AppState.getCurrentStateForPreset(true));
+        }, 75);
+      }, 360);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => btn.addEventListener(ev, stopRepeat));
+  };
+
+  bindStepButton(DOM.decreaseTempoBtn, -1);
+  bindStepButton(DOM.increaseTempoBtn, 1);
+}
+
+/** 3. DAW-style double-click reset on sliders */
+function initDoubleClickSliderReset() {
+  document.addEventListener('dblclick', (e) => {
+    const slider = e.target?.closest?.('input[type="range"]');
+    if (!slider || slider.disabled) return;
+    let defaultVal = null;
+    let label = '';
+    if (slider.id === 'volume-slider-input') {
+      defaultVal = '0.8';
+      label = 'Master volume reset to 80%';
+    } else if (slider.id === 'audio-latency-slider') {
+      defaultVal = '0';
+      label = 'Latency offset reset to 0 ms';
+    } else if (slider.classList.contains('track-volume-slider')) {
+      defaultVal = '1';
+      label = 'Track volume reset to 100%';
+    } else if (slider.classList.contains('track-pitch-slider')) {
+      defaultVal = '0';
+      label = 'Track pitch reset to 0st';
+    } else if (slider.classList.contains('track-swing-slider')) {
+      defaultVal = '0';
+      label = 'Track swing reset to 0%';
+    } else if (slider.classList.contains('slider') && slider.closest('.tempo-slider')) {
+      defaultVal = '120';
+      label = 'Tempo reset to 120 BPM';
+    }
+    if (defaultVal === null) return;
+    slider.value = defaultVal;
+    updateRangeFill(slider);
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+    UIController.showTemporaryMessage(label, 'info');
+  });
+}
+
+/** 8. Mathrock / odd-meter quick time-signature presets */
+function initMeterPresets() {
+  const timingGroup = document.querySelector('.timing-controls-group');
+  if (!timingGroup || timingGroup.querySelector('.ux-meter-presets')) return;
+
+  const strip = document.createElement('div');
+  strip.className = 'ux-meter-presets';
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', 'Quick time signature presets');
+
+  const lbl = document.createElement('span');
+  lbl.className = 'control-label ux-meter-label';
+  lbl.textContent = 'Meter:';
+  strip.appendChild(lbl);
+
+  const buttons = [];
+  for (const preset of METER_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ux-meter-btn';
+    btn.textContent = preset.label;
+    btn.dataset.beats = String(preset.beats);
+    btn.dataset.subdivision = String(preset.subdivision);
+    btn.title = `Set selected bar to ${preset.label} (${preset.beats} beats, ${preset.subdivision === 2 ? '1/8' : '1/4'})`;
+    btn.addEventListener('click', () => {
+      const trackIdx = AppState.getSelectedTrackIndex();
+      const barIdx = AppState.getSelectedBarIndexInContainer();
+      const tracks = AppState.getTracks();
+      const track = tracks[trackIdx];
+      if (!track || !track.barSettings?.[barIdx]) return;
+      const barSettings = track.barSettings.map((b, i) => (
+        i === barIdx
+          ? { ...b, beats: preset.beats, subdivision: preset.subdivision, rests: [], velocities: {} }
+          : b
+      ));
+      AppState.updateTrack(trackIdx, { barSettings });
+      if (DOM.beatMultiplierSelect) DOM.beatMultiplierSelect.value = String(preset.subdivision);
+      BarDisplayController.updateBar(trackIdx, barIdx);
+      BarControlsController.updateBarControlsForSelectedTrack();
+      sendState(AppState.getCurrentStateForPreset(true));
+      syncMeterButtons();
+      UIController.showTemporaryMessage(`Bar ${barIdx + 1} set to ${preset.label}`, 'info');
+    });
+    strip.appendChild(btn);
+    buttons.push(btn);
+  }
+
+  timingGroup.appendChild(strip);
+
+  function syncMeterButtons() {
+    const trackIdx = AppState.getSelectedTrackIndex();
+    const barIdx = AppState.getSelectedBarIndexInContainer();
+    const bar = AppState.getTracks()[trackIdx]?.barSettings?.[barIdx];
+    for (const btn of buttons) {
+      const match = Boolean(bar && Number(bar.beats) === Number(btn.dataset.beats) && Number(bar.subdivision) === Number(btn.dataset.subdivision));
+      btn.setAttribute('aria-pressed', String(match));
+    }
+  }
+
+  document.addEventListener('trackselectionchanged', syncMeterButtons);
+  document.addEventListener('barstructurechanged', syncMeterButtons);
+  document.addEventListener('barSelected', syncMeterButtons);
+  AppState.subscribeMusicalMutations?.(syncMeterButtons);
+  syncMeterButtons();
+}
+
+/** 5. Active Edit Mode Banner + 7. Clear Mutes/Solos Quick Pill */
+function initTrackStatusBar() {
+  const barDisplay = document.querySelector('.bar-display');
+  if (!barDisplay || document.getElementById('ux-track-status-bar')) return;
+
+  const statusBar = document.createElement('div');
+  statusBar.id = 'ux-track-status-bar';
+  statusBar.className = 'ux-track-status-bar';
+  statusBar.hidden = true;
+
+  const editBadge = document.createElement('div');
+  editBadge.className = 'ux-edit-mode-banner';
+  editBadge.hidden = true;
+  editBadge.innerHTML = '<span class="ux-edit-mode-text"></span><button type="button" class="ux-mini-pill ux-exit-edit-btn" aria-label="Exit beat edit mode">Done (Esc)</button>';
+
+  const mixBadge = document.createElement('div');
+  mixBadge.className = 'ux-mix-alert-banner';
+  mixBadge.hidden = true;
+  mixBadge.innerHTML = '<span class="ux-mix-alert-text"></span><button type="button" class="ux-mini-pill ux-clear-mix-btn">Clear Mutes / Solos</button>';
+
+  statusBar.append(editBadge, mixBadge);
+  barDisplay.before(statusBar);
+
+  const exitEditModes = () => {
+    let exited = false;
+    if (AppState.isRestMode?.()) {
+      document.querySelector('.rest-button.active')?.click();
+      if (AppState.isRestMode?.()) AppState.setRestMode?.(false);
+      exited = true;
+    }
+    if (AppState.isAccentMode?.()) {
+      document.querySelector('.accent-button.active')?.click();
+      if (AppState.isAccentMode?.()) AppState.setAccentMode?.(false);
+      exited = true;
+    }
+    if (AppState.isSliceMode?.()) {
+      document.querySelector('.slice-btn.active')?.click();
+      if (AppState.isSliceMode?.()) AppState.setSliceMode?.(false);
+      exited = true;
+    }
+    if (document.body.classList.contains('beat-edit-mode')) {
+      document.querySelector('.beat-edit-btn.active')?.click();
+      document.body.classList.remove('beat-edit-mode');
+      exited = true;
+    }
+    if (exited) syncStatusBar();
+    return exited;
+  };
+
+  editBadge.querySelector('.ux-exit-edit-btn').addEventListener('click', exitEditModes);
+
+  mixBadge.querySelector('.ux-clear-mix-btn').addEventListener('click', () => {
+    const tracks = AppState.getTracks();
+    let changed = false;
+    tracks.forEach((t, idx) => {
+      if (t.muted || t.solo) {
+        AppState.updateTrack(idx, { muted: false, solo: false });
+        changed = true;
+      }
+    });
+    if (changed) {
+      TrackController.renderTracks();
+      sendState(AppState.getCurrentStateForPreset(true));
+      UIController.showTemporaryMessage('Cleared all mutes & solos', 'info');
+      syncStatusBar();
+    }
+  });
+
+  const syncStatusBar = () => {
+    const mode = AppState.isSliceMode?.()
+      ? { key: 'slice', label: 'Slice Mode — click or drag across beats to cycle slices' }
+      : AppState.isRestMode?.()
+        ? { key: 'rest', label: 'Rest Mode — click or drag across beats to toggle rests' }
+        : AppState.isAccentMode?.()
+          ? { key: 'accent', label: 'Accent Mode — click or drag across beats to cycle accents' }
+          : document.body.classList.contains('beat-edit-mode')
+            ? { key: 'edit', label: 'Beat Sound Edit — click any beat to customize its sound' }
+            : null;
+
+    document.body.dataset.uxEditMode = mode ? mode.key : '';
+    if (mode) {
+      editBadge.querySelector('.ux-edit-mode-text').textContent = mode.label;
+      editBadge.hidden = false;
+    } else {
+      editBadge.hidden = true;
+    }
+
+    const tracks = AppState.getTracks();
+    const muted = tracks.filter((t) => t.muted).length;
+    const soloed = tracks.filter((t) => t.solo).length;
+    if (muted > 0 || soloed > 0) {
+      const parts = [];
+      if (muted > 0) parts.push(`${muted} muted`);
+      if (soloed > 0) parts.push(`${soloed} soloed`);
+      mixBadge.querySelector('.ux-mix-alert-text').textContent = `Mix: ${parts.join(' · ')}`;
+      mixBadge.hidden = false;
+    } else {
+      mixBadge.hidden = true;
+    }
+
+    statusBar.hidden = editBadge.hidden && mixBadge.hidden;
+  };
+
+  // Escape exits active beat edit mode when no modal/subdivision popup is open
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (document.querySelector('.subdivision-options-container.visible')) return;
+    const openModal = [...document.querySelectorAll('.modal')].some((m) => !m.hidden && getComputedStyle(m).display !== 'none');
+    if (openModal) return;
+    if (exitEditModes()) {
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener('click', () => requestAnimationFrame(syncStatusBar));
+  AppState.subscribeMusicalMutations?.(() => requestAnimationFrame(syncStatusBar));
+  syncStatusBar();
+}
+
+/** 11. Active FX micro-badge on Track Main / Sub sound buttons */
+function syncTrackFxBadges() {
+  const hasActiveFx = (soundInfo) => {
+    const s = soundInfo?.settings;
+    if (!s || s.fxBypass === true) return false;
+    return (Number(s.distortion) || 0) > 0 || (Number(s.delayMix) || 0) > 0 || (Number(s.reverbMix) || 0) > 0;
+  };
+  const tracks = AppState.getTracks();
+  document.querySelectorAll('.track[data-container-index]').forEach((trackEl) => {
+    const idx = Number(trackEl.dataset.containerIndex);
+    const track = tracks[idx];
+    if (!track) return;
+    const mainActive = hasActiveFx(track.mainBeatSound);
+    const subActive = hasActiveFx(track.subdivisionSound);
+    const mainLabel = trackEl.querySelector('.edit-main-sound-btn, .main-sound-row .sound-label');
+    const subLabel = trackEl.querySelector('.edit-sub-sound-btn, .sub-sound-row .sound-label');
+    mainLabel?.toggleAttribute('data-has-fx', mainActive);
+    subLabel?.toggleAttribute('data-has-fx', subActive);
+  });
+}
+
+/** 10. Auto-clear tap-tempo feedback after 3s inactivity */
+function initTapFeedbackAutoClear() {
+  let timer = null;
+  DOM.tapTempoBtn?.addEventListener('click', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (DOM.tapTempoFeedback) DOM.tapTempoFeedback.textContent = '';
+    }, 3000);
+  });
+}
+
+/** 12. Dynamic transport aria-label + 14. Active toolbar badges + 17. Preset slot markers */
+function initControlBadgesAndFeedback() {
+  const syncPlayBtnA11y = () => {
+    const btn = DOM.startStopBtn;
+    if (!btn) return;
+    const playing = AppState.isPlaying?.() || btn.classList.contains('active');
+    btn.setAttribute('aria-label', playing ? 'Stop metronome (Space)' : 'Play metronome (Space)');
+    btn.title = playing ? 'Stop metronome (Space)' : 'Play metronome (Space)';
+    btn.setAttribute('aria-pressed', String(Boolean(playing)));
+  };
+  document.addEventListener('playbackstatechange', syncPlayBtnA11y);
+  DOM.startStopBtn?.addEventListener('click', () => setTimeout(syncPlayBtnA11y, 50));
+  syncPlayBtnA11y();
+
+  // Speed trainer active indicator on #speed-trainer-btn
+  const stToggle = document.getElementById('st-enable-toggle');
+  const stBtn = document.getElementById('speed-trainer-btn');
+  const syncSpeedTrainerBadge = () => {
+    if (!stToggle || !stBtn) return;
+    const on = Boolean(stToggle.checked);
+    stBtn.classList.toggle('active', on);
+    stBtn.setAttribute('aria-pressed', String(on));
+  };
+  stToggle?.addEventListener('change', syncSpeedTrainerBadge);
+  syncSpeedTrainerBadge();
+
+  // Preset slot occupancy markers + Save/Clear toast feedback
+  const markSavedPresetSlots = () => {
+    const select = DOM.presetSlotSelect;
+    if (!select) return;
+    for (const opt of select.options) {
+      const idx = Number(opt.value);
+      const raw = localStorage.getItem(`metronomePreset_${idx}`);
+      const clean = opt.textContent.replace(/^●\s+/, '');
+      opt.textContent = raw ? `● ${clean}` : clean;
+    }
+  };
+  markSavedPresetSlots();
+  DOM.savePresetButton?.addEventListener('click', () => {
+    setTimeout(() => {
+      markSavedPresetSlots();
+      const slot = Number(DOM.presetSlotSelect?.value || 0) + 1;
+      UIController.showTemporaryMessage(`Saved to Slot ${slot}`, 'success');
+    }, 60);
+  });
+  DOM.clearPresetButton?.addEventListener('click', () => {
+    setTimeout(() => {
+      markSavedPresetSlots();
+      const slot = Number(DOM.presetSlotSelect?.value || 0) + 1;
+      UIController.showTemporaryMessage(`Cleared Slot ${slot}`, 'info');
+    }, 60);
+  });
+  document.getElementById('copy-link-btn')?.addEventListener('click', () => {
+    UIController.showTemporaryMessage('Room link copied to clipboard', 'success');
+  });
+}
+
+/** 13. Universal Escape & backdrop dismiss for modals */
+function initModalDismissUX() {
+  const modalIds = ['speed-trainer-modal', 'share-modal', 'manage-recordings-modal'];
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    for (const id of modalIds) {
+      const modal = document.getElementById(id);
+      if (modal && !modal.hidden && getComputedStyle(modal).display !== 'none') {
+        modal.style.display = 'none';
+        e.preventDefault();
+        return;
+      }
+    }
+  });
+}
+
+/** 18. Power-user keyboard shortcuts (M Mute, O Solo, V Visualizer, Shift+Arrows/+-) */
+function initPowerShortcuts() {
+  const shortcutsBar = document.querySelector('.keyboard-shortcuts span');
+  if (shortcutsBar && !shortcutsBar.textContent.includes('Mute')) {
+    shortcutsBar.innerHTML += ' · <kbd>M</kbd> Mute · <kbd>O</kbd> Solo · <kbd>V</kbd> Visualizer · <kbd>Shift</kbd>+<kbd>+</kbd>/<kbd>-</kbd> ±10 BPM';
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (isTypingTarget(e.target)) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+    if (e.shiftKey && (key === '+' || key === '=')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const next = Math.min(300, AppState.getTempo() + 10);
+      AppState.setTempo(next);
+      TempoController.updateTempoDisplay({ animate: false });
+      sendState(AppState.getCurrentStateForPreset(true));
+      return;
+    }
+    if (e.shiftKey && (key === '-' || key === '_')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const next = Math.max(20, AppState.getTempo() - 10);
+      AppState.setTempo(next);
+      TempoController.updateTempoDisplay({ animate: false });
+      sendState(AppState.getCurrentStateForPreset(true));
+      return;
+    }
+    if (e.shiftKey && key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      AppState.setVolume(Math.min(1, AppState.getVolume() + 0.1));
+      VolumeController.updateVolumeDisplay({ animate: false });
+      sendState(AppState.getCurrentStateForPreset(true));
+      return;
+    }
+    if (e.shiftKey && key === 'ArrowDown') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      AppState.setVolume(Math.max(0.01, AppState.getVolume() - 0.1));
+      VolumeController.updateVolumeDisplay({ animate: false });
+      sendState(AppState.getCurrentStateForPreset(true));
+      return;
+    }
+    if (e.shiftKey) return;
+
+    if (key === 'm') {
+      e.preventDefault();
+      const idx = AppState.getSelectedTrackIndex();
+      document.querySelector(`.track[data-container-index="${idx}"] .track-mute-btn`)?.click();
+    } else if (key === 'o') {
+      e.preventDefault();
+      const idx = AppState.getSelectedTrackIndex();
+      document.querySelector(`.track[data-container-index="${idx}"] .track-solo-btn`)?.click();
+    } else if (key === 'v') {
+      e.preventDefault();
+      document.getElementById('visualizer-mode-btn')?.click();
+    }
+  }, true);
+}
+
+let initialized = false;
+export function initializeUXPolish() {
+  if (initialized) return;
+  initialized = true;
+
+  initTempoUX();
+  initDoubleClickSliderReset();
+  initMeterPresets();
+  initTrackStatusBar();
+  initTapFeedbackAutoClear();
+  initControlBadgesAndFeedback();
+  initModalDismissUX();
+  initPowerShortcuts();
+  initializeMultiTrackUX();
+
+  // Keep all slider fills & FX badges live across inputs and dynamic re-renders
+  const onRangeEvent = (e) => {
+    if (e.target?.type === 'range') updateRangeFill(e.target);
+  };
+  document.addEventListener('input', onRangeEvent, true);
+  document.addEventListener('change', onRangeEvent, true);
+  document.addEventListener('tempochange', () => updateRangeFill(DOM.tempoSlider));
+  document.addEventListener('themeapplied', () => syncAllRangeFills());
+
+  const syncTrackCount = () => {
+    const count = AppState.getTracks?.().length ?? document.querySelectorAll('#all-tracks-wrapper .track').length;
+    document.body.dataset.trackCount = String(count);
+  };
+
+  let syncQueued = false;
+  const scheduleSync = () => {
+    if (syncQueued) return;
+    syncQueued = true;
+    requestAnimationFrame(() => {
+      syncQueued = false;
+      syncTrackCount();
+      syncAllRangeFills();
+      syncTrackFxBadges();
+      syncMultiTrackUI();
+    });
+  };
+  const observer = new MutationObserver(scheduleSync);
+  const tracksRoot = document.getElementById('all-tracks-wrapper');
+  if (tracksRoot) observer.observe(tracksRoot, { childList: true, subtree: true });
+  const modalsRoot = document.getElementById('sound-settings-modal');
+  if (modalsRoot) observer.observe(modalsRoot, { childList: true, subtree: false });
+  const fxModal = document.getElementById('sound-effects-modal');
+  if (fxModal) observer.observe(fxModal, { childList: true, subtree: false });
+
+  AppState.subscribeMusicalMutations?.(scheduleSync);
+
+  syncTrackCount();
+  syncAllRangeFills();
+  syncTrackFxBadges();
+}

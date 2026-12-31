@@ -19,7 +19,7 @@ const SpeedTrainerController={
     }
     for(const id of Object.values(ids))document.getElementById(id)?.addEventListener('change',event=>{
       const target=event.currentTarget;
-      if(!canEditPractice()||AppState.isPlaying()){SpeedTrainerController.syncUIFromState();emitInteractionMotion(target,'refuse');return;}
+      if(!canEditPractice()){SpeedTrainerController.syncUIFromState();emitInteractionMotion(target,'refuse');return;}
       const before=AppState.getPracticeConfig(),config={...before};
       for(const [key,id] of Object.entries(ids)){const el=document.getElementById(id);if(el)config[key]=key==='enabled'?el.checked:['mode','onMaxAction'].includes(key)?el.value:Number(el.value);}
       try{setPracticeConfig(config);}catch(e){const status=document.getElementById('st-status-text');if(status)status.textContent=e.message;emitInteractionMotion(target,'refuse');return;}
@@ -42,7 +42,7 @@ const SpeedTrainerController={
     SpeedTrainerController.syncUIFromState();
   },
   onBarCompleted(){SpeedTrainerController.updateStatus();},
-  syncUIFromState(){const c=AppState.getPracticeConfig();for(const [key,id] of Object.entries(ids)){const el=document.getElementById(id);if(!el)continue;if(key==='enabled')el.checked=c[key];else el.value=c[key];el.disabled=!canEditPractice()||AppState.isPlaying();}SpeedTrainerController.updateStatus();},
+  syncUIFromState(){const c=AppState.getPracticeConfig();for(const [key,id] of Object.entries(ids)){const el=document.getElementById(id);if(!el)continue;if(key==='enabled')el.checked=c[key];else el.value=c[key];el.disabled=!canEditPractice();}SpeedTrainerController.updateStatus();},
   updateStatus(){const s=getPracticeState(),status=document.getElementById('st-status-text');document.getElementById('speed-trainer-btn')?.classList.toggle('active',s.config.enabled);if(status)status.textContent=!canEditPractice()?'Host-controlled practice. '+(s.config.enabled?s.phase:'Inactive'):s.config.enabled?`${s.phase}: ${s.config.startBpm} → ${s.config.targetBpm} BPM. ${s.config.audibleBars} audible / ${s.config.silentBars} silent bars.`:'Speed Trainer is inactive.';},
   getState(){const c=AppState.getPracticeConfig();return{...c,maxBpm:c.targetBpm,completedBars:Math.floor(getPracticeState().position/getPracticeState().beatsPerBar)};}
 };

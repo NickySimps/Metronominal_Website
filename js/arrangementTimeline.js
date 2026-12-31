@@ -54,8 +54,8 @@ export function initializeArrangementTimeline(root, options = {}) {
   make('p', 'Drag handles or use Earlier/Later and length inputs. Growth inserts copies of the final section bar and shifts all following musical content. Shrinking and unequal track lengths are rejected to prevent data loss. Maximum: 64 bars / 32 sections.');
   let disposed = false, generation = 0, busy = false, rejectedDraft = null, awaitingAuthority = false, queueFeedback = null;
   const allowed = () => !disposed && ['offline', 'host'].includes(Room.getSyncDiagnostics().role);
-  const editable = () => allowed() && !busy && !awaitingAuthority && (!AppState.isPlaying() || live.checked);
-  const stopped = () => allowed() && !busy && !AppState.isPlaying();
+  const editable = () => allowed() && !busy && !awaitingAuthority;
+  const stopped = () => allowed() && !busy;
   const draftSong = () => clone(rejectedDraft || getPendingSongChange()?.song || AppState.getSong());
   const discard = button('Discard rejected draft', root, () => {
     const hadDraft = Boolean(rejectedDraft);

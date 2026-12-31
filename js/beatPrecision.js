@@ -19,7 +19,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   const BEAT = '.beat-square[data-beat-index]:not(.removing-beat-animation)';
   const retired = record => record.type === 'childList' && !record.addedNodes.length && record.removedNodes.length > 0 && [...record.removedNodes].every(n => n.nodeType === 1 && n.matches('.beat-square.removing-beat-animation'));
   const valid = beat => beat?.isConnected && !beat.classList?.contains('removing-beat-animation') && interactionRoot.contains(beat);
-  const allowed = () => (role.state === 'solo' || role.isHost) && !AppState.isPlaying();
+  const allowed = () => role.state === 'solo' || role.isHost;
   const mode = () => AppState.isSliceMode?.() ? 'slice' : AppState.isRestMode() ? 'rest' : AppState.isAccentMode() ? 'accent' : doc.body.classList.contains('beat-edit-mode') ? 'edit' : 'normal';
   const editing = () => !doc.body.classList.contains('3dRoom-theme')
     && controlsRoot.isConnected && interactionRoot.isConnected && interactionRoot.getClientRects().length > 0;
@@ -212,7 +212,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     event.stopImmediatePropagation(); cancel();
     if (event.isPrimary === false) return;
     if (!beat) return;
-    pending = { id: event.pointerId, mode:mode(), scene:captureScene(), bar, beat, trackId: bar.dataset.containerIndex, barId: bar.dataset.barIndex, topology: [...bar.querySelectorAll(BEAT)].map(b=>[b,b.dataset.beatIndex]), x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, vx: event.clientX, vy: event.clientY, time: event.timeStamp, startTime: event.timeStamp, samples: 0, distance: 0, path: [{x:event.clientX,y:event.clientY,time:event.timeStamp}], active: false, fine: false, holdMotion: beginInteractionHold(beat, { duration: 380, x: event.clientX, y: event.clientY }) };
+    pending = { id: event.pointerId, pointerType: event.pointerType, mode:mode(), scene:captureScene(), bar, beat, trackId: bar.dataset.containerIndex, barId: bar.dataset.barIndex, topology: [...bar.querySelectorAll(BEAT)].map(b=>[b,b.dataset.beatIndex]), x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, vx: event.clientX, vy: event.clientY, time: event.timeStamp, startTime: event.timeStamp, samples: 0, distance: 0, path: [{x:event.clientX,y:event.clientY,time:event.timeStamp}], active: false, fine: false, holdMotion: beginInteractionHold(beat, { duration: 380, x: event.clientX, y: event.clientY }) };
     pending.hold = setTimeout(() => {
       const p = pending;
       if (!p || !enabled() || mode() !== p.mode || !sameTarget(p)) return cancel(true);
@@ -231,12 +231,16 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       const speed = Math.max(elapsed > 0 ? p.distance / elapsed : 0, distance > 0 && segment > 0 ? distance / segment : 0);
       p.path.push({x:event.clientX,y:event.clientY,time:event.timeStamp});
       p.x=event.clientX; p.y=event.clientY; p.time=event.timeStamp;
-      if (Math.hypot(p.x-p.startX,p.y-p.startY) <= 10) return;
+      const holdSlop = p.pointerType === 'mouse' && p.mode === 'normal' ? 24 : 10;
+      if (Math.hypot(p.x-p.startX,p.y-p.startY) <= holdSlop) return;
       p.moved = true;
       // Normal-mode vertical movement belongs to native scrolling, not an
       // editing lane. Explicit edit modes retain direct grid manipulation.
       if (p.mode === 'normal' && Math.abs(p.y-p.startY) > Math.abs(p.x-p.startX)) { cancel(); return; }
       clearTimeout(p.hold); p.holdMotion?.cancel?.(); p.holdMotion = null;
+      if (p.pointerType === 'mouse' && ['rest', 'accent', 'slice'].includes(p.mode)) {
+        p.active = true; p.phase = 'paint'; paintPath(p, p.path); p.path = null; updatePaintMotion(p, event.clientX, event.clientY); return;
+      }
       if (p.samples >= 1 && elapsed >= 16 && p.distance >= 24 && speed >= .6) {
         p.active=true; p.phase='paint'; paintPath(p,p.path);p.path=null;updatePaintMotion(p,event.clientX,event.clientY);return;
       }
@@ -376,7 +380,8 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   on(window, 'blur', () => cancel(true));
   on(doc, 'visibilitychange', () => cancel(true));
   on(doc, 'syncrolechange', event => { role = { state: event.detail?.state, isHost: event.detail?.isHost === true }; cancel(true); render(); });
-  for (const name of ['roomauthoritychange', 'historyboundary', 'appstatechange', 'historyapplied', 'playbackstatechange']) on(doc, name, () => { cancel(true); render(); });
+  for (const name of ['roomauthoritychange', 'historyboundary', 'appstatechange', 'historyapplied']) on(doc, name, () => { cancel(true); render(); });
+  on(doc, 'playbackstatechange', () => { render(); });
   const observer = new MutationObserver(records => {
     const targetBar = selected?.closest('.bar-visual') || pending?.bar || picker?.bar;
     const changedTarget = targetBar && records.some(record => !retired(record) && (record.target === targetBar || targetBar.contains(record.target)));

@@ -26,6 +26,7 @@ import { initializeBeatPrecisionMount } from './js/beatPrecisionMount.js';
 import { initializeWorkflowTools } from './js/workflowTools.js';
 import { initializeMelodyReuse } from './js/melodyReuse.js';
 import { initializeInteractionMotion, emitInteractionMotion } from './js/interactionMotion.js';
+import { initializeUXPolish } from './js/uxPolish.js';
 
 let qrCodeInstance = null;
 let appInitialized = false;
@@ -276,6 +277,7 @@ async function initialize() {
 
   // 5. First UI render and start oscilloscope if audio is already active
   refreshUIFromState();
+  initializeUXPolish();
   if(AppState.getAudioContext()?.state === 'running') {
     Oscilloscope.start();
   }

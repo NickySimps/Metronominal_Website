@@ -1172,6 +1172,23 @@ const publicAPI = {
       saveState();
       return selectedTrackIndex;
     },
+    reorderTrack: (fromIndex, toIndex) => {
+      if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex)) return false;
+      if (fromIndex < 0 || fromIndex >= Tracks.length || toIndex < 0 || toIndex >= Tracks.length) return false;
+      if (fromIndex === toIndex) return false;
+      const [moved] = Tracks.splice(fromIndex, 1);
+      Tracks.splice(toIndex, 0, moved);
+      if (selectedTrackIndex === fromIndex) {
+        selectedTrackIndex = toIndex;
+      } else if (fromIndex < selectedTrackIndex && selectedTrackIndex <= toIndex) {
+        selectedTrackIndex -= 1;
+      } else if (toIndex <= selectedTrackIndex && selectedTrackIndex < fromIndex) {
+        selectedTrackIndex += 1;
+      }
+      publicAPI.createTrackAnalysers();
+      saveState();
+      return true;
+    },
     duplicateBar: (trackIndex, barIndex) => {
       const track = Tracks[trackIndex];
       const bar = track?.barSettings?.[barIndex];
@@ -2032,7 +2049,7 @@ const publicAPI = {
     mutationListeners.add(listener);
     return () => mutationListeners.delete(listener);
   };
-  const musicalMethods = ['setPracticeConfig', 'setTempo', 'setVolume', 'setCountInBars', 'setSong', 'addTrack', 'addMelodyTrack', 'removeTrack', 'duplicateTrack', 'duplicateBar', 'resetTrack', 'setBeatSlices', 'updateTrack', 'toggleSolo', 'updateBarArray', 'increaseBeatsForSelectedBar', 'decreaseBeatsForSelectedBar', 'setSubdivisionForSelectedBar', 'setBeatSound', 'clearBeatSound', 'toggleBeatRest', 'resetState', 'addCustomSound', 'deleteCustomSound', 'renameCustomSound'];
+  const musicalMethods = ['setPracticeConfig', 'setTempo', 'setVolume', 'setCountInBars', 'setSong', 'addTrack', 'addMelodyTrack', 'removeTrack', 'duplicateTrack', 'reorderTrack', 'duplicateBar', 'resetTrack', 'setBeatSlices', 'updateTrack', 'toggleSolo', 'updateBarArray', 'increaseBeatsForSelectedBar', 'decreaseBeatsForSelectedBar', 'setSubdivisionForSelectedBar', 'setBeatSound', 'clearBeatSound', 'toggleBeatRest', 'resetState', 'addCustomSound', 'deleteCustomSound', 'renameCustomSound'];
   let mutationDepth = 0;
   for (const method of musicalMethods) {
     const original = publicAPI[method];

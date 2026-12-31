@@ -445,7 +445,15 @@ function scheduler() {
                     }
                 }
                 const secondsPerMainBeat = 60.0 / tempo;
+                if (track.currentBar < 0 || track.currentBar >= track.barSettings.length) {
+                    track.currentBar = 0;
+                    track.currentBeat = 0;
+                }
                 const currentBarData = track.barSettings[track.currentBar];
+                const barSlotCount = currentBarData ? Math.max(1, getTotalSlots(currentBarData)) : 1;
+                if (track.currentBeat < 0 || track.currentBeat >= barSlotCount) {
+                    track.currentBeat = 0;
+                }
                 const beatMultiplier = parseFloat(currentBarData ? currentBarData.subdivision : 1);
                 const slotBeats = getSlotDurationSeconds(currentBarData, track.currentBeat, 1);
                 const practice = getPracticeScheduling(track.nextBeatTime, slotBeats, tempo);

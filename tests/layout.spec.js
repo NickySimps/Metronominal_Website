@@ -219,7 +219,7 @@ test.describe('mode controls responsive layout', () => {
     }));
     expect(radii.menu).toBe(radii.theme);
     expect(radii.toggle).toBe(radii.theme);
-    await expect(page.locator('#theme-menu [role="menuitem"]')).toHaveCount(12);
+    await expect(page.locator('#theme-menu [role="menuitem"]')).toHaveCount(15);
     const menu = await page.locator('#theme-menu').boundingBox();
     expect(menu.x).toBeGreaterThanOrEqual(0);
     expect(menu.x + menu.width).toBeLessThanOrEqual(320);

@@ -1,0 +1,207 @@
+/**
+ * surfaceController.js
+ * Decoupled achromatic (Mode LA grayscale+alpha) surface textures controller.
+ * Ported from A Better Gallery (surfaces.js + Pass 4 512px materials).
+ *
+ * Guarantees:
+ * - Zero baked color: works cleanly with any color palette independently.
+ * - Sits at z-index -2 behind #background-oscilloscope (-1) so all 16
+ *   visualizer/equalizer modes render cleanly on top of the surface texture.
+ * - Auto-disabled under forced-colors: active, prefers-contrast: more, or 3D mode.
+ */
+
+export const SURFACES = [
+  { id: 'default', label: 'Wood Grain (8-Plank)', home: 'Pistachio', tileSize: 512 },
+  { id: 'dark', label: 'Anodized Alloy', home: 'Dark', tileSize: 256 },
+  { id: 'hiVis', label: 'Diamond Plate', home: 'Hi-Vis', tileSize: 256 },
+  { id: 'synthwave', label: 'CRT Scanlines', home: 'Synthwave', tileSize: 256 },
+  { id: 'gundam', label: 'Titanium Armor', home: 'Gundam', tileSize: 512 },
+  { id: 'helloKitty', label: 'Quilted Satin', home: 'Hello Kitty', tileSize: 256 },
+  { id: 'beach', label: 'Coastal Sand', home: 'Beach', tileSize: 512 },
+  { id: 'iceCream', label: 'Waffle Cone', home: 'Ice Cream', tileSize: 256 },
+  { id: 'tuxedo', label: 'Herringbone Silk', home: 'Tuxedo', tileSize: 512 },
+  { id: 'pastel', label: 'Watercolor Paper', home: 'Pastel', tileSize: 512 },
+  { id: 'colorblind', label: 'Drafting Vellum', home: 'Colorblind', tileSize: 256 },
+  { id: 'comicBook', label: 'Halftone Newsprint', home: 'Comic Book', tileSize: 256 },
+  { id: 'manga', label: 'Washi Screentone', home: 'Manga', tileSize: 512 },
+  { id: 'arizonaTea', label: 'Brushed Tea Tin', home: 'AriZona', tileSize: 512 },
+  { id: 'random', label: 'Artist Canvas', home: 'Random', tileSize: 256 },
+];
+
+const SURFACE_BY_ID = new Map(SURFACES.map((s) => [s.id, s]));
+const STRENGTHS = [
+  { id: 'off', label: 'Off' },
+  { id: 'subtle', label: 'Subtle' },
+  { id: 'medium', label: 'Med' },
+  { id: 'bold', label: 'Bold' },
+];
+const STRENGTH_IDS = new Set(STRENGTHS.map((s) => s.id));
+const STORAGE_KEY = 'metronominalSurfacePref';
+const preloaded = new Set();
+
+export function textureUrl(id, tier = '') {
+  if (!SURFACE_BY_ID.has(id)) return '';
+  const suffix = tier === 'card' ? '_card' : tier === 'btn' ? '_btn' : '';
+  const rel = `assets/textures/${id}${suffix}.png`;
+  if (typeof document !== 'undefined' && document.baseURI) {
+    return new URL(rel, document.baseURI).href;
+  }
+  return rel;
+}
+
+export function preloadTexture(id) {
+  for (const tier of ['', 'card', 'btn']) {
+    const url = textureUrl(id, tier);
+    if (!url || preloaded.has(url)) continue;
+    preloaded.add(url);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+  }
+}
+
+export function normalizeSurfacePref(pref = {}) {
+  const rawTex = pref?.texture;
+  const texture = rawTex === 'none' || rawTex === 'auto' || SURFACE_BY_ID.has(rawTex) ? rawTex : 'auto';
+  const rawStr = pref?.strength;
+  const strength = STRENGTH_IDS.has(rawStr) ? rawStr : 'medium';
+  return { texture, strength };
+}
+
+export function loadSurfacePref() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return normalizeSurfacePref(parsed);
+  } catch {
+    return { texture: 'auto', strength: 'medium' };
+  }
+}
+
+export function saveSurfacePref(pref) {
+  const norm = normalizeSurfacePref(pref);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(norm));
+  } catch { /* ignore storage quota errors */ }
+  return norm;
+}
+
+export function resolveTextureId(texturePref, themeName) {
+  if (texturePref === 'none' || themeName === '3dRoom') return 'none';
+  if (SURFACE_BY_ID.has(texturePref)) return texturePref;
+  return SURFACE_BY_ID.has(themeName) ? themeName : 'default';
+}
+
+function ensureSurfaceLayer(body = document.body) {
+  let layer = document.getElementById('surface-texture');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'surface-texture';
+    layer.setAttribute('aria-hidden', 'true');
+    body.prepend(layer);
+  }
+  return layer;
+}
+
+export function applySurface(body, themeName, pref = loadSurfacePref()) {
+  if (!body) return null;
+  const norm = normalizeSurfacePref(pref);
+  const resolved = resolveTextureId(norm.texture, themeName);
+  ensureSurfaceLayer(body);
+
+  body.dataset.texturePref = norm.texture;
+  body.dataset.texture = resolved;
+  body.dataset.textureStrength = norm.strength;
+
+  if (resolved === 'none' || norm.strength === 'off') {
+    body.style.setProperty('--surface-texture', 'none');
+    body.style.setProperty('--surface-card-texture', 'none');
+    body.style.setProperty('--surface-btn-texture', 'none');
+  } else {
+    const meta = SURFACE_BY_ID.get(resolved);
+    preloadTexture(resolved);
+    body.style.setProperty('--surface-texture', `url("${textureUrl(resolved)}")`);
+    body.style.setProperty('--surface-card-texture', `url("${textureUrl(resolved, 'card')}")`);
+    body.style.setProperty('--surface-btn-texture', `url("${textureUrl(resolved, 'btn')}")`);
+    body.style.setProperty('--surface-tile-size', `${meta?.tileSize || 256}px`);
+  }
+  return { ...norm, resolved };
+}
+
+export function mountSurfaceControls(themeMenu, { getThemeName }) {
+  if (!themeMenu || themeMenu.querySelector('.surface-controls')) return { sync() {} };
+
+  let currentPref = loadSurfacePref();
+
+  const section = document.createElement('div');
+  section.className = 'surface-controls';
+  section.setAttribute('role', 'group');
+  section.setAttribute('aria-label', 'Surface texture');
+
+  const header = document.createElement('div');
+  header.className = 'surface-controls-head';
+  const label = document.createElement('label');
+  label.htmlFor = 'surface-texture-select';
+  label.textContent = 'Texture:';
+  const select = document.createElement('select');
+  select.id = 'surface-texture-select';
+  select.className = 'surface-select';
+  select.setAttribute('aria-label', 'Choose surface texture');
+
+  const options = [
+    { id: 'auto', label: 'Theme Default' },
+    { id: 'none', label: 'None (Smooth)' },
+    ...SURFACES.map((s) => ({ id: s.id, label: s.label })),
+  ];
+  for (const opt of options) {
+    const el = document.createElement('option');
+    el.value = opt.id;
+    el.textContent = opt.label;
+    select.appendChild(el);
+  }
+  header.append(label, select);
+
+  const strengthRow = document.createElement('div');
+  strengthRow.className = 'surface-strength-row';
+  strengthRow.setAttribute('role', 'group');
+  strengthRow.setAttribute('aria-label', 'Texture strength');
+
+  const strengthButtons = [];
+  for (const s of STRENGTHS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.surfaceStrength = s.id;
+    btn.textContent = s.label;
+    btn.addEventListener('click', () => {
+      currentPref = saveSurfacePref({ ...currentPref, strength: s.id });
+      applySurface(document.body, getThemeName(), currentPref);
+      sync();
+    });
+    strengthRow.appendChild(btn);
+    strengthButtons.push(btn);
+  }
+
+  select.addEventListener('change', () => {
+    const nextTex = select.value;
+    const nextStrength = nextTex !== 'none' && currentPref.strength === 'off' ? 'medium' : currentPref.strength;
+    currentPref = saveSurfacePref({ texture: nextTex, strength: nextStrength });
+    applySurface(document.body, getThemeName(), currentPref);
+    sync();
+  });
+
+  section.append(header, strengthRow);
+  themeMenu.appendChild(section);
+
+  function sync(nextPref = currentPref) {
+    currentPref = normalizeSurfacePref(nextPref);
+    select.value = currentPref.texture;
+    for (const btn of strengthButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.surfaceStrength === currentPref.strength));
+    }
+  }
+
+  sync(currentPref);
+  return {
+    sync,
+    getPref: () => currentPref,
+  };
+}

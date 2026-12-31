@@ -9,6 +9,14 @@ import DOM from './domSelectors.js';
 import AppState from './appState.js';
 import ThreeDThemeManager from './3D/3dTheme.js'; // Import the new 3D theme manager
 import { emitInteractionMotion } from './interactionMotion.js';
+import { playThemeTransition } from './themeTransitions.js';
+import { applySurface, mountSurfaceControls, loadSurfacePref } from './surfaceController.js';
+import {
+    initScrollFX,
+    initCursorFX,
+    initMagneticFocus,
+    mountInteractionFxControls,
+} from './interactionFx.js';
 
 const themes = {
     default: { // Pistachio Theme (unlabeled)
@@ -208,6 +216,60 @@ const themes = {
         '--BorderRadius': '4px',
         '--font-family': '"Roboto Mono", monospace',
         '--text-shadow': '0px 0px 8px #eeff00'
+    },
+    comicBook: { // Cel-Shaded Pop-Art Graphic Novel (from A Better Gallery metro.js)
+        '--Main': '#d91e36',
+        '--Background': '#fff7da',
+        '--Accent': '#125cd8',
+        '--Highlight': '#ffd428',
+        '--Alt1': '#141418',
+        '--Alt2': '#007b80',
+        '--TextOnMain': '#ffffff',
+        '--TextPrimary': '#141418',
+        '--TextSecondary': '#2d2d36',
+        '--SubdivisionBeatColor': '#125cd8',
+        '--HighlightedBeatColor': '#ffd428',
+        '--ActiveBarBackground': 'rgba(255, 212, 40, 0.45)',
+        '--BorderColor': '#141418',
+        '--BorderRadius': '2px',
+        '--font-family': '"Inter", "Impact", sans-serif',
+        '--text-shadow': 'none'
+    },
+    manga: { // High-Contrast Shonen Sumi-Ink & Vermilion
+        '--Main': '#141418',
+        '--Background': '#faf9f5',
+        '--Accent': '#d41335',
+        '--Highlight': '#24242b',
+        '--Alt1': '#d41335',
+        '--Alt2': '#4b4b57',
+        '--TextOnMain': '#ffffff',
+        '--TextPrimary': '#141418',
+        '--TextSecondary': '#363640',
+        '--SubdivisionBeatColor': '#141418',
+        '--HighlightedBeatColor': '#d41335',
+        '--ActiveBarBackground': 'rgba(212, 19, 53, 0.22)',
+        '--BorderColor': '#141418',
+        '--BorderRadius': '0px',
+        '--font-family': '"Inter", "Yu Gothic", sans-serif',
+        '--text-shadow': 'none'
+    },
+    arizonaTea: { // Iconic Pink & Turquoise Green Tea Can
+        '--Main': '#b82d62',
+        '--Background': '#d7f4ee',
+        '--Accent': '#126e68',
+        '--Highlight': '#f7b2ca',
+        '--Alt1': '#9c6e11',
+        '--Alt2': '#126e68',
+        '--TextOnMain': '#ffffff',
+        '--TextPrimary': '#0c2924',
+        '--TextSecondary': '#1d453f',
+        '--SubdivisionBeatColor': '#126e68',
+        '--HighlightedBeatColor': '#d49b2a',
+        '--ActiveBarBackground': 'rgba(247, 178, 202, 0.45)',
+        '--BorderColor': '#9c6e11',
+        '--BorderRadius': '14px',
+        '--font-family': '"Georgia", serif',
+        '--text-shadow': 'none'
     }
 };
 
@@ -223,6 +285,8 @@ function readableTextColor(background) {
 }
 
 const RANDOM_THEME_STORAGE_KEY = 'randomThemePalette';
+const SAVED_RANDOM_KEY = 'savedFavoriteRandomTheme';
+const randomLocks = { palette: false, font: false, radius: false };
 
 const RANDOM_FONTS = [
     '"Inter", sans-serif',
@@ -259,7 +323,7 @@ function hslToHex(hue, saturation, lightness) {
     return `#${[red, green, blue].map(channel => Math.round((channel + match) * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 
-function createRandomTheme() {
+function createRandomTheme(previous = null) {
     const hue = Math.floor(Math.random() * 360);
     const dark = Math.random() < 0.5;
     const roleHue = offset => (hue + offset) % 360;
@@ -292,7 +356,7 @@ function createRandomTheme() {
     ];
     const borderColor = borderOptions[Math.floor(Math.random() * borderOptions.length)];
 
-    return {
+    const rolled = {
         ...themes.default,
         '--Main': main,
         '--Background': background,
@@ -311,6 +375,16 @@ function createRandomTheme() {
         '--font-family': font,
         '--text-shadow': textShadow
     };
+    if (previous) {
+        if (randomLocks.palette) {
+            for (const key of ['--Main', '--Background', '--Accent', '--Highlight', '--Alt1', '--Alt2', '--TextOnMain', '--TextPrimary', '--TextSecondary', '--SubdivisionBeatColor', '--HighlightedBeatColor', '--ActiveBarBackground', '--BorderColor']) {
+                rolled[key] = previous[key];
+            }
+        }
+        if (randomLocks.font) rolled['--font-family'] = previous['--font-family'];
+        if (randomLocks.radius) rolled['--BorderRadius'] = previous['--BorderRadius'];
+    }
+    return rolled;
 }
 
 function saveRandomTheme(theme) {
@@ -329,19 +403,83 @@ function loadRandomTheme() {
 
 function ensureRandomTheme(regenerate = false) {
     if (regenerate || !themes.random) {
-        themes.random = regenerate ? createRandomTheme() : loadRandomTheme() || createRandomTheme();
+        const previous = themes.random || loadRandomTheme();
+        themes.random = regenerate ? createRandomTheme(previous) : previous || createRandomTheme();
         saveRandomTheme(themes.random);
     }
     return themes.random;
 }
 
 let mainContainerRef = null; // To store reference to the main 2D UI container
+let surfaceControlsApi = { sync() {} };
+
+function syncViewportHeight() {
+    const h = Math.round(window.visualViewport?.height || window.innerHeight || 720);
+    document.documentElement.style.setProperty('--app-vh', `${h}px`);
+}
+
+function syncThemeMenuPressed(themeName) {
+    const menu = document.getElementById('theme-menu');
+    if (!menu) return;
+    menu.querySelectorAll('button[data-theme]').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.theme === themeName));
+    });
+}
+
+function mountRandomMixer(themeMenu) {
+    if (!themeMenu || themeMenu.querySelector('.random-mixer')) return;
+    const bar = document.createElement('div');
+    bar.className = 'random-mixer';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Randomize mixer locks');
+
+    for (const [key, label] of [['palette', 'Lock Color'], ['font', 'Lock Font'], ['radius', 'Lock Shape']]) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.lockKey = key;
+        btn.textContent = label;
+        btn.setAttribute('aria-pressed', 'false');
+        btn.addEventListener('click', () => {
+            randomLocks[key] = !randomLocks[key];
+            btn.setAttribute('aria-pressed', String(randomLocks[key]));
+        });
+        bar.appendChild(btn);
+    }
+
+    const saveFav = document.createElement('button');
+    saveFav.type = 'button';
+    saveFav.textContent = 'Save Roll';
+    saveFav.addEventListener('click', () => {
+        const current = themes.random || ensureRandomTheme();
+        try {
+            localStorage.setItem(SAVED_RANDOM_KEY, JSON.stringify(current));
+            saveFav.textContent = 'Saved!';
+            setTimeout(() => { saveFav.textContent = 'Save Roll'; }, 1600);
+        } catch { /* ignore */ }
+    });
+
+    const loadFav = document.createElement('button');
+    loadFav.type = 'button';
+    loadFav.textContent = 'Load Roll';
+    loadFav.addEventListener('click', () => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(SAVED_RANDOM_KEY));
+            if (!saved || !saved['--Background']) return;
+            themes.random = { ...themes.default, ...saved };
+            saveRandomTheme(themes.random);
+            handleThemeSelection('random', { animate: true });
+        } catch { /* ignore */ }
+    });
+
+    bar.append(saveFav, loadFav);
+    themeMenu.appendChild(bar);
+}
 
 /**
  * Handles the selection of a theme, including switching to/from 3D mode.
  * @param {string} themeName - The name of the theme to apply.
  */
-function handleThemeSelection(themeName) {
+function handleThemeSelection(themeName, { animate = false } = {}) {
     if (!document.body) {
         console.error("Document body not found. Cannot apply theme.");
         return;
@@ -361,6 +499,7 @@ function handleThemeSelection(themeName) {
     if (!document.body.classList.contains(`${themeName}-theme`)) {
         document.body.classList.add(`${themeName}-theme`);
     }
+    document.body.dataset.plate = themeName;
 
     if (themeName === '3dRoom') {
         if (ThreeDThemeManager.isActive() && themeJustBeforeThisCall === '3dRoom') {
@@ -388,10 +527,15 @@ function handleThemeSelection(themeName) {
         for (const [variable, value] of Object.entries(theme)) {
             document.documentElement.style.setProperty(variable, value);
         }
-        document.documentElement.style.setProperty('--ReadableOnBackground', readableTextColor(theme['--Background']));
+        const onBg = readableTextColor(theme['--Background']);
+        document.documentElement.style.setProperty('--ReadableOnBackground', onBg);
         document.documentElement.style.setProperty('--ReadableOnHighlight', readableTextColor(theme['--Highlight']));
         document.documentElement.style.setProperty('--ReadableOnAlt2', readableTextColor(theme['--Alt2']));
         document.documentElement.style.setProperty('--ReadableOnMain', readableTextColor(theme['--Main']));
+        document.documentElement.style.setProperty('--ReadableOnAccent', readableTextColor(theme['--Accent']));
+        document.documentElement.style.setProperty('--ReadableOnAlt1', readableTextColor(theme['--Alt1']));
+        document.body.style.colorScheme = onBg === '#000000' ? 'light' : 'dark';
+        document.documentElement.style.backgroundColor = theme['--Background'];
 
         // If the logical theme state *before this call* was '3dRoom',
         // AND the 3D manager was actually active (renderer existed),
@@ -403,9 +547,15 @@ function handleThemeSelection(themeName) {
 
     localStorage.setItem('selectedTheme', themeName);
     AppState.setCurrentTheme(themeName); // Update AppState's current theme
+    syncThemeMenuPressed(themeName);
+    applySurface(document.body, themeName, loadSurfacePref());
+    surfaceControlsApi.sync();
 
     console.log(`Theme applied by ThemeController: ${themeName}`);
     document.dispatchEvent(new CustomEvent('themeapplied', { detail: { themeName } }));
+    if (animate && themeName !== '3dRoom') {
+        playThemeTransition(themeName);
+    }
 }
 
 const ThemeController = {
@@ -426,30 +576,51 @@ const ThemeController = {
     },
 
     initializeThemeControls: () => {
+        syncViewportHeight();
+        window.addEventListener('resize', syncViewportHeight, { passive: true });
+        window.visualViewport?.addEventListener('resize', syncViewportHeight, { passive: true });
+
         mainContainerRef = document.querySelector('.main-container');
         if (!mainContainerRef) {
             // This is a critical element for hiding/showing UI.
             console.error('.main-container not found! Theme switching might not work correctly.');
         }
-        // DOM.themeButtons is a NodeList
-        DOM.themeButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                const previousTheme = AppState.getCurrentTheme();
-                if (button.dataset.theme === 'random') ensureRandomTheme(true);
-                handleThemeSelection(button.dataset.theme); // Use the internal handler
-                if (button.dataset.theme && AppState.getCurrentTheme() === button.dataset.theme
-                    && (previousTheme !== button.dataset.theme || button.dataset.theme === 'random')) {
-                    emitInteractionMotion(button, button.dataset.theme === 'random' ? 'randomize' : 'theme');
-                }
-                // Keep the menu open so users can compare themes quickly; it closes via toggle, outside click, or Escape.
-            });
-        });
 
         // Palette popover: one compact button opens the theme grid.
         const themeMenuToggle = document.getElementById('theme-menu-toggle');
         const themeMenu = document.getElementById('theme-menu');
         const themeButtons = [...(themeMenu?.querySelectorAll('[data-theme]') || [])];
-        themeButtons.forEach(button => button.setAttribute('role', 'menuitem'));
+        themeButtons.forEach(button => {
+            button.setAttribute('role', 'menuitem');
+            const key = button.dataset.theme;
+            if (!button.querySelector('.theme-swatch')) {
+                const swatch = document.createElement('span');
+                swatch.className = 'theme-swatch';
+                swatch.setAttribute('aria-hidden', 'true');
+                const swatchColor = key === 'random'
+                    ? 'conic-gradient(cyan, magenta, yellow, cyan)'
+                    : themes[key]?.['--Main'] || '#00b430';
+                swatch.style.setProperty('--swatch-bg', swatchColor);
+                button.prepend(swatch);
+            }
+            button.addEventListener('click', () => {
+                const previousTheme = AppState.getCurrentTheme();
+                if (key === 'random') ensureRandomTheme(true);
+                handleThemeSelection(key, { animate: true });
+                if (key && AppState.getCurrentTheme() === key
+                    && (previousTheme !== key || key === 'random')) {
+                    emitInteractionMotion(button, key === 'random' ? 'randomize' : 'theme');
+                }
+                // Keep the menu open so users can compare themes quickly; it closes via toggle, outside click, or Escape.
+            });
+        });
+
+        mountRandomMixer(themeMenu);
+        surfaceControlsApi = mountSurfaceControls(themeMenu, {
+            getThemeName: () => AppState.getCurrentTheme() || 'default',
+        });
+        mountInteractionFxControls(themeMenu);
+
         let focusBeforeMenu = null;
         const toggleThemeMenu = (open) => {
             if (!themeMenuToggle || !themeMenu) return;
@@ -466,6 +637,20 @@ const ThemeController = {
             else if (focusBeforeMenu?.focus) focusBeforeMenu.focus();
         };
         themeMenuToggle?.addEventListener('click', () => toggleThemeMenu());
+        themeMenu?.addEventListener('keydown', (event) => {
+            if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+            if (event.target instanceof HTMLSelectElement) return;
+            const focusables = [...themeMenu.querySelectorAll('button')];
+            const idx = focusables.indexOf(document.activeElement);
+            if (!focusables.length) return;
+            event.preventDefault();
+            let next = idx < 0 ? 0 : idx;
+            if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = focusables.length - 1;
+            else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (next + 1) % focusables.length;
+            else next = (next - 1 + focusables.length) % focusables.length;
+            focusables[next].focus();
+        });
         document.addEventListener('click', (event) => {
             if (!themeMenu?.hidden && !event.target.closest('.theme-controls')) toggleThemeMenu(false);
         });
@@ -481,7 +666,10 @@ const ThemeController = {
         if (savedTheme && (themes[savedTheme] || savedTheme === '3dRoom')) { // If a valid theme (2D or 3D) is saved
             themeToLoad = savedTheme;
         }
-        handleThemeSelection(themeToLoad);
+        handleThemeSelection(themeToLoad, { animate: false });
+        initScrollFX(document.getElementById('surface-texture'));
+        initCursorFX();
+        initMagneticFocus();
     },
 
     updatePlayheadVisuals: (containerIndex, barIndex, beatInBarWithSubdivisions, beatMultiplier) => {

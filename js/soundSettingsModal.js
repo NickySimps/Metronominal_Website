@@ -1160,7 +1160,7 @@ const SoundSettingsModal = {
         if (changed && fingerprint === beatSoundFingerprint(soundInfo)
           && feedback.generation === this.editorGeneration && feedback.authority === window.isHost
           && (!document.querySelector('#share-btn.connected') || window.isHost === true)
-          && !AppState.isPlaying() && DOM.soundSettingsModal.style.display !== "none"
+          && DOM.soundSettingsModal.style.display !== "none"
           && feedback.track === AppState.getTracks()[this.currentTrackIndex]
           && feedback.bar === feedback.track.barSettings[this.currentBarIndex]
           && feedback.target === document.querySelector(selector)) {
@@ -1251,40 +1251,59 @@ const SoundSettingsModal = {
     const waveformTools = children.find((child) => child.classList.contains('waveform-tools'));
     const ordered = [filters, waveform, waveformTools, playback].filter(Boolean);
     const remaining = children.filter((child) => !ordered.includes(child));
-    [...ordered, ...remaining].forEach((child) => container.appendChild(child));
+    const desired = [...ordered, ...remaining];
+    // Never detach/re-attach already-ordered DOM nodes — calling appendChild on
+    // an ancestor of an actively dragged <input type="range"> aborts pointer capture!
+    if (desired.length === children.length && desired.every((node, i) => node === children[i])) {
+      return;
+    }
+    desired.forEach((child) => container.appendChild(child));
   },
 
   async refreshSynthWaveform() {
     if (!this.currentSynthWaveformCanvas || !this.currentSoundSettings) return;
-    const soundInfo = this.getCurrentSoundInfo();
-    const baseSound = AppState.getCustomSoundData(soundInfo?.sound)?.baseSound || soundInfo?.sound;
-    const functionName = `play${baseSound?.replace("Synth ", "").replace(/ /g, "")}`;
-    if (!baseSound?.startsWith("Synth") || !SoundSynth[functionName]) return;
-    const rendered = await renderSynthAudioBuffer(AppState.getAudioContext(), SoundSynth[functionName], { ...this.currentSoundSettings, volume: 1 });
-    if (!rendered || !this.drawSynthWaveform) return;
-    this.currentSynthWaveformBuffer = rendered;
-    const durationMs = rendered.duration * 1000;
-    const durationSeconds = rendered.duration;
-    const trimStartSlider = this.mainSlidersContainer.querySelector('[data-param="trimStart"]');
-    const trimEndSlider = this.mainSlidersContainer.querySelector('[data-param="trimEnd"]');
-    const trimStartSeconds = Math.max(0, Math.min(durationSeconds, Number(this.currentSoundSettings.trimStart) || 0));
-    const trimEndSeconds = Math.max(trimStartSeconds, Math.min(durationSeconds, Number(this.currentSoundSettings.trimEnd) || durationSeconds));
-    const feedback = this.beatEditFeedback;
-    const unchangedFeedback = feedback?.fingerprint === beatSoundFingerprint({ sound: soundInfo?.sound, settings: this.currentSoundSettings });
-    this.currentSoundSettings.trimStart = trimStartSeconds;
-    this.currentSoundSettings.trimEnd = trimEndSeconds;
-    // Initial waveform duration clamps are presentation setup, not accepted edits.
-    if (feedback && unchangedFeedback) feedback.fingerprint = beatSoundFingerprint({ sound: soundInfo?.sound, settings: this.currentSoundSettings });
-    if (!trimStartSlider || !trimEndSlider) {
-      this.createSlider(this.mainSlidersContainer, "trimStart", 0, durationMs, 1, trimStartSeconds * 1000);
-      this.createSlider(this.mainSlidersContainer, "trimEnd", 0, durationMs, 1, trimEndSeconds * 1000);
-    } else {
-      [trimStartSlider, trimEndSlider].forEach((slider) => { slider.max = String(durationMs); });
-      trimStartSlider.value = String(trimStartSeconds * 1000);
-      trimEndSlider.value = String(trimEndSeconds * 1000);
+    if (this._synthWaveformRendering) {
+      this._synthWaveformQueued = true;
+      return;
     }
-    this.reorderMainSoundCategories();
-    this.drawSynthWaveform(rendered);
+    this._synthWaveformRendering = true;
+    try {
+      const soundInfo = this.getCurrentSoundInfo();
+      const baseSound = AppState.getCustomSoundData(soundInfo?.sound)?.baseSound || soundInfo?.sound;
+      const functionName = `play${baseSound?.replace("Synth ", "").replace(/ /g, "")}`;
+      if (!baseSound?.startsWith("Synth") || !SoundSynth[functionName]) return;
+      const rendered = await renderSynthAudioBuffer(AppState.getAudioContext(), SoundSynth[functionName], { ...this.currentSoundSettings, volume: 1 });
+      if (!rendered || !this.drawSynthWaveform) return;
+      this.currentSynthWaveformBuffer = rendered;
+      const durationMs = rendered.duration * 1000;
+      const durationSeconds = rendered.duration;
+      const trimStartSlider = this.mainSlidersContainer.querySelector('[data-param="trimStart"]');
+      const trimEndSlider = this.mainSlidersContainer.querySelector('[data-param="trimEnd"]');
+      const trimStartSeconds = Math.max(0, Math.min(durationSeconds, Number(this.currentSoundSettings.trimStart) || 0));
+      const trimEndSeconds = Math.max(trimStartSeconds, Math.min(durationSeconds, Number(this.currentSoundSettings.trimEnd) || durationSeconds));
+      const feedback = this.beatEditFeedback;
+      const unchangedFeedback = feedback?.fingerprint === beatSoundFingerprint({ sound: soundInfo?.sound, settings: this.currentSoundSettings });
+      this.currentSoundSettings.trimStart = trimStartSeconds;
+      this.currentSoundSettings.trimEnd = trimEndSeconds;
+      // Initial waveform duration clamps are presentation setup, not accepted edits.
+      if (feedback && unchangedFeedback) feedback.fingerprint = beatSoundFingerprint({ sound: soundInfo?.sound, settings: this.currentSoundSettings });
+      if (!trimStartSlider || !trimEndSlider) {
+        this.createSlider(this.mainSlidersContainer, "trimStart", 0, durationMs, 1, trimStartSeconds * 1000);
+        this.createSlider(this.mainSlidersContainer, "trimEnd", 0, durationMs, 1, trimEndSeconds * 1000);
+      } else {
+        [trimStartSlider, trimEndSlider].forEach((slider) => { slider.max = String(durationMs); });
+        if (document.activeElement !== trimStartSlider) trimStartSlider.value = String(trimStartSeconds * 1000);
+        if (document.activeElement !== trimEndSlider) trimEndSlider.value = String(trimEndSeconds * 1000);
+      }
+      this.reorderMainSoundCategories();
+      this.drawSynthWaveform(rendered);
+    } finally {
+      this._synthWaveformRendering = false;
+      if (this._synthWaveformQueued) {
+        this._synthWaveformQueued = false;
+        void this.refreshSynthWaveform();
+      }
+    }
   },
 
   show(trackIndex, soundType, beatContext = null) {

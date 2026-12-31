@@ -29,11 +29,11 @@ export function initializeHistoryControls(root) {
   let baseline = AppState.getMusicalSnapshot();
   let role = { state: 'solo', isHost: true };
   const allowed = () => role.state === 'solo' || role.isHost === true;
-  const editable = () => allowed() && !AppState.isPlaying() && !busy;
+  const editable = () => allowed() && !busy;
   function render(message) {
     undoButton.disabled = !editable() || !undoStack.length;
     redoButton.disabled = !editable() || !redoStack.length;
-    status.textContent = message || (!allowed() ? 'Only the host can edit' : AppState.isPlaying() ? 'Stop playback to undo' : busy ? 'Applying edit…' : `${undoStack.length} undo · ${redoStack.length} redo`);
+    status.textContent = message || (!allowed() ? 'Only the host can edit' : busy ? 'Applying edit…' : `${undoStack.length} undo · ${redoStack.length} redo`);
   }
   function record(before, after, label, mergeKey = null) {
     if (JSON.stringify(before) === JSON.stringify(after)) return false;
@@ -135,7 +135,7 @@ export function initializeHistoryControls(root) {
     const entry = source.at(-1), expected = generation, restored = direction === 'undo' ? entry.before : entry.after;
     busy = true; render();
     try {
-      const guard = () => expected === generation && allowed() && !AppState.isPlaying();
+      const guard = () => expected === generation && allowed();
       const result = await AppState.applyMusicalSnapshot(restored, guard);
       if (!result || !guard()) {
         if (expected === generation) emitInteractionMotion(group, 'refuse');
@@ -222,7 +222,7 @@ export function initializeHistoryControls(root) {
     event.preventDefault(); void apply(direction);
   }
   const undo = () => apply('undo'), redo = () => apply('redo');
-  const playbackChanged = () => { if (AppState.isPlaying()) { cancelPending(); generation++; transaction = null; lastNotifiedBefore = lastNotifiedAfter = interruptedAfter = null; } render(); };
+  const playbackChanged = () => { render(); };
   undoButton.addEventListener('click', undo); redoButton.addEventListener('click', redo);
   document.addEventListener('keydown', keydown);
   document.addEventListener('syncrolechange', roleChanged);

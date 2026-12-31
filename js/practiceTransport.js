@@ -7,7 +7,6 @@ const clone = value => JSON.parse(JSON.stringify(value));
 export function canEditPractice() { return !Room.isSynchronizationJoined() || window.isHost === true; }
 export function setPracticeConfig(config) {
   if (!canEditPractice()) throw new Error('Only the host can configure practice');
-  if (AppState.isPlaying()) throw new Error('Stop playback before changing practice');
   if(config?.enabled && Room.isSynchronizationJoined() && !Room.supportsRoomCapability('practice-v1'))throw new Error('This synchronization server does not support shared practice; update the server first.');
   AppState.setPracticeConfig(config);
   void Room.sendState(AppState.getCurrentStateForPreset(true));
@@ -175,7 +174,6 @@ navigator.mediaDevices?.addEventListener?.('devicechange',()=>alignmentInvalidat
 try {const n=Number(localStorage.getItem('metronominal.outputCorrectionMs'));if(Number.isFinite(n)&&n>=-200&&n<=500)outputOffsetMs=n;}catch(error){storageError=error.message;}
 export function setLocalOutputOffsetMs(ms){
   if(typeof ms!=='number'||!Number.isFinite(ms)||ms < -200 || ms > 500)throw new RangeError('Output correction must be -200 to 500 ms');
-  if(AppState.isPlaying())throw new Error('Stop playback before changing local output correction');
   outputOffsetMs=ms;AppState.setLatencyOffset(ms);
   try{localStorage.setItem('metronominal.outputCorrectionMs',String(ms));storageError=null;}catch(error){storageError=error.message;}
   return getLocalTimingState();
@@ -213,7 +211,7 @@ export function initializePracticeTools(root,{refreshUI=()=>{}}={}){
   root.querySelector('[data-calibrate]').addEventListener('click',async()=>{try{await startCalibration(root);render();}catch(error){status.textContent=error.message;emitInteractionMotion(root.querySelector('[data-calibrate]'),'refuse');}});
   document.addEventListener('localtimingchange',render);
   document.addEventListener('pendingSongChange',()=>{render();refreshUI();});
-  document.addEventListener('playbackstatechange',()=>{input.disabled=AppState.isPlaying();root.querySelector('[data-calibrate]').disabled=AppState.isPlaying();render();});
+  document.addEventListener('playbackstatechange',()=>{render();});
   window.addEventListener('focus',render);render();
 }
 let calibrationGeneration=0, calibrationFrame=null;
@@ -232,7 +230,6 @@ export function cancelCalibration(){
   if(feedbackRoot)emitInteractionMotion(feedbackRoot.querySelector('[data-calibrate]')||feedbackRoot,'cancel');
 }
 export async function startCalibration(root){
-  if(AppState.isPlaying())throw new Error('Stop playback before the click / flash exercise');
   const ctx=AppState.getAudioContext()||AppState.initializeAudioContext();
   if(!ctx)throw new Error('Web Audio is unsupported');
   observeAudioRoute(ctx);

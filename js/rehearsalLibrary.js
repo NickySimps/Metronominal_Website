@@ -61,7 +61,7 @@ export function initializeRehearsalLibrary(root) {
   const clearPreview = () => { preview = null; find('[data-preview]').hidden = true; };
   const status = message => { find('[data-status]').textContent = message; };
   const role = () => Room.getSyncDiagnostics?.().role || 'offline';
-  const allowed = () => !disposed && ['host', 'offline'].includes(role()) && !AppState.isPlaying();
+  const allowed = () => !disposed && ['host', 'offline'].includes(role());
   function validate(value) {
     if (!value || value.format !== data.format || value.version !== 1 || !Array.isArray(value.lists) || value.lists.length > 20 || !Array.isArray(value.cues) || value.cues.length > 100) throw new Error('Invalid rehearsal library. Original storage was not changed.');
     const cues = value.cues.map(cue => {

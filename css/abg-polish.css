@@ -1,0 +1,3164 @@
+/* css/abg-polish.css
+ * A Better Gallery + Pass 4 upgrades layered cleanly onto Metronominal origin/main:
+ * - Full-app decoupled achromatic Mode LA surface textures:
+ *   * Viewport backdrop (#surface-texture at z-index: 0, strictly above body bg
+ *     and beneath #background-oscilloscope at z-index: 1 & .main-container at 2)
+ *   * All structural containers (.top-controls-area, .global-app-controls,
+ *     .control-card-group, .track, .bar-display-container, #personal-monitoring,
+ *     #rehearsal-tools-panel, .song-mode-panel, .modal-content, .theme-menu::before)
+ * - Overlap, clipping & fit fixes (.track-name, .track-remove-btn, .bar-beat-indicator
+ *   vs Beat 4, .compact-select wrapping, Synthwave 50% oval clipping, top-controls wrap)
+ * - 15-theme swatch popover + Randomize Lock & Save Mixer + Texture controls
+ * - WCAG contrast fixes, tabular-nums, :focus-visible, prefers-reduced-motion,
+ *   forced-colors, prefers-contrast, --app-vh modal sizing, coarse-pointer thumbs
+ */
+
+:root {
+  --ui-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --app-vh: 720px;
+  --surface-texture: none;
+  --surface-card-texture: none;
+  --surface-btn-texture: none;
+  --surface-tile-size: 256px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. Decoupled Achromatic Surface Textures (Full-App Coverage)
+ *    Layering:
+ *      body background-color  (base)
+ *      #surface-texture       z-index: 0 (fixed viewport texture, NEVER hidden behind body)
+ *      #background-oscilloscope z-index: 1 (all 16 equalizer/visualizer modes on top)
+ *      .main-container        z-index: 2 (all app UI above backdrop & visualizer)
+ * --------------------------------------------------------------------------- */
+body {
+  position: relative;
+}
+
+#surface-texture {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--surface-texture);
+  background-repeat: repeat;
+  background-size: var(--surface-tile-size, 256px) var(--surface-tile-size, 256px);
+  background-attachment: scroll;
+  transform: translateZ(0);
+}
+
+#background-oscilloscope {
+  z-index: 2;
+  background-color: transparent !important;
+  transform: translateZ(0);
+  will-change: transform;
+  contain: layout style;
+}
+
+.main-container {
+  position: relative;
+  z-index: 3;
+}
+
+/* Single-pass 1x GPU-tiled surface texture (zero multi-layer overdraw);
+ * strength tiers adjust compositor opacity only. */
+body[data-texture-strength="subtle"] #surface-texture {
+  opacity: 0.42;
+}
+
+body[data-texture-strength="medium"] #surface-texture {
+  opacity: 0.78;
+}
+
+body[data-texture-strength="bold"] #surface-texture {
+  opacity: 1;
+}
+
+/* Eliminate expensive 60fps backdrop-filter re-blurring over the live equalizer canvas */
+.top-controls-area {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Apply tactile surface texture to EVERY structural container via single-pass 1x ::after.
+ * isolation: isolate + ::after at z-index: -1 paints texture directly onto each
+ * container's own background while remaining strictly beneath all interactive children. */
+.top-controls-area,
+.global-app-controls,
+.control-card-group,
+.track,
+.bar-display-container,
+#personal-monitoring,
+#rehearsal-tools-panel,
+.song-mode-panel,
+.modal-content {
+  position: relative;
+  isolation: isolate;
+}
+
+.top-controls-area::after,
+.global-app-controls::after,
+.control-card-group::after,
+.track::after,
+.bar-display-container::after,
+#personal-monitoring::after,
+#rehearsal-tools-panel::after,
+.song-mode-panel::after,
+.modal-content::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--surface-card-texture, var(--surface-texture));
+  background-repeat: repeat;
+  background-size: 256px 256px;
+  opacity: 0.72;
+}
+
+/* Also texture the #theme-menu backdrop itself (without breaking position: absolute) */
+.theme-menu::before {
+  background-image: var(--surface-card-texture, var(--surface-texture));
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+body[data-texture-strength="subtle"] :is(
+  .top-controls-area,
+  .global-app-controls,
+  .control-card-group,
+  .track,
+  .bar-display-container,
+  #personal-monitoring,
+  #rehearsal-tools-panel,
+  .song-mode-panel,
+  .modal-content
+)::after {
+  opacity: 0.35;
+}
+
+body[data-texture-strength="bold"] :is(
+  .top-controls-area,
+  .global-app-controls,
+  .control-card-group,
+  .track,
+  .bar-display-container,
+  #personal-monitoring,
+  #rehearsal-tools-panel,
+  .song-mode-panel,
+  .modal-content
+)::after {
+  opacity: 0.96;
+}
+
+body[data-texture="none"] #surface-texture,
+body[data-texture="none"] :is(
+  .top-controls-area,
+  .global-app-controls,
+  .control-card-group,
+  .track,
+  .bar-display-container,
+  #personal-monitoring,
+  #rehearsal-tools-panel,
+  .song-mode-panel,
+  .modal-content
+)::after,
+body[data-texture-strength="off"] #surface-texture,
+body[data-texture-strength="off"] :is(
+  .top-controls-area,
+  .global-app-controls,
+  .control-card-group,
+  .track,
+  .bar-display-container,
+  #personal-monitoring,
+  #rehearsal-tools-panel,
+  .song-mode-panel,
+  .modal-content
+)::after,
+body[data-plate="3dRoom"] #surface-texture {
+  display: none !important;
+}
+
+/* Single-pass 1x GPU-tiled tactile surface texture on interactive buttons (dedicated 128px button micro-finish!) */
+:is(
+  .top-controls-area button,
+  .preset-action-buttons button,
+  .start-stop-btn,
+  .adjust-tempo,
+  .track-controls > button,
+  .track-action-row button,
+  .sound-label,
+  .sound-selector-trigger,
+  .mode-buttons-col button,
+  #add-track-btn,
+  .adjust-measure-length,
+  .adjust-bar-length,
+  .song-mode-button,
+  #ab-loop-toggle-btn,
+  #theme-menu-toggle,
+  .theme-menu button,
+  .sticky-btn,
+  .sticky-play-btn
+) {
+  background-image: var(--surface-btn-texture, var(--surface-texture));
+  background-repeat: repeat;
+  background-size: 128px 128px;
+}
+
+body[data-texture="none"] :is(
+  .top-controls-area button,
+  .preset-action-buttons button,
+  .start-stop-btn,
+  .adjust-tempo,
+  .track-controls > button,
+  .track-action-row button,
+  .sound-label,
+  .sound-selector-trigger,
+  .mode-buttons-col button,
+  #add-track-btn,
+  .adjust-measure-length,
+  .adjust-bar-length,
+  .song-mode-button,
+  #ab-loop-toggle-btn,
+  #theme-menu-toggle,
+  .theme-menu button,
+  .sticky-btn,
+  .sticky-play-btn
+),
+body[data-texture-strength="off"] :is(
+  .top-controls-area button,
+  .preset-action-buttons button,
+  .start-stop-btn,
+  .adjust-tempo,
+  .track-controls > button,
+  .track-action-row button,
+  .sound-label,
+  .sound-selector-trigger,
+  .mode-buttons-col button,
+  #add-track-btn,
+  .adjust-measure-length,
+  .adjust-bar-length,
+  .song-mode-button,
+  #ab-loop-toggle-btn,
+  #theme-menu-toggle,
+  .theme-menu button,
+  .sticky-btn,
+  .sticky-play-btn
+) {
+  background-image: none !important;
+}
+
+body[data-texture="none"] .theme-menu::before,
+body[data-texture-strength="off"] .theme-menu::before {
+  background-image: none !important;
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  #surface-texture,
+  :is(
+    .top-controls-area,
+    .global-app-controls,
+    .control-card-group,
+    .track,
+    .bar-display-container,
+    #personal-monitoring,
+    #rehearsal-tools-panel,
+    .song-mode-panel,
+    .modal-content
+  )::after {
+    display: none !important;
+    background-image: none !important;
+  }
+
+  .theme-menu::before,
+  button {
+    background-image: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Layout Overlap, Clipping & Fit Fixes (All Themes + Synthwave Oval Guard)
+ * --------------------------------------------------------------------------- */
+
+/* Top toolbar: wrap cleanly on desktop so right-most buttons never clip */
+@media (min-width: 768px) {
+  .top-controls-area {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow-x: visible;
+  }
+}
+
+/* Prevent Subdiv ("1/4 (Quarter)") and Slot ("Slot 1") selects from wrapping into 2 cramped lines */
+@media (min-width: 641px) {
+  .global-app-controls .compact-select {
+    width: auto;
+    min-width: max-content;
+    height: auto;
+    min-height: 36px;
+    padding: 4px 10px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .global-app-controls .compact-input {
+    min-height: 34px;
+    padding: 4px 10px;
+    box-sizing: border-box;
+  }
+}
+
+/* Track name: generous padding, crisp shadow, and clear vertical separation
+ * above Record / Mute / Solo / Remove so they never crowd or almost overlap */
+.track-controls {
+  row-gap: 12px;
+}
+
+.track-controls > .track-name {
+  box-sizing: border-box;
+  margin-bottom: 4px;
+  padding: 0.5rem 0.95rem;
+  line-height: 1.25;
+  color: var(--ReadableOnAccent, var(--TextPrimary));
+  text-shadow: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+/* Track Remove button: on desktop (>520px) where the full "Remove" label is shown,
+ * size column 4 to fit the word instead of trapping it inside a 44px square */
+@media (min-width: 521px) {
+  .track-controls {
+    grid-template-columns: minmax(44px, 1.4fr) repeat(2, minmax(44px, 1fr)) minmax(82px, auto);
+  }
+
+  .track-controls > .track-remove-btn {
+    width: auto;
+    min-width: 82px;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+}
+
+/* Reserve a dedicated right gutter inside .bar-visual so the 4|1 subdivision badge
+ * NEVER overlaps Beat 4 at any viewport width (including Synthwave's wide pixel font) */
+.bar-visual {
+  padding-inline: 12px 68px;
+}
+
+.bar-beat-indicator {
+  top: 50%;
+  bottom: auto;
+  right: 8px;
+  transform: translateY(-50%);
+  padding: 2px 7px;
+  min-width: 34px;
+  height: 26px;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.sound-label {
+  white-space: nowrap;
+}
+
+/* Synthwave uses --BorderRadius: 50%. Keep signature circles on #theme-menu,
+ * #theme-menu-toggle, .start-stop-btn & .adjust-tempo, while capping extreme pill
+ * radii on wide horizontal bars/cards/inputs so curves never slice off text! */
+body.synthwave-theme :is(
+  .top-controls-area,
+  .global-app-controls,
+  .control-card-group,
+  .track,
+  .track-name,
+  .track-name-input,
+  .track-controls > button,
+  .track-action-row button,
+  .sound-label,
+  .sound-selector-trigger,
+  .mode-buttons-col button,
+  .track-slider-label,
+  .track-slider-value,
+  .bar-display-container,
+  .bar-visual,
+  .beat-square,
+  .bar-beat-indicator,
+  .beat-settings,
+  .bar-settings,
+  .compact-select,
+  .compact-input,
+  #add-track-btn,
+  .top-controls-area button,
+  .preset-action-buttons button,
+  .subdivision-options-container,
+  .subdivision-option
+) {
+  border-radius: 14px;
+}
+
+body.synthwave-theme .edit-buttons-col {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 98px;
+}
+
+body.synthwave-theme .edit-buttons-col .sound-label {
+  width: 100%;
+  min-width: 98px;
+  padding-inline: 8px;
+  box-sizing: border-box;
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. Contrast & Typography Fixes (Default, AriZona, Comic Book, Synthwave, etc.)
+ * --------------------------------------------------------------------------- */
+.tap-tempo-btn {
+  color: var(--ReadableOnAlt1, #ffffff) !important;
+  text-shadow: none;
+}
+
+.track-action-row .random-btn {
+  color: var(--ReadableOnAlt1, #ffffff);
+  text-shadow: none;
+}
+
+.track-controls > button,
+.track-action-row button:not(.random-btn),
+.sound-label,
+.sound-selector-trigger,
+.mode-buttons-col button,
+#add-track-btn,
+.adjust-measure-length,
+.adjust-bar-length,
+.subdivision-option,
+.compact-select,
+.compact-input,
+.total-beats-display,
+.volume-value,
+#sticky-volume-value,
+#ab-loop-toggle-btn,
+.song-mode-button,
+.preset-action-buttons button,
+.track-action-modal .modal-actions button:not(.primary),
+.track-action-modal .close-button {
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  text-shadow: none;
+}
+
+.subdivision-option {
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 24%, transparent);
+}
+
+.subdivision-option:hover,
+.subdivision-option.hovered,
+.preset-action-buttons button:hover,
+.track-action-modal .modal-actions button:not(.primary):hover,
+.track-action-modal .modal-actions button:not(.primary):focus-visible,
+.track-action-modal .close-button:hover,
+.track-action-modal .close-button:focus-visible {
+  color: var(--ReadableOnAccent, var(--TextPrimary));
+  text-shadow: none;
+}
+
+.subdivision-option.current,
+.track-action-modal .modal-actions button.primary,
+.visualizer-mode-menu button:hover,
+.visualizer-mode-menu button:focus-visible,
+.visualizer-mode-menu button[aria-current="true"],
+.visualizer-mode-menu button[data-drag-hover="true"] {
+  color: var(--ReadableOnMain, var(--TextOnMain));
+  text-shadow: none;
+}
+
+.visualizer-mode-menu button {
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  text-shadow: none;
+}
+
+.track.muted .track-mute-btn,
+.track.soloed .track-solo-btn,
+.track-controls > .track-record-btn.recording,
+.bar-beat-indicator {
+  color: var(--ReadableOnMain, var(--TextOnMain));
+  text-shadow: none;
+}
+
+/* Crisp readable numbers inside BEATS & BARS accent cards (fixes white-on-peach in Default) */
+.beat-settings,
+.bar-settings,
+.beat-settings .beats-per-current-measure,
+.bar-settings .bars-length {
+  color: var(--ReadableOnAccent, var(--TextPrimary));
+  text-shadow: none;
+}
+
+/* Readable slider badges & labels inside tracks across light/dark track cards */
+.track-slider-label,
+.track-volume-label,
+.track-volume-value,
+.track-pitch-group .track-slider-label,
+.track-swing-group .track-slider-label,
+.track-pitch-group .track-slider-value,
+.track-swing-group .track-slider-value {
+  background-color: var(--Background);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 28%, transparent);
+  text-shadow: none;
+}
+
+.measure-settings-container > span,
+.bar-settings-container > span,
+.measure-settings-container > label,
+.bar-settings-container > label {
+  text-shadow: none;
+}
+
+/* Keep Synthwave track card dark & rich instead of washed-out pale lavender */
+body.synthwave-theme .track-color-0 {
+  --track-background: #1b0a52;
+  --track-text: #f5f0ff;
+}
+
+body.synthwave-theme .track-color-1 {
+  --track-background: #270e68;
+  --track-text: #f5f0ff;
+}
+
+/* Ensure Sync button & quality badge stay legible across all themes (including Dark yellow accent) */
+#share-btn {
+  color: var(--ReadableOnAccent, var(--TextPrimary));
+  text-shadow: none;
+}
+
+#sync-quality {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(10, 22, 14, 0.88) !important;
+  color: #8dffaa !important;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: inherit;
+  opacity: 0.72;
+}
+
+/* Tabular numbers for steady live readouts */
+.tempo,
+#sticky-bpm-display,
+.volume-value,
+#sticky-volume-value,
+.total-beats-display,
+#recording-timer,
+.sync-diagnostics-grid dd,
+.slider-value,
+.song-section-number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Upgraded Theme Menu (15 Themes + Swatches + Randomize Mixer + Textures)
+ *    Keep position: absolute and overflow: visible from style.css so Synthwave
+ *    (--BorderRadius: 50%) never clips corner controls or breaks layout tests.
+ * --------------------------------------------------------------------------- */
+.theme-menu {
+  grid-template-columns: repeat(3, minmax(114px, 1fr));
+  overflow: visible;
+  font-family: var(--ui-sans);
+}
+
+.theme-controls .theme-menu button {
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+}
+
+.theme-controls .theme-menu button:hover {
+  color: var(--ReadableOnAccent, var(--TextPrimary));
+}
+
+.theme-controls .theme-menu #random-theme-btn {
+  color: var(--ReadableOnAlt2, #ffffff);
+}
+
+@media (max-width: 640px) {
+  .theme-menu {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(95vw, 24rem);
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .theme-menu button {
+    min-width: 0;
+    min-height: 34px;
+    height: auto;
+    padding: 4px 5px;
+    gap: 4px;
+    font-size: 0.68rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .theme-menu .theme-swatch {
+    width: 9px;
+    height: 9px;
+  }
+
+  .random-mixer button,
+  .surface-strength-row button,
+  .fx-mode-row button {
+    min-height: 28px;
+    padding: 3px 5px;
+    font-size: 0.65rem;
+  }
+}
+
+.theme-menu button {
+  font-family: var(--ui-sans);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+.theme-menu button[data-theme][aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  font-weight: 700;
+}
+
+.theme-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  background: var(--swatch-bg, var(--Main));
+}
+
+.random-mixer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+}
+
+.random-mixer button {
+  padding: 4px 7px;
+  font-size: 0.72rem;
+  justify-content: center;
+}
+
+.random-mixer button[aria-pressed="true"],
+.surface-strength-row button[aria-pressed="true"],
+.fx-mode-row button[aria-pressed="true"] {
+  background-color: var(--Main);
+  color: var(--ReadableOnMain);
+  font-weight: 700;
+}
+
+.fx-controls {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 5px;
+  margin-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+  font-family: var(--ui-sans);
+  font-size: 0.74rem;
+}
+
+.fx-controls-label {
+  font-weight: 700;
+  color: var(--ReadableOnBackground);
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.fx-mode-row {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.fx-mode-row button {
+  justify-content: center;
+  padding: 4px 4px;
+  font-size: 0.72rem;
+}
+
+.surface-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 5px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+  font-family: var(--ui-sans);
+  font-size: 0.76rem;
+}
+
+.surface-controls-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.surface-controls-head label {
+  font-weight: 700;
+  color: var(--ReadableOnBackground);
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.surface-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto !important;
+  padding: 4px 6px;
+  border-radius: min(var(--BorderRadius, 10px), 10px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 35%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight);
+  font-family: var(--ui-sans);
+  font-size: 0.76rem;
+  text-shadow: none;
+}
+
+.surface-strength-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.surface-strength-row button {
+  justify-content: center;
+  padding: 4px 4px;
+  font-size: 0.72rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. Accessibility, Mobile Viewport & Touch Hardening
+ * --------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 3px solid var(--ReadableOnBackground, currentColor);
+  outline-offset: 2px;
+}
+
+.modal-content {
+  max-height: calc(var(--app-vh, 720px) * 0.92);
+}
+
+/* Firefox fallback only — keeping scrollbar-width out of Chromium so
+ * ::-webkit-scrollbar-track / -thumb honor themed --BorderRadius edges! */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 42%, transparent) transparent;
+  }
+}
+
+/* Centered, easy-to-grab scrollbar thumbs themed with --BorderRadius */
+:root {
+  --scrollbar-radius: min(var(--BorderRadius, 8px), 10px);
+  --slider-track-radius: min(var(--BorderRadius, 8px), 10px);
+  --slider-thumb-radius: var(--BorderRadius, 50%);
+}
+
+body.synthwave-theme {
+  --scrollbar-radius: 999px;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.modal-content::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--ReadableOnBackground, #000) 10%, transparent);
+  border-radius: var(--scrollbar-radius) !important;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 14%, transparent);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 48%, transparent);
+  border-radius: var(--scrollbar-radius) !important;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  min-height: 44px;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 72%, transparent);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+  border-radius: var(--scrollbar-radius) !important;
+}
+
+/* Mathematically centered horizontal range slider thumbs themed with --BorderRadius */
+input[type="range"]:not(.vertical-slider) {
+  --slider-track-h: 6px;
+  --slider-thumb-size: 20px;
+  --slider-fill-color: var(--Accent, var(--Main));
+  --slider-track-bg: color-mix(in srgb, var(--Alt1, #4682b4) 55%, transparent);
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent !important;
+  border-radius: var(--slider-track-radius) !important;
+  height: max(var(--slider-thumb-size), 28px) !important;
+  padding: 0;
+  vertical-align: middle;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+/* Neutralize style.css opaque square ::-webkit-slider-container behind the track */
+input[type="range"]:not(.vertical-slider)::-webkit-slider-container {
+  background: transparent !important;
+  border-radius: var(--slider-track-radius) !important;
+}
+
+.slider-wrapper input[type="range"]:not(.vertical-slider) {
+  --slider-track-h: 6px;
+  --slider-thumb-size: 22px;
+  touch-action: none;
+}
+
+input[type="range"].track-volume-slider,
+input[type="range"].track-pitch-slider,
+input[type="range"].track-swing-slider {
+  --slider-track-h: 6px;
+  --slider-thumb-size: 16px;
+  --slider-fill-color: var(--Accent, var(--Main));
+}
+
+input[type="range"]:not(.vertical-slider)::-webkit-slider-runnable-track {
+  height: var(--slider-track-h) !important;
+  border-radius: var(--slider-track-radius) !important;
+  border: none;
+  background: linear-gradient(
+    to right,
+    var(--slider-track-bg) 0%,
+    var(--slider-track-bg) var(--slider-fill-start, 0%),
+    var(--slider-fill-color) var(--slider-fill-start, 0%),
+    var(--slider-fill-color) var(--slider-fill-end, 0%),
+    var(--slider-track-bg) var(--slider-fill-end, 0%),
+    var(--slider-track-bg) 100%
+  ) !important;
+}
+
+input[type="range"]:not(.vertical-slider)::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--slider-thumb-size) !important;
+  height: var(--slider-thumb-size) !important;
+  margin-top: calc((var(--slider-track-h) - var(--slider-thumb-size)) / 2) !important;
+  border-radius: var(--slider-thumb-radius) !important;
+  border: 2px solid color-mix(in srgb, var(--Background, #fff) 85%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+input[type="range"]:not(.vertical-slider):hover::-webkit-slider-thumb,
+input[type="range"]:not(.vertical-slider):focus-visible::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--Accent, var(--Main)) 32%, transparent);
+}
+
+input[type="range"]:not(.vertical-slider)::-moz-range-track {
+  height: var(--slider-track-h) !important;
+  border-radius: var(--slider-track-radius) !important;
+  border: none;
+  background: linear-gradient(
+    to right,
+    var(--slider-track-bg) 0%,
+    var(--slider-track-bg) var(--slider-fill-start, 0%),
+    var(--slider-fill-color) var(--slider-fill-start, 0%),
+    var(--slider-fill-color) var(--slider-fill-end, 0%),
+    var(--slider-track-bg) var(--slider-fill-end, 0%),
+    var(--slider-track-bg) 100%
+  ) !important;
+}
+
+input[type="range"]:not(.vertical-slider)::-moz-range-thumb {
+  width: var(--slider-thumb-size) !important;
+  height: var(--slider-thumb-size) !important;
+  margin: 0 !important;
+  border-radius: var(--slider-thumb-radius) !important;
+  border: 2px solid color-mix(in srgb, var(--Background, #fff) 85%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+
+/* Keep vertical sliders inside Sound Effects modal properly vertical, centered & themed */
+input[type="range"].vertical-slider {
+  width: 28px !important;
+  height: 8rem !important;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: none;
+  accent-color: var(--Accent, var(--Main));
+}
+
+input[type="range"].vertical-slider::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  margin-left: 0;
+  border-radius: var(--slider-thumb-radius);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-transition-stage {
+    display: none !important;
+  }
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .sticky-mobile-controls,
+  .theme-menu,
+  .modal-content {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  input[type="range"]:not(.vertical-slider),
+  input[type="range"].track-volume-slider,
+  input[type="range"].track-pitch-slider,
+  input[type="range"].track-swing-slider {
+    --slider-thumb-size: 24px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. 20 High-Impact UX & UI Ergonomics Polish
+ * --------------------------------------------------------------------------- */
+
+/* 1 & 9. Inline editable BPM readout & 1/2x / 2x tempo multipliers */
+.ux-bpm-editable {
+  cursor: pointer;
+  border-bottom: 2px dashed color-mix(in srgb, var(--ReadableOnBackground, currentColor) 35%, transparent);
+  padding-inline: 4px;
+  border-radius: 6px;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.ux-bpm-editable:hover,
+.ux-bpm-editable:focus-visible {
+  background-color: color-mix(in srgb, var(--Accent, var(--Main)) 24%, transparent);
+  border-bottom-color: var(--Main);
+}
+
+.ux-bpm-input {
+  width: 4.2ch;
+  font: inherit;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 800;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 2px solid var(--Main);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-variant-numeric: tabular-nums;
+}
+
+.ux-tempo-multipliers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.ux-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 28%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-family: var(--ui-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 0.1s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.ux-mini-pill:hover,
+.ux-mini-pill:focus-visible {
+  background-color: var(--Accent);
+  color: var(--ReadableOnAccent, var(--TextPrimary));
+}
+
+.ux-mini-pill:active {
+  transform: scale(0.96);
+}
+
+/* 8. Mathrock / odd-meter quick time-signature presets */
+.ux-meter-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding-top: 4px;
+  margin-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 14%, transparent);
+}
+
+.ux-meter-btn {
+  min-height: 28px;
+  min-width: 36px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 26%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-family: var(--ui-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 0.1s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.ux-meter-btn:hover,
+.ux-meter-btn:focus-visible {
+  background-color: var(--Accent);
+  color: var(--ReadableOnAccent, var(--TextPrimary));
+}
+
+.ux-meter-btn[aria-pressed="true"] {
+  background-color: var(--Main);
+  color: var(--ReadableOnMain, var(--TextOnMain));
+  border-color: transparent;
+}
+
+/* 4. Live accessible toast notification pill */
+.ux-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 9500;
+  transform: translate(-50%, 16px);
+  opacity: 0;
+  pointer-events: none;
+  max-width: min(92vw, 420px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background-color: var(--Main);
+  color: var(--ReadableOnMain, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnMain, #fff) 30%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  font-family: var(--ui-sans);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.ux-toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 767px) {
+  .ux-toast {
+    bottom: 84px;
+  }
+}
+
+.ux-track-status-bar[hidden],
+.ux-edit-mode-banner[hidden],
+.ux-mix-alert-banner[hidden] {
+  display: none !important;
+}
+
+/* 5 & 7. Active edit mode banner + Clear Mutes/Solos bar */
+.ux-track-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 8px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.ux-edit-mode-banner,
+.ux-mix-alert-banner {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: var(--Background);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  border: 2px solid var(--Main);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+  font-family: var(--ui-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+body[data-ux-edit-mode="rest"] .bar-visual,
+body[data-ux-edit-mode="accent"] .bar-visual,
+body[data-ux-edit-mode="slice"] .bar-visual,
+body[data-ux-edit-mode="edit"] .bar-visual {
+  outline: 2px solid var(--Accent, var(--Main));
+  outline-offset: 2px;
+  cursor: crosshair;
+}
+
+/* 11. Active FX micro-badge on track Main / Sub sound buttons */
+.sound-label[data-has-fx],
+.edit-main-sound-btn[data-has-fx],
+.edit-sub-sound-btn[data-has-fx] {
+  position: relative;
+}
+
+.sound-label[data-has-fx]::after,
+.edit-main-sound-btn[data-has-fx]::after,
+.edit-sub-sound-btn[data-has-fx]::after {
+  content: "FX";
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background-color: var(--Accent);
+  color: var(--ReadableOnAccent, #ffffff);
+  font-family: var(--ui-sans);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+  line-height: 1.1;
+}
+
+/* 15. Pure-CSS beat numerals on main-beat squares (zero extra DOM nodes!) */
+.beat-square.main-beat-marker[data-beat-num] {
+  position: relative;
+}
+
+.beat-square.main-beat-marker[data-beat-num]::before {
+  content: attr(data-beat-num);
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-family: var(--ui-sans);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.62;
+  color: var(--ReadableOnMain, #ffffff);
+  pointer-events: none;
+  user-select: none;
+}
+
+.beat-square[data-slice-count]::before {
+  display: none;
+}
+
+/* 14. Active toolbar toggle highlight */
+.top-controls-area button.active,
+#ab-loop-toggle-btn.active,
+#song-mode-enabled[aria-pressed="true"],
+#speed-trainer-btn.active {
+  outline: 2px solid var(--Accent, var(--Main));
+  outline-offset: -2px;
+  font-weight: 800;
+}
+
+/* 16. Modal contrast & smooth scroll containment across all 15 themes */
+.modal-content {
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-content h2,
+.modal-content h3,
+.modal-content p,
+.modal-content label {
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  text-shadow: none;
+}
+
+.modal-content .close-button,
+.sound-effects-close,
+.sound-picker-close {
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+}
+
+/* 19. Tactile button press feedback */
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* 20. Live transport pulse ring on active Play button & active bar */
+@keyframes uxPlayPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--Main) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--Main) 0%, transparent);
+  }
+}
+
+#start-stop-btn.active {
+  animation: uxPlayPulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #start-stop-btn.active {
+    animation: none;
+  }
+  .ux-toast {
+    transition: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .ux-mini-pill,
+  .ux-meter-btn {
+    min-height: 36px;
+    padding: 4px 10px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. Zero-Scroll Single-Track Desktop Studio Rack (>= 900px wide, 1 track)
+ *    Keeps the top toolbar, global controls, and personal monitoring 100%
+ *    uncompacted at full proportions, gives Tempo + Play + Volume a roomy
+ *    studio transport band (never cramped), and compresses Track 1 into a
+ *    balanced 2-column horizontal studio rack with vh-adaptive vertical
+ *    rhythm so it fits cleanly without scrolling AND fills taller desktop
+ *    screens without excess bottom whitespace.
+ * --------------------------------------------------------------------------- */
+@media (min-width: 900px) and (min-height: 660px) {
+  /* Reclaim style.css's dead 112px desktop body top padding without squishing any top controls */
+  body[data-track-count="1"] {
+    padding-top: clamp(6px, calc((100vh - 760px) * 0.08 + 6px), 18px) !important;
+    padding-bottom: clamp(6px, calc((100vh - 760px) * 0.08 + 6px), 18px) !important;
+  }
+
+  body[data-track-count="1"] .main-container {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body[data-track-count="1"] .metronome-container {
+    flex: 1 0 auto;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    row-gap: clamp(2px, calc((100vh - 780px) * 0.06 + 2px), 12px);
+    align-content: space-evenly;
+  }
+
+  /* Keep top toolbar & global controls 100% full-size; only trim redundant outer margins */
+  body[data-track-count="1"] .top-controls-area {
+    margin-bottom: 0;
+  }
+
+  body[data-track-count="1"] .keyboard-shortcuts {
+    margin: 0 auto;
+  }
+
+  body[data-track-count="1"] .global-app-controls {
+    margin-bottom: 0;
+  }
+
+  /* Keep meter presets inline beside Count-In at full size so global-app-controls stays 2 clean rows */
+  body[data-track-count="1"] .ux-meter-presets {
+    width: auto;
+    padding-top: 0;
+    margin-top: 0;
+    border-top: none;
+    padding-left: 8px;
+    border-left: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 16%, transparent);
+  }
+
+  /* Roomy, full-proportioned horizontal transport band (Tempo + Play + Volume) */
+  body[data-track-count="1"] .tempo-container {
+    width: auto;
+    flex: 1 1 460px;
+    max-width: 640px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: clamp(2px, calc((100vh - 780px) * 0.03 + 2px), 8px) 12px;
+    margin: 0;
+  }
+
+  body[data-track-count="1"] .bpm-display {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px 6px;
+    flex: 0 0 auto;
+    min-width: 118px;
+    line-height: 1.05;
+  }
+
+  body[data-track-count="1"] .bpm-display .tempo {
+    font-size: 1.8rem;
+  }
+
+  body[data-track-count="1"] .bpm-display .bpm-text {
+    font-size: 0.98rem;
+  }
+
+  body[data-track-count="1"] .bpm-display .tempo-text-box {
+    width: 100%;
+    font-size: 0.78rem;
+    line-height: 1.1;
+  }
+
+  body[data-track-count="1"] .tempo-settings {
+    flex: 1 1 220px;
+    margin: 0;
+    gap: 10px;
+  }
+
+  body[data-track-count="1"] .tempo-slider {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+
+  body[data-track-count="1"] .adjust-tempo {
+    width: clamp(44px, calc((100vh - 780px) * 0.07 + 44px), 56px);
+    height: clamp(44px, calc((100vh - 780px) * 0.07 + 44px), 56px);
+    min-width: 44px;
+    margin: 0;
+    padding: 0;
+    font-size: 1.3rem;
+  }
+
+  body[data-track-count="1"] .start-stop-btn {
+    width: clamp(60px, calc((100vh - 780px) * 0.1 + 60px), 80px);
+    height: clamp(60px, calc((100vh - 780px) * 0.1 + 60px), 80px);
+    margin: 0 12px;
+    padding: 0;
+    line-height: 1;
+    font-size: 1.7rem;
+    flex: 0 0 auto;
+  }
+
+  body[data-track-count="1"] .volume-controls-container {
+    width: auto;
+    flex: 0 1 280px;
+    margin: 0;
+    padding: 2px 10px;
+    gap: 8px;
+  }
+
+  body[data-track-count="1"] #personal-monitoring {
+    margin: 0 auto;
+  }
+
+  /* Wide, balanced 2-column horizontal studio rack for Track 1 */
+  body[data-track-count="1"] .bar-display {
+    margin: 0;
+    width: 100%;
+  }
+
+  body[data-track-count="1"] .track {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    column-gap: 16px;
+    row-gap: clamp(3px, calc((100vh - 780px) * 0.04 + 3px), 12px);
+    margin: 0 auto;
+    padding: clamp(6px, calc((100vh - 780px) * 0.05 + 6px), 16px) 16px;
+    max-width: min(96%, 1160px);
+    width: min(96%, 1160px);
+  }
+
+  /* Top-left (rows 1..2): Track 1 title + >=12px clearance + Rec/Mute/Solo/Remove */
+  body[data-track-count="1"] .track-controls {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    row-gap: 10px;
+    margin-bottom: 0;
+    align-content: start;
+  }
+
+  body[data-track-count="1"] .track-controls > .track-name {
+    margin-bottom: 4px;
+    padding: clamp(0.18rem, calc((100vh - 780px) * 0.015 + 0.18rem), 0.4rem) 0.75rem;
+    font-size: 0.92rem;
+  }
+
+  /* Top-right row 1: Track Volume aligned alongside Track 1 title */
+  body[data-track-count="1"] .track-volume-controls {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Top-right row 2: Track/Bar/Reset/Rand aligned alongside Rec/Mute/Solo/Remove */
+  body[data-track-count="1"] .track-action-row {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    gap: 6px;
+    margin: 0;
+    height: auto;
+  }
+
+  /* Middle-left row 3: Main & Sub sound selectors + 2x2 edit mode buttons */
+  body[data-track-count="1"] .track-sound-controls {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: center;
+    gap: 4px;
+    margin: 0;
+  }
+
+  body[data-track-count="1"] .edit-buttons-col,
+  body[data-track-count="1"] .sound-selectors-col,
+  body[data-track-count="1"] .mode-buttons-col {
+    gap: 4px;
+    min-height: 0;
+  }
+
+  /* Middle-right row 3: Full-width Pitch & Swing sliders stacked cleanly to match Main/Sub height */
+  body[data-track-count="1"] .track-bottom-sliders-row {
+    grid-column: 2;
+    grid-row: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(3px, calc((100vh - 780px) * 0.03 + 3px), 10px);
+    width: 100%;
+    margin: 0;
+  }
+
+  body[data-track-count="1"] .track-pitch-group,
+  body[data-track-count="1"] .track-swing-group {
+    margin: 0;
+    padding: 0;
+  }
+
+  body[data-track-count="1"] .track-controls > button,
+  body[data-track-count="1"] .track-action-row button,
+  body[data-track-count="1"] .sound-label,
+  body[data-track-count="1"] .sound-selector-trigger,
+  body[data-track-count="1"] .mode-buttons-col button {
+    min-height: 26px;
+    height: clamp(26px, calc((100vh - 780px) * 0.05 + 26px), 36px);
+    padding-top: 1px;
+    padding-bottom: 1px;
+    font-size: 0.82rem;
+  }
+
+  body[data-track-count="1"] input[type="range"].track-volume-slider,
+  body[data-track-count="1"] input[type="range"].track-pitch-slider,
+  body[data-track-count="1"] input[type="range"].track-swing-slider {
+    height: 20px !important;
+  }
+
+  /* Row 4 full width: Measure bar display (expands lushly on taller desktop monitors) */
+  body[data-track-count="1"] .bar-display-container {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    padding: clamp(2px, calc((100vh - 780px) * 0.03 + 2px), 8px) 8px;
+    margin: 0;
+  }
+
+  body[data-track-count="1"] .bar-visual {
+    margin: 0;
+    padding-top: clamp(3px, calc((100vh - 780px) * 0.025 + 3px), 8px);
+    padding-bottom: clamp(3px, calc((100vh - 780px) * 0.025 + 3px), 8px);
+    min-height: 0;
+  }
+
+  body[data-track-count="1"] .beat-square {
+    height: clamp(26px, calc((100vh - 780px) * 0.14 + 26px), 54px);
+    min-height: 24px;
+  }
+
+  /* Row 5 full width: BEATS & BARS steppers */
+  body[data-track-count="1"] .measures-container {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    padding: 0;
+    margin: 0;
+  }
+
+  body[data-track-count="1"] .beat-settings,
+  body[data-track-count="1"] .bar-settings {
+    padding: clamp(2px, calc((100vh - 780px) * 0.02 + 2px), 6px) 8px;
+    margin: 0;
+    min-height: 0;
+  }
+
+  body[data-track-count="1"] .adjust-measure-length,
+  body[data-track-count="1"] .adjust-bar-length {
+    width: clamp(26px, calc((100vh - 780px) * 0.07 + 26px), 40px);
+    height: clamp(26px, calc((100vh - 780px) * 0.07 + 26px), 40px);
+    min-height: 26px;
+    margin: 0;
+    padding: 0;
+    font-size: 0.96rem;
+  }
+
+  body[data-track-count="1"] .measure-settings-container,
+  body[data-track-count="1"] .bar-settings-container {
+    padding: 0;
+    gap: 1px;
+    font-size: 0.76rem;
+    line-height: 1.1;
+  }
+
+  /* Bottom strip: + Track and Rehearsal tools neatly side-by-side */
+  body[data-track-count="1"] #add-track-btn {
+    min-height: 30px;
+    height: clamp(30px, calc((100vh - 780px) * 0.05 + 30px), 40px);
+    padding: 2px 20px;
+    margin: 2px 8px;
+    font-size: 0.88rem;
+  }
+
+  body[data-track-count="1"] #rehearsal-tools-panel {
+    margin: 2px 8px;
+    padding: 3px 14px;
+    min-height: 0;
+    height: auto;
+    align-self: center;
+    width: auto;
+  }
+
+  body[data-track-count="1"] #rehearsal-tools-panel > summary {
+    min-height: 24px;
+    padding: 2px 4px;
+    font-size: 0.88rem;
+    line-height: 1.2;
+  }
+
+  body[data-track-count="1"] .preset-controls {
+    margin: 0 8px;
+    padding: 0;
+  }
+
+  body[data-track-count="1"] #current-preset-display-heading {
+    margin: 0;
+    font-size: 0.84rem;
+  }
+
+  body[data-track-count="1"] #current-preset-display-heading:empty {
+    display: none;
+  }
+}
+
+/* Hardened contrast for Sound Edit modal action buttons across dark-highlight themes (e.g. Manga) */
+#sound-settings-modal .preset-btn,
+#sound-settings-modal #fx-btn {
+  color: var(--ReadableOnHighlight, var(--TextPrimary)) !important;
+  text-shadow: none !important;
+}
+
+#sound-settings-modal .preset-btn[aria-pressed="true"] {
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff)) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. Multi-Track Workspace Suite (2+ tracks only — single-track stays untouched)
+ *    #2  Active-Track Accordion ("Focus" view) & manual track fold
+ *    #7  Sticky Transport + Track Jump Pills rail
+ *    #14 Pointer & Keyboard Drag-to-Reorder handle + drop indicators
+ *    #15 1-Click Horizontal Channel Mixer Console
+ *    #20 Collapsible Top Header Drawer (▲ Header / H shortcut)
+ * --------------------------------------------------------------------------- */
+body[data-track-count="1"] .mt-workspace-bar,
+body[data-track-count="1"] .mt-track-header-tools,
+body[data-track-count="1"] .mt-minimap-shell {
+  display: none !important;
+}
+
+/* Sticky Multi-Track Workspace Bar */
+.mt-workspace-bar {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  width: min(98%, 1240px);
+  max-width: 100%;
+  margin: 6px auto 8px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: var(--BorderRadius, 10px);
+  background: color-mix(in srgb, var(--Background, #fff) 92%, var(--Main, #000) 8%);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.mt-bar-primary {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+}
+
+.mt-tools-drawer {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 15%, transparent);
+}
+
+.mt-tools-drawer[hidden] {
+  display: none !important;
+}
+
+.mt-search-input {
+  flex: 1 1 170px;
+  min-width: 130px;
+  max-width: 260px;
+  height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--BorderRadius, 8px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 26%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+.mt-search-input::placeholder {
+  color: color-mix(in srgb, var(--ReadableOnHighlight, var(--TextPrimary)) 65%, transparent);
+}
+
+.mt-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--BorderRadius, 8px);
+  background: color-mix(in srgb, var(--ReadableOnBackground, #000) 9%, transparent);
+}
+
+.mt-filter-btn,
+.mt-autofold-btn,
+.mt-compare-btn,
+.mt-compare-clear-btn,
+.mt-tools-toggle {
+  height: 26px;
+  min-height: 26px;
+  padding: 2px 9px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+}
+
+.mt-tools-toggle {
+  height: 28px;
+  min-height: 28px;
+  font-size: 0.78rem;
+}
+
+.mt-filter-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+}
+
+.mt-filter-btn.is-active,
+.mt-autofold-btn.is-active,
+.mt-compare-btn.is-active,
+.mt-tools-toggle.is-active {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+  border-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+}
+
+.mt-compare-clear-btn {
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+}
+
+.mt-compare-clear-btn[hidden] {
+  display: none !important;
+}
+
+.mt-filter-status {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  margin-left: auto;
+}
+
+.mt-workspace-bar[hidden] {
+  display: none !important;
+}
+
+/* Mini-Transport (auto-appears when main Play scrolls out of view OR header is folded) */
+.mt-mini-transport {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding-right: 8px;
+  border-right: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 18%, transparent);
+}
+
+.mt-workspace-bar[data-transport-docked="true"] .mt-mini-transport {
+  display: inline-flex;
+}
+
+.mt-play-btn {
+  width: 34px;
+  height: 32px;
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 800;
+  border-radius: var(--BorderRadius, 8px);
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 25%, transparent);
+  cursor: pointer;
+}
+
+.mt-play-btn.is-playing {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--Accent, var(--Main)) 55%, transparent);
+}
+
+.mt-bpm-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: var(--BorderRadius, 8px);
+  background: color-mix(in srgb, var(--Highlight, #eee) 75%, transparent);
+  color: var(--ReadableOnHighlight, var(--ReadableOnBackground, #000));
+}
+
+.mt-bpm-step {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 22%, transparent);
+  border-radius: var(--BorderRadius, 6px);
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mt-bpm-readout {
+  font-size: 0.82rem;
+  font-weight: 700;
+  min-width: 58px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Track Jump Pills Rail */
+.mt-jump-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+.mt-jump-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-height: 28px;
+  padding: 2px 9px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 8px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mt-jump-pill:hover {
+  transform: translateY(-1px);
+}
+
+.mt-jump-pill.is-selected {
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+  border-color: var(--ReadableOnBackground, currentColor);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--Accent, var(--Main)) 45%, transparent);
+}
+
+.mt-jump-pill.is-muted {
+  opacity: 0.55;
+}
+
+.mt-jump-pill.is-solo {
+  box-shadow: 0 0 0 2px var(--Main);
+}
+
+.mt-jump-pill.is-comparing {
+  outline: 2px solid var(--Main);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--Accent, var(--Main)) 70%, var(--Highlight));
+  color: var(--ReadableOnAccent, var(--ReadableOnHighlight, #000));
+}
+
+.mt-pill-pin {
+  font-size: 0.68rem;
+  line-height: 1;
+}
+
+.mt-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--track-background, var(--Main));
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  flex: 0 0 auto;
+}
+
+.mt-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* View Mode Switcher & Header Collapse Button */
+.mt-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.mt-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--BorderRadius, 8px);
+  background: color-mix(in srgb, var(--ReadableOnBackground, #000) 10%, transparent);
+}
+
+.mt-view-btn,
+.mt-header-toggle {
+  height: 28px;
+  min-height: 28px;
+  padding: 2px 10px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+}
+
+.mt-view-btn.is-active,
+.mt-header-toggle.is-active {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+  border-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 20%, transparent);
+}
+
+.mt-header-toggle {
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+}
+
+/* #20 Collapsible Top Header Drawer */
+body.mt-header-collapsed .top-controls-area,
+body.mt-header-collapsed .keyboard-shortcuts,
+body.mt-header-collapsed .global-app-controls,
+body.mt-header-collapsed .tempo-container,
+body.mt-header-collapsed #start-stop-btn,
+body.mt-header-collapsed .volume-controls-container,
+body.mt-header-collapsed #personal-monitoring {
+  display: none !important;
+}
+
+body.mt-header-collapsed {
+  padding-top: 8px !important;
+}
+
+body.mt-header-collapsed .metronome-container {
+  padding-top: 2px;
+}
+
+/* #14, #9, #13 Per-Track Header Tools (Group + Pin + Drag Handle + Fold Chevron) when 2+ tracks exist */
+body:not([data-track-count="1"]) .track-controls > .track-name {
+  padding-right: 8.4rem;
+}
+
+.mt-group-btn {
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 5px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnAccent, #000) 28%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 28%, transparent) !important;
+  color: var(--ReadableOnAccent, var(--TextPrimary)) !important;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: none !important;
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease !important;
+}
+
+.mt-group-btn.has-group {
+  background: var(--Main) !important;
+  color: var(--ReadableOnMain, #fff) !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mt-group-btn {
+  display: none !important;
+}
+
+.mt-track-header-tools {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: end;
+  align-self: center;
+  margin-bottom: 4px;
+  margin-right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 3;
+}
+
+.mt-pin-btn,
+.mt-drag-handle,
+.mt-collapse-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnAccent, #000) 28%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 28%, transparent) !important;
+  color: var(--ReadableOnAccent, var(--TextPrimary)) !important;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: none !important;
+  cursor: pointer;
+}
+
+.mt-pin-btn.is-pinned {
+  background: var(--Main) !important;
+  color: var(--ReadableOnMain, #fff) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--Accent, var(--Main)) 60%, transparent);
+}
+
+/* #9 Pin-to-Top Sticky Reference Track */
+body:not([data-track-count="1"]) .track.mt-pinned {
+  position: sticky;
+  top: 56px;
+  z-index: 820;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28), 0 0 0 2px var(--Accent, var(--Main)) !important;
+}
+
+body:not([data-track-count="1"]) .track.mt-filtered-out {
+  display: none !important;
+}
+
+/* #18 Color-Coded Left Spine & Zero-Overhead Live Hit Pulse */
+body:not([data-track-count="1"]) .track.track-color-0 { --mt-spine-color: var(--Accent, #ffc471); }
+body:not([data-track-count="1"]) .track.track-color-1 { --mt-spine-color: var(--Main, #00b430); }
+body:not([data-track-count="1"]) .track.track-color-2 { --mt-spine-color: var(--Alt1, #4682b4); }
+body:not([data-track-count="1"]) .track.track-color-3 { --mt-spine-color: color-mix(in srgb, var(--Accent, #ff9) 65%, var(--Main, #0b3)); }
+body:not([data-track-count="1"]) .track.track-color-4 { --mt-spine-color: color-mix(in srgb, var(--Alt1, #48b) 60%, var(--Accent, #fc7)); }
+body:not([data-track-count="1"]) .track.track-color-5 { --mt-spine-color: color-mix(in srgb, var(--Main, #0b3) 55%, var(--Alt1, #48b)); }
+
+body:not([data-track-count="1"]) .track {
+  border-left: 5px solid var(--mt-spine-color, var(--Accent, var(--Main))) !important;
+  transition: box-shadow 0.14s ease, opacity 0.18s ease;
+}
+
+body:not([data-track-count="1"]) .track:has(.beat-square.highlighted) {
+  box-shadow: -4px 0 16px color-mix(in srgb, var(--mt-spine-color, var(--Accent, var(--Main))) 72%, transparent), 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+body:not([data-track-count="1"]) .track.muted {
+  opacity: 0.76;
+}
+
+.mt-drag-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+body.mt-reordering,
+body.mt-reordering .mt-drag-handle {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.track.mt-dragging {
+  opacity: 0.55;
+  transform: scale(0.98);
+  outline: 2px dashed var(--Accent, var(--Main));
+}
+
+.track.mt-drop-before {
+  box-shadow: 0 -4px 0 0 var(--Accent, var(--Main)), 0 8px 20px rgba(0, 0, 0, 0.22) !important;
+}
+
+.track.mt-drop-after {
+  box-shadow: 0 4px 0 0 var(--Accent, var(--Main)), 0 8px 20px rgba(0, 0, 0, 0.22) !important;
+}
+
+body[data-mt-view="mixer"] .track.mt-drop-before {
+  box-shadow: -4px 0 0 0 var(--Accent, var(--Main)), 0 8px 20px rgba(0, 0, 0, 0.22) !important;
+}
+
+body[data-mt-view="mixer"] .track.mt-drop-after {
+  box-shadow: 4px 0 0 0 var(--Accent, var(--Main)), 0 8px 20px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* #2 Focus Accordion View & Manually Folded Track Strips */
+body:not([data-track-count="1"]) .track {
+  scroll-margin-top: 64px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: min(98%, 1160px);
+  margin: 0 auto;
+  gap: 8px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track {
+  max-width: 100%;
+  width: 100%;
+}
+
+/* Give the active expanded track in Focus mode the sleek 2-column horizontal rack on desktop */
+@media (min-width: 900px) {
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    column-gap: 16px;
+    row-gap: 8px;
+    padding: 10px 16px;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-controls {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    row-gap: 10px;
+    margin-bottom: 0;
+    align-content: start;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-volume-controls {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-action-row {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    margin: 0;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-sound-controls {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: center;
+    margin: 0;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .track-bottom-sliders-row {
+    grid-column: 2;
+    grid-row: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .bar-display-container {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin: 0;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="focus"] #all-tracks-wrapper > .track:not(.mt-folded) .measures-container {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    margin: 0;
+  }
+}
+
+/* Folded 1-row live strip (inactive tracks in Focus view, or manually collapsed tracks in Cards view) */
+body:not([data-track-count="1"]) .track.mt-folded {
+  grid-column: 1 / -1;
+  max-width: 100% !important;
+  width: 100%;
+  display: grid !important;
+  grid-template-columns: minmax(220px, 290px) minmax(130px, 190px) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 12px !important;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-action-row,
+body:not([data-track-count="1"]) .track.mt-folded .track-sound-controls,
+body:not([data-track-count="1"]) .track.mt-folded .track-bottom-sliders-row,
+body:not([data-track-count="1"]) .track.mt-folded .measures-container,
+body:not([data-track-count="1"]) .track.mt-folded .track-record-btn,
+body:not([data-track-count="1"]) .track.mt-folded .track-remove-btn,
+body:not([data-track-count="1"]) .track.mt-folded .track-reuse-notes-btn {
+  display: none !important;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-controls {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 5px;
+  row-gap: 0;
+  margin: 0;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-controls > .track-name {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  margin: 0;
+  padding: 0.28rem 0.6rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .mt-track-header-tools {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  margin: 0;
+  justify-self: start;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-mute-btn {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+  min-width: 30px !important;
+  width: 30px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  font-size: 0.78rem;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-solo-btn {
+  grid-column: 4 !important;
+  grid-row: 1 !important;
+  min-width: 30px !important;
+  width: 30px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  font-size: 0.78rem;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-mute-btn .track-action-label,
+body:not([data-track-count="1"]) .track.mt-folded .track-solo-btn .track-action-label {
+  display: none;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-mute-btn .track-action-icon,
+body:not([data-track-count="1"]) .track.mt-folded .track-solo-btn .track-action-icon,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-action-icon,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .control-icon {
+  display: inline-block !important;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-volume-controls {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  margin: 0;
+  padding: 0;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .track-volume-label {
+  display: none;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .bar-display-container {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+  width: 100%;
+  margin: 0;
+  padding: 2px 4px;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .bar-visual {
+  margin: 0;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  min-height: 30px;
+}
+
+body:not([data-track-count="1"]) .track.mt-folded .beat-square {
+  height: 22px;
+  min-height: 22px;
+}
+
+@media (max-width: 720px) {
+  body:not([data-track-count="1"]) .track.mt-folded {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  body:not([data-track-count="1"]) .track.mt-folded .track-controls,
+  body:not([data-track-count="1"]) .track.mt-folded .track-volume-controls,
+  body:not([data-track-count="1"]) .track.mt-folded .bar-display-container {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+}
+
+/* #15 1-Click Horizontal Channel Mixer Console */
+body:not([data-track-count="1"])[data-mt-view="mixer"] #all-tracks-wrapper {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  justify-content: safe center;
+  align-items: stretch;
+  gap: 10px;
+  padding: 6px 8px 14px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] #all-tracks-wrapper > .track {
+  flex: 0 0 162px;
+  width: 162px;
+  max-width: 162px;
+  min-width: 162px;
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 9px 8px !important;
+  margin: 0;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-action-row,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .sound-selectors-col,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mode-buttons-col,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .measures-container,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mt-collapse-btn,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-reuse-notes-btn {
+  display: none !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-controls {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px;
+  row-gap: 6px;
+  margin: 0;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-controls > .track-name {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  margin: 0;
+  padding: 0.3rem 2.2rem 0.3rem 0.45rem;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .mt-track-header-tools {
+  margin-bottom: 0;
+  margin-right: 3px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-record-btn {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-mute-btn {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-solo-btn {
+  grid-column: 3 !important;
+  grid-row: 2 !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-record-btn,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-mute-btn,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-solo-btn {
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 2px !important;
+  font-size: 0.75rem;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-remove-btn {
+  display: none !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-action-label,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .record-label {
+  display: none;
+}
+
+/* Vertical Volume Fader inside Channel Strip */
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-volume-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: var(--BorderRadius, 8px);
+  background: color-mix(in srgb, var(--Background, #000) 14%, transparent);
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-volume-label {
+  display: none;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track input[type="range"].track-volume-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 28px !important;
+  height: 132px !important;
+  min-height: 132px !important;
+  flex: 0 0 132px;
+  margin: 0 auto !important;
+  touch-action: none;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track input[type="range"].track-volume-slider::-webkit-slider-runnable-track {
+  width: 6px !important;
+  height: 100% !important;
+  background: var(--slider-track-bg) !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track input[type="range"].track-volume-slider::-webkit-slider-thumb {
+  margin-top: 0 !important;
+  margin-left: calc((6px - var(--slider-thumb-size)) / 2) !important;
+}
+
+/* Quick Main / Sub Edit Buttons Row in Mixer Strip */
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-sound-controls {
+  display: block;
+  margin: 0;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .edit-buttons-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  min-height: 0;
+  gap: 4px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .sound-label {
+  height: 26px;
+  min-height: 26px;
+  font-size: 0.72rem;
+  padding: 2px 4px;
+  width: 100%;
+}
+
+/* Compact Pitch & Swing rows in Mixer Strip */
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-bottom-sliders-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-slider-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-slider-label,
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .track-slider-value {
+  font-size: 0.7rem;
+  min-width: 0;
+  padding: 1px 4px;
+}
+
+/* Compact live beat pulse bar at the foot of each Mixer Channel Strip */
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .bar-display-container {
+  margin: auto 0 0;
+  padding: 2px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .bar-visual {
+  padding: 3px 4px;
+  min-height: 22px;
+  margin: 0;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .beat-square {
+  height: 16px;
+  min-height: 16px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="mixer"] .track .bar-beat-indicator {
+  display: none;
+}
+
+/* #5 Polyrhythm Alignment View (Equal-Width Stacked Beat Lanes + Vertical Alignment Guides) */
+body:not([data-track-count="1"])[data-mt-view="align"] #all-tracks-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(98%, 1200px);
+  margin: 0 auto;
+  width: 100%;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] #all-tracks-wrapper > .track {
+  max-width: 100% !important;
+  width: 100%;
+  display: grid !important;
+  grid-template-columns: 270px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 7px 12px !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-action-row,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-sound-controls,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-bottom-sliders-row,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .measures-container,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-record-btn,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-remove-btn,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-reuse-notes-btn,
+body:not([data-track-count="1"])[data-mt-view="align"] .track .mt-collapse-btn {
+  display: none !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-controls {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto auto auto !important;
+  align-items: center;
+  gap: 4px;
+  row-gap: 0;
+  margin: 0;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-controls > .track-name {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  margin: 0;
+  padding: 0.22rem 0.55rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .mt-track-header-tools {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  margin: 0;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-mute-btn {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-solo-btn {
+  grid-column: 4 !important;
+  grid-row: 1 !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-action-label {
+  display: none;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-action-icon {
+  display: inline-block !important;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-volume-controls {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  margin: 0;
+  padding: 0;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .track-volume-label {
+  display: none;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .bar-display-container {
+  grid-column: 2 !important;
+  grid-row: 1 / span 2 !important;
+  width: 100%;
+  margin: 0;
+  padding: 2px 4px;
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .bar-visual {
+  position: relative;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  padding: 5px 62px 5px 8px;
+  min-height: 44px;
+  /* Vertical alignment guide lines at 25% / 50% / 75% across all stacked tracks */
+  background-image: linear-gradient(
+    to right,
+    transparent calc(25% - 1px),
+    color-mix(in srgb, var(--ReadableOnBackground, #000) 20%, transparent) 25%,
+    transparent calc(25% + 1px),
+    transparent calc(50% - 1px),
+    color-mix(in srgb, var(--ReadableOnBackground, #000) 32%, transparent) 50%,
+    transparent calc(50% + 1px),
+    transparent calc(75% - 1px),
+    color-mix(in srgb, var(--ReadableOnBackground, #000) 20%, transparent) 75%,
+    transparent calc(75% + 1px)
+  );
+}
+
+body:not([data-track-count="1"])[data-mt-view="align"] .track .beat-square {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 6px !important;
+  max-width: none !important;
+  height: 32px;
+  min-height: 30px;
+}
+
+@media (max-width: 780px) {
+  body:not([data-track-count="1"])[data-mt-view="align"] #all-tracks-wrapper > .track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="align"] .track .bar-display-container {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. Choreographed UI Transitions & Micro-Animations (GPU-composited)
+ *    Animates workspace drawers, header fold/unfold, jump pills, rotating
+ *    chevrons, pin springs, modals, popovers, and tactile button state changes.
+ *    Automatically disabled under prefers-reduced-motion: reduce.
+ * --------------------------------------------------------------------------- */
+@keyframes mtBarReveal {
+  from { opacity: 0; transform: translateY(-8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mtDrawerSlideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mtMiniTransportIn {
+  from { opacity: 0; transform: translateX(-10px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mtHeaderReveal {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes uxPopIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.mt-workspace-bar:not([hidden]) {
+  animation: mtBarReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mt-tools-drawer:not([hidden]) {
+  animation: mtDrawerSlideDown 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mt-workspace-bar[data-transport-docked="true"] .mt-mini-transport {
+  animation: mtMiniTransportIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth rotating fold chevron & springy pin tilt */
+.mt-collapse-btn {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, color 160ms ease !important;
+}
+
+.track.mt-folded .mt-collapse-btn {
+  transform: rotate(-90deg);
+}
+
+.mt-pin-btn {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, box-shadow 180ms ease !important;
+}
+
+.mt-pin-btn.is-pinned {
+  transform: rotate(-22deg) scale(1.1);
+}
+
+.mt-drag-handle {
+  transition: transform 160ms ease, background-color 160ms ease !important;
+}
+
+.mt-drag-handle:hover {
+  transform: scale(1.08);
+}
+
+/* Tactile micro-transitions across all workspace & core control buttons */
+.mt-view-btn,
+.mt-filter-btn,
+.mt-autofold-btn,
+.mt-compare-btn,
+.mt-compare-clear-btn,
+.mt-tools-toggle,
+.mt-header-toggle,
+.mt-play-btn,
+.mt-bpm-step,
+.ux-meter-btn,
+.ux-mini-pill,
+.track-controls > button,
+.track-action-row button,
+.mode-buttons-col button,
+.top-controls-area button,
+.global-app-controls button,
+.adjust-tempo,
+.adjust-measure-length,
+.adjust-bar-length,
+.start-stop-btn {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+
+.mt-view-btn:active,
+.mt-filter-btn:active,
+.mt-autofold-btn:active,
+.mt-compare-btn:active,
+.mt-compare-clear-btn:active,
+.mt-tools-toggle:active,
+.mt-header-toggle:active,
+.mt-play-btn:active,
+.mt-bpm-step:active,
+.mt-jump-pill:active {
+  transform: scale(0.95);
+}
+
+.beat-square {
+  transition:
+    background-color 130ms ease,
+    border-color 130ms ease,
+    box-shadow 150ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+}
+
+/* Smooth animated entrances for modals, menus, panels, and status banners */
+.modal[style*="display: block"] .modal-content,
+.modal[style*="display: flex"] .modal-content,
+.modal.open .modal-content,
+#theme-menu:not([hidden]),
+.visualizer-mode-menu:not([hidden]),
+.subdivision-options-container.visible,
+#song-mode-panel:not([hidden]),
+.ux-edit-mode-banner:not([hidden]),
+.ux-mix-alert-banner:not([hidden]) {
+  animation: uxPopIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth header return when unfolding from collapsed state */
+body:not(.mt-header-collapsed) .top-controls-area,
+body:not(.mt-header-collapsed) .global-app-controls,
+body:not(.mt-header-collapsed) .tempo-container {
+  transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-workspace-bar,
+  .mt-tools-drawer,
+  .mt-mini-transport,
+  .modal-content,
+  #theme-menu,
+  .visualizer-mode-menu,
+  .subdivision-options-container,
+  #song-mode-panel,
+  .ux-edit-mode-banner,
+  .ux-mix-alert-banner {
+    animation: none !important;
+  }
+
+  .mt-collapse-btn,
+  .mt-pin-btn,
+  .mt-drag-handle,
+  .mt-jump-pill,
+  .mt-view-btn,
+  .mt-filter-btn,
+  .mt-autofold-btn,
+  .mt-compare-btn,
+  .mt-compare-clear-btn,
+  .mt-tools-toggle,
+  .mt-header-toggle,
+  .mt-play-btn,
+  .mt-bpm-step,
+  .mt-edit-btn,
+  .mt-col-btn,
+  .mt-banks-btn,
+  .mt-bank-tab,
+  .mt-group-action-btn,
+  .mt-minimap-toggle,
+  .mt-minimap-row,
+  .ux-meter-btn,
+  .ux-mini-pill,
+  .track,
+  .beat-square {
+    transition: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 10. Batch 3 Multi-Track Power Tools:
+ *     #17 Shared Edit-Mode Quick Strip, #4 Adaptive Column Count,
+ *     #12 Paged Banks, #13 Group Controls, #8 Floating Track Minimap
+ * --------------------------------------------------------------------------- */
+.mt-edit-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--BorderRadius, 8px);
+  background: color-mix(in srgb, var(--ReadableOnBackground, #000) 9%, transparent);
+  flex: 0 0 auto;
+}
+
+.mt-edit-btn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--BorderRadius, 6px);
+  background: transparent;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 150ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.mt-edit-btn.is-active {
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+  border-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 25%, transparent);
+}
+
+/* #4 Adaptive Column Count & #12 Banks / #13 Group Controls inside Drawer */
+.mt-col-switcher,
+.mt-group-controls,
+.mt-banks-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mt-banks-tabs[hidden] {
+  display: none !important;
+}
+
+.mt-drawer-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  opacity: 0.8;
+}
+
+.mt-col-btn,
+.mt-banks-btn,
+.mt-bank-tab,
+.mt-group-action-btn {
+  height: 26px;
+  min-height: 26px;
+  padding: 2px 8px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 150ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.mt-col-btn.is-active,
+.mt-banks-btn.is-active,
+.mt-bank-tab.is-active {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+}
+
+.mt-group-select {
+  height: 26px;
+  padding: 1px 6px;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+@media (min-width: 720px) {
+  body:not([data-track-count="1"])[data-mt-view="cards"][data-mt-cols="1"] #all-tracks-wrapper {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="cards"][data-mt-cols="1"] #all-tracks-wrapper > .track {
+    max-width: min(98%, 1160px);
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="cards"][data-mt-cols="2"] #all-tracks-wrapper {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  body:not([data-track-count="1"])[data-mt-view="cards"][data-mt-cols="3"] #all-tracks-wrapper {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* #8 Floating Collapsible Track Minimap Drawer (3+ tracks) */
+@keyframes mtMinimapSlideIn {
+  from { opacity: 0; transform: translateX(16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.mt-minimap-shell {
+  position: fixed;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 880;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.mt-minimap-shell[hidden] {
+  display: none !important;
+}
+
+.mt-minimap-toggle,
+.mt-minimap-drawer {
+  pointer-events: auto;
+}
+
+.mt-minimap-toggle {
+  padding: 6px 10px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 8px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 28%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 92%, var(--Main, #000) 8%);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.mt-minimap-toggle.is-active {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+}
+
+.mt-minimap-drawer {
+  width: 236px;
+  max-height: 68vh;
+  overflow-y: auto;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: var(--BorderRadius, 10px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 95%, var(--Main, #000) 5%);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: mtMinimapSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mt-minimap-drawer[hidden] {
+  display: none !important;
+}
+
+.mt-minimap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 16%, transparent);
+}
+
+.mt-minimap-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.mt-minimap-close {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mt-minimap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mt-minimap-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 14%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease, opacity 160ms ease, background-color 160ms ease;
+}
+
+.mt-minimap-row:hover {
+  transform: translateX(-2px);
+}
+
+.mt-minimap-row.is-selected {
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+  border-color: var(--ReadableOnBackground, currentColor);
+}
+
+.mt-minimap-row.is-muted {
+  opacity: 0.56;
+}
+
+.mt-mm-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mt-mm-group {
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.mt-mm-btn {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  background: transparent;
+  color: inherit;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mt-mm-btn.is-active {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+}
+
+.mt-mm-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-minimap-drawer {
+    animation: none !important;
+  }
+}

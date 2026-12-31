@@ -17,7 +17,6 @@ function instrument(track) {
 }
 function editable() {
   if (window.isHost === false) throw new Error('Only the host can apply notes.');
-  if (AppState.isPlaying()) throw new Error('Stop playback before applying notes.');
 }
 function close() {
   const view = active;

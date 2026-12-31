@@ -221,7 +221,7 @@ const PresetController = {
       const generation = ++presetLoadGeneration;
       const current = () => window.isHost && generation === presetLoadGeneration;
       await AppState.loadPresetData(presetData, {
-        history: AppState.isPlaying() ? 'external' : 'local',
+        history: 'local',
         guard: current,
       });
       if (!current()) return null;

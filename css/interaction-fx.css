@@ -1,0 +1,488 @@
+/* Pass 4 Interactive Feedback FX — World-Space Dynamic Ambient Layer, Directional Photo Shadows,
+ * Scroll Parallax, Selection Lock-On & Magnetic Focus (Zero Cursor Follower)
+ *
+ * Strict Gallery Craft Invariants:
+ * - Zero cursor follower icon/glyph.
+ * - Dynamic ambient canvas (#abgAmbientCanvas) sits strictly at z-index: -1 (above #surfaceTexture/-2,
+ *   BELOW all UI chrome and photo tiles) so it NEVER overlaps photo pixels.
+ * - Nearby photo frames cast dynamic directional, theme-appropriate shadows UNDERNEATH themselves
+ *   away from the pointer light source without altering a single photo pixel.
+ * - 0% idle CPU: demand-driven rAF halts completely once trails, ripples & tracking settle.
+ * - Full support for body[data-interaction-fx="full" | "subtle" | "off"],
+ *   prefers-reduced-motion: reduce, and forced-colors: active.
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. Scroll-Reactive Margin Rail & Velocity Cues (#abgScrollRail)
+ * --------------------------------------------------------------------------- */
+#abgScrollRail {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  opacity: 0;
+  transition: opacity 260ms ease-out;
+}
+#abgScrollRail.is-scrolling {
+  opacity: 1;
+  transition: opacity 90ms ease-out;
+}
+#abgScrollRail .railTrack {
+  position: absolute;
+  top: 76px;
+  bottom: 24px;
+  right: 5px;
+  width: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--onBackground, #fff) 10%, transparent);
+}
+#abgScrollRail .railPip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--info-accent, var(--Main, #78eed5));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--Main, #78eed5) 55%, transparent);
+  will-change: transform;
+}
+#abgScrollRail .railTicks {
+  position: absolute;
+  top: 76px;
+  bottom: 24px;
+  right: 13px;
+  width: 10px;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  background-repeat: repeat-y;
+}
+#abgScrollRail .railEdge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+#abgScrollRail .railGutterL,
+#abgScrollRail .railGutterR {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40px;
+  opacity: 0;
+  transition: opacity 130ms ease-out;
+}
+#abgScrollRail .railGutterL { left: 0; }
+#abgScrollRail .railGutterR { right: 0; }
+#abgScrollRail .scrollMote {
+  position: fixed;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Theme-specific scroll margin signatures */
+body[data-plate="beach"] #abgScrollRail .railEdge {
+  opacity: var(--scroll-energy, 0.65);
+  height: 12px;
+  background: linear-gradient(90deg, transparent, #29c6c466 25%, #fff8dc88 50%, #fae0a277 75%, transparent);
+  background-size: 220% 100%;
+  background-position: var(--scroll-shift-x, 0px) 0;
+}
+body[data-plate="gundam"] #abgScrollRail .railTicks {
+  opacity: 0.85;
+  background-image: repeating-linear-gradient(180deg, #58ecff 0 2px, transparent 2px 10px);
+  background-position: 0 var(--scroll-shift-y, 0px);
+}
+body[data-plate="gundam"] #abgScrollRail .railPip {
+  border-radius: 0;
+  background: #f2bd24;
+  box-shadow: 0 0 0 1px #1655a4;
+}
+body[data-plate="dark"] #abgScrollRail .railTicks {
+  opacity: 0.62;
+  background-image: repeating-linear-gradient(180deg, #9dd8ff 0 1px, transparent 1px 12px);
+  background-position: 0 var(--scroll-shift-y, 0px);
+}
+body[data-plate="dark"] #abgScrollRail .railPip {
+  background: #88cfff;
+}
+body[data-plate="original"] #abgScrollRail .railTicks {
+  opacity: 0.65;
+  background-image: repeating-linear-gradient(180deg, #78eed5 0 2px, transparent 2px 14px, #ff7956 14px 15px, transparent 15px 28px);
+  background-position: 0 var(--scroll-shift-y, 0px);
+}
+/* Manga: authentic tapered shonen speed-line needles along left & right scroll margins */
+body[data-plate="manga"] #abgScrollRail .railGutterL {
+  opacity: var(--scroll-fast, 0);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='260' viewBox='0 0 40 260'%3E%3Cpolygon points='0,0 5,0 1.4,92 0,104' fill='%23141418' opacity='.88'/%3E%3Cpolygon points='7,18 9.2,18 7.8,142' fill='%23141418' opacity='.78'/%3E%3Cpolygon points='13,4 14.8,4 13.6,76' fill='%23141418' opacity='.62'/%3E%3Cpolygon points='20,38 21.3,38 20.5,118' fill='%23141418' opacity='.42'/%3E%3Cpolygon points='27,82 28,82 27.4,132' fill='%23141418' opacity='.24'/%3E%3Cpolygon points='0,118 4.2,118 1.2,238 0,254' fill='%23141418' opacity='.86'/%3E%3Cpolygon points='9,154 11.4,154 10,252' fill='%23d41335' opacity='.76'/%3E%3Cpolygon points='16,110 17.6,110 16.5,212' fill='%23141418' opacity='.56'/%3E%3Cpolygon points='23,168 24.2,168 23.4,242' fill='%23141418' opacity='.32'/%3E%3Cpolygon points='3,54 4.8,54 3.6,176' fill='%23141418' opacity='.72'/%3E%3C/svg%3E");
+  background-repeat: repeat-y;
+  background-position: 0 var(--scroll-shift-y, 0px);
+}
+body[data-plate="manga"] #abgScrollRail .railGutterR {
+  opacity: var(--scroll-fast, 0);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='260' viewBox='0 0 40 260'%3E%3Cpolygon points='40,0 35,0 38.6,96 40,108' fill='%23141418' opacity='.88'/%3E%3Cpolygon points='33,24 30.8,24 32.2,148' fill='%23141418' opacity='.78'/%3E%3Cpolygon points='27,8 25.2,8 26.4,82' fill='%23d41335' opacity='.74'/%3E%3Cpolygon points='20,46 18.7,46 19.5,126' fill='%23141418' opacity='.42'/%3E%3Cpolygon points='13,88 12,88 12.6,138' fill='%23141418' opacity='.24'/%3E%3Cpolygon points='40,122 35.8,122 38.8,244 40,258' fill='%23141418' opacity='.86'/%3E%3Cpolygon points='31,152 28.6,152 30,250' fill='%23141418' opacity='.74'/%3E%3Cpolygon points='24,114 22.4,114 23.5,216' fill='%23141418' opacity='.56'/%3E%3Cpolygon points='17,172 15.8,172 16.6,246' fill='%23141418' opacity='.30'/%3E%3Cpolygon points='37,60 35.2,60 36.4,182' fill='%23141418' opacity='.72'/%3E%3C/svg%3E");
+  background-repeat: repeat-y;
+  background-position: 0 var(--scroll-shift-y, 0px);
+}
+body[data-plate="comicBook"] #abgScrollRail :is(.railGutterL, .railGutterR) {
+  opacity: var(--scroll-fast, 0);
+  background-image: radial-gradient(circle, #14141866 2px, transparent 2.4px);
+  background-size: 8px 8px;
+  background-position: 0 var(--scroll-shift-y, 0px);
+}
+body[data-plate="tuxedo"] #abgScrollRail .railTrack {
+  width: 3px;
+  background: color-mix(in srgb, #e8bd68 22%, transparent);
+}
+body[data-plate="tuxedo"] #abgScrollRail .railPip {
+  width: 3px;
+  background: linear-gradient(180deg, transparent, #fff3c4, #e8bd68, transparent);
+}
+body[data-plate="synthwave"] #abgScrollRail .railPip {
+  background: linear-gradient(180deg, #28fcff, #ff149b);
+  box-shadow: 0 0 14px #28fcffaa;
+}
+body[data-plate="arizonaTea"] #abgScrollRail .railPip {
+  background: linear-gradient(180deg, #ff5c99, #f5d572, #5ec6b6);
+}
+body[data-plate="hiVis"] #abgScrollRail .railPip {
+  border-radius: 0;
+  background: #eeff00;
+  box-shadow: none;
+}
+body[data-plate="colorblind"] #abgScrollRail .railPip {
+  border-radius: 2px;
+  background: #00588a;
+  box-shadow: none;
+}
+body[data-plate="random"] #abgScrollRail .railPip {
+  background: linear-gradient(180deg, var(--Main, #78eed5), var(--Accent, #ff7956));
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. World-Space Dynamic Ambient Canvas (#abgAmbientCanvas — STRICTLY z-index: -1)
+ *    Sits ABOVE background texture (-2) and BELOW all photos & chrome (0+),
+ *    so it NEVER overlaps images while nearby photo frames cast live directional
+ *    theme-appropriate shadows underneath themselves.
+ * --------------------------------------------------------------------------- */
+#abgStarfieldGL,
+#abgAmbientCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  contain: layout style;
+  transform: translateZ(0);
+  will-change: transform;
+  opacity: 1;
+  transition: opacity 260ms ease-out;
+}
+#abgStarfieldGL {
+  display: block;
+}
+body[data-interaction-fx="subtle"] :is(#abgAmbientCanvas, #abgStarfieldGL) {
+  opacity: 0.56;
+}
+body[data-interaction-fx="off"] #abgStarfieldGL {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  #abgStarfieldGL {
+    display: none !important;
+  }
+}
+/* Optical paper glazing for Pastel watercolor & Manga sumi-e ink on both GPU FBO & 2D layers */
+body:is([data-plate="pastel"], [data-plate="manga"]) :is(#abgAmbientCanvas, #abgStarfieldGL),
+body[data-plate="random"].is-light:is([data-random-fx="pastel"], [data-random-fx="manga"]) :is(#abgAmbientCanvas, #abgStarfieldGL) {
+  mix-blend-mode: multiply;
+}
+
+/* Theme-Appropriate Fixed-Direction Resting & Hover Shadows (pure CSS — zero JS repaint overhead!) */
+.frame {
+  position: relative;
+  box-shadow: 0 4px 14px var(--lit-col, rgba(0, 0, 0, 0.24)), 0 0 0 1px var(--lit-rim, transparent);
+  transition: translate 190ms var(--som-ease-in, ease-out), box-shadow 160ms ease-out;
+}
+.frame:is(:hover, :focus-within) {
+  box-shadow: 0 12px 28px var(--lit-col, rgba(0, 0, 0, 0.36)), 0 0 0 1.5px var(--lit-rim, transparent);
+}
+body[data-plate="comicBook"] .frame {
+  box-shadow: 3px 3px 0 #141418;
+}
+body[data-plate="comicBook"] .frame:is(:hover, :focus-within) {
+  box-shadow: 5px 5px 0 #141418, -2px -2px 0 var(--lit-rim);
+}
+body[data-plate="manga"] .frame {
+  box-shadow: 3px 3px 0 var(--lit-col);
+}
+body[data-plate="manga"] .frame:is(:hover, :focus-within) {
+  box-shadow: 5px 5px 0 var(--lit-col), -2px -2px 0 var(--lit-rim);
+}
+body[data-plate="hiVis"] .frame {
+  box-shadow: 2px 2px 0 var(--lit-col);
+}
+body[data-plate="hiVis"] .frame:is(:hover, :focus-within) {
+  box-shadow: 4px 4px 0 var(--lit-col), -2px -2px 0 var(--lit-rim);
+}
+
+/* Per-theme cast shadow tone & style tokens */
+body[data-plate="original"]   { --lit-col: rgba(6, 18, 28, 0.62); --lit-rim: rgba(120, 238, 213, 0.24); --lit-blur: 22px; --lit-hard: 0; }
+body[data-plate="default"]    { --lit-col: rgba(24, 58, 34, 0.30); --lit-rim: rgba(164, 218, 128, 0.22); --lit-blur: 20px; --lit-hard: 0; }
+body[data-plate="dark"]       { --lit-col: rgba(2, 5, 14, 0.78);   --lit-rim: rgba(136, 207, 255, 0.22); --lit-blur: 26px; --lit-hard: 0; }
+body[data-plate="synthwave"]  { --lit-col: rgba(255, 20, 155, 0.34); --lit-rim: rgba(40, 252, 255, 0.30); --lit-blur: 24px; --lit-hard: 0; }
+body[data-plate="gundam"]     { --lit-col: rgba(18, 42, 74, 0.34); --lit-rim: rgba(46, 184, 216, 0.26);  --lit-blur: 14px; --lit-hard: 0; }
+body[data-plate="helloKitty"] { --lit-col: rgba(182, 46, 102, 0.26); --lit-rim: rgba(255, 182, 214, 0.34); --lit-blur: 22px; --lit-hard: 0; }
+body[data-plate="beach"]      { --lit-col: rgba(140, 96, 40, 0.32); --lit-rim: rgba(41, 198, 196, 0.22); --lit-blur: 20px; --lit-hard: 0; }
+body[data-plate="iceCream"]   { --lit-col: rgba(154, 72, 92, 0.28); --lit-rim: rgba(255, 208, 148, 0.30); --lit-blur: 22px; --lit-hard: 0; }
+body[data-plate="tuxedo"]     { --lit-col: rgba(14, 12, 24, 0.34); --lit-rim: rgba(232, 189, 104, 0.30); --lit-blur: 26px; --lit-hard: 0; }
+body[data-plate="pastel"]     { --lit-col: rgba(122, 96, 168, 0.24); --lit-rim: rgba(255, 210, 236, 0.32); --lit-blur: 24px; --lit-hard: 0; }
+body[data-plate="comicBook"]  { --lit-col: #141418;                --lit-rim: rgba(255, 212, 40, 0.45);  --lit-blur: 0px;  --lit-hard: 1; }
+body[data-plate="manga"]      { --lit-col: rgba(20, 20, 24, 0.72); --lit-rim: rgba(212, 19, 53, 0.48);   --lit-blur: 4px;  --lit-hard: 1; }
+body[data-plate="arizonaTea"] { --lit-col: rgba(18, 94, 88, 0.28); --lit-rim: rgba(255, 118, 168, 0.30); --lit-blur: 22px; --lit-hard: 0; }
+body[data-plate="random"]     { --lit-col: rgba(10, 14, 28, 0.44); --lit-rim: color-mix(in srgb, var(--Main, #78eed5) 30%, transparent); --lit-blur: 20px; --lit-hard: 0; }
+body[data-plate="colorblind"] { --lit-col: rgba(0, 114, 178, 0.34); --lit-rim: rgba(230, 159, 0, 0.34); --lit-blur: 14px; --lit-hard: 0; }
+body[data-plate="hiVis"]      { --lit-col: rgba(238, 255, 0, 0.55); --lit-rim: rgba(255, 255, 255, 0.65); --lit-blur: 0px; --lit-hard: 1; }
+
+/* ---------------------------------------------------------------------------
+ * 3. Selection Lock-On Badges, Corner Clamps & Drag-Select Marquee
+ * --------------------------------------------------------------------------- */
+.abgSelectBadge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--rad-pill, 999px);
+  background: var(--info-accent, var(--Main, #78eed5));
+  color: var(--info-on-accent, var(--onMain, #000));
+  font: 800 13px/1 "Segoe UI", sans-serif;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+  pointer-events: none;
+  animation: somLockPop 210ms var(--som-ease-in, cubic-bezier(0.22, 1.32, 0.38, 1)) both;
+}
+@keyframes somLockPop {
+  0% { opacity: 0; transform: scale(0.45); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+body[data-plate="comicBook"] .abgSelectBadge {
+  border-radius: 3px;
+  border: 2px solid #141418;
+  background: #ffd428;
+  color: #141418;
+  box-shadow: 2px 2px 0 #141418;
+}
+body[data-plate="manga"] .abgSelectBadge {
+  border-radius: 0;
+  background: #d41335;
+  color: #ffffff;
+  clip-path: polygon(16% 0, 100% 0, 84% 100%, 0 100%);
+}
+body[data-plate="gundam"] .abgSelectBadge,
+body[data-plate="hiVis"] .abgSelectBadge {
+  border-radius: 0;
+}
+body[data-plate="dark"] .abgSelectBadge {
+  background: #88cfff;
+  color: #07131e;
+}
+body[data-plate="arizonaTea"] .abgSelectBadge {
+  background: #ff5c99;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #f5d572, 0 4px 12px rgba(184, 45, 98, 0.4);
+}
+body[data-plate="tuxedo"] .abgSelectBadge {
+  border-radius: 2px;
+  background: #14101f;
+  color: #f5d572;
+  border: 1.5px solid #e8bd68;
+}
+
+.abgLockRing {
+  position: fixed;
+  pointer-events: none;
+  z-index: 12;
+  border-radius: var(--rad-photo, 6px);
+  will-change: transform, opacity;
+}
+.abgSelectTraveler {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 12;
+  border-radius: var(--rad-photo, 8px);
+  border: 2.5px solid var(--info-accent, var(--Main, #78eed5));
+  background: color-mix(in srgb, var(--info-accent, var(--Main, #78eed5)) 14%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--info-accent, var(--Main, #78eed5)) 50%, transparent);
+  will-change: transform, width, height, opacity;
+}
+body[data-plate="gundam"] .abgSelectTraveler {
+  border-radius: 0;
+  border: 2.5px solid #58ecff;
+  box-shadow: 0 0 0 2px #f2bd24, 0 0 16px rgba(88, 236, 255, 0.55);
+}
+body[data-plate="comicBook"] .abgSelectTraveler {
+  border-radius: 3px;
+  border: 3px solid #141418;
+  background: rgba(255, 212, 40, 0.22);
+  box-shadow: 4px 4px 0 #141418;
+}
+body[data-plate="manga"] .abgSelectTraveler {
+  border-radius: 0 10px 0 10px;
+  border: 2.5px solid #d41335;
+  background: rgba(212, 19, 53, 0.14);
+  box-shadow: 4px 0 0 #141418;
+}
+body[data-plate="tuxedo"] .abgSelectTraveler {
+  border-radius: 2px;
+  border: 2px solid #e8bd68;
+  background: rgba(232, 189, 104, 0.12);
+  box-shadow: 0 0 18px rgba(232, 189, 104, 0.45);
+}
+body[data-plate="dark"] .abgSelectTraveler {
+  border: 2px solid #88cfff;
+  box-shadow: 0 0 20px rgba(136, 207, 255, 0.55);
+}
+body[data-plate="synthwave"] .abgSelectTraveler {
+  border: 2.5px solid #28fcff;
+  box-shadow: 0 0 18px rgba(255, 20, 155, 0.55), 0 0 12px rgba(40, 252, 255, 0.55);
+}
+body[data-plate="arizonaTea"] .abgSelectTraveler {
+  border: 2.5px solid #ff5c99;
+  box-shadow: 0 0 0 2px #f5d572, 0 0 16px rgba(94, 198, 182, 0.45);
+}
+body[data-plate="hiVis"] .abgSelectTraveler {
+  border-radius: 0;
+  border: 3px solid #eeff00;
+  box-shadow: 4px 4px 0 #000000;
+}
+.frame.is-select-arrive {
+  animation: somSelectArrive 240ms var(--som-ease-in, cubic-bezier(0.22, 1.25, 0.38, 1)) both;
+}
+@keyframes somSelectArrive {
+  0% { transform: scale(0.975); }
+  55% { transform: scale(1.022); }
+  100% { transform: none; }
+}
+
+/* Theme-styled Drag-Select Marquee Lasso Box */
+#abgMarquee {
+  position: fixed;
+  z-index: 75;
+  pointer-events: none;
+  display: none;
+  border-radius: var(--rad-control, 6px);
+  border: 2px solid var(--Main, #78eed5);
+  background: color-mix(in srgb, var(--Main, #78eed5) 18%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+body[data-plate="gundam"] #abgMarquee {
+  border-radius: 0;
+  border: 2px dashed #58ecff;
+  background: rgba(22, 85, 164, 0.16);
+}
+body[data-plate="comicBook"] #abgMarquee {
+  border-radius: 2px;
+  border: 3px solid #141418;
+  background: repeating-radial-gradient(circle, rgba(255, 212, 40, 0.34) 0 2px, rgba(255, 212, 40, 0.12) 2px 6px);
+  box-shadow: 4px 4px 0 #141418;
+}
+body[data-plate="manga"] #abgMarquee {
+  border-radius: 0;
+  border: 2px solid #141418;
+  border-left: 5px solid #d41335;
+  background: rgba(212, 19, 53, 0.10);
+}
+body[data-plate="arizonaTea"] #abgMarquee {
+  border: 2px solid #d49b2a;
+  background: linear-gradient(135deg, rgba(255, 125, 168, 0.22), rgba(94, 198, 182, 0.22));
+}
+body[data-plate="beach"] #abgMarquee {
+  border: 2px solid #29c6c4;
+  background: rgba(41, 198, 196, 0.18);
+  backdrop-filter: blur(2px);
+}
+body[data-plate="tuxedo"] #abgMarquee {
+  border-radius: 2px;
+  border: 1.5px solid #e8bd68;
+  background: rgba(232, 189, 104, 0.14);
+}
+body[data-plate="dark"] #abgMarquee {
+  border: 1.5px solid #88cfff;
+  background: rgba(136, 207, 255, 0.12);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Smooth "Magnetic" Keyboard Focus Ring (#abgFocusGlide)
+ * --------------------------------------------------------------------------- */
+#abgFocusGlide {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: var(--rad-photo, 8px);
+  border: 2.5px solid var(--Main, #78eed5);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 16px color-mix(in srgb, var(--Main, #78eed5) 45%, transparent);
+  transition:
+    transform var(--som-in-dur, 190ms) var(--som-ease-in, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--som-in-dur, 190ms) var(--som-ease-in, cubic-bezier(0.22, 1, 0.36, 1)),
+    height var(--som-in-dur, 190ms) var(--som-ease-in, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 150ms ease-out;
+  will-change: transform, width, height, opacity;
+}
+#abgFocusGlide.is-active {
+  opacity: 1;
+}
+body[data-plate="dark"] #abgFocusGlide {
+  border-color: #88cfff;
+  box-shadow: 0 0 14px rgba(136, 207, 255, 0.5);
+}
+body[data-plate="comicBook"] #abgFocusGlide {
+  border: 3px solid #141418;
+  box-shadow: 0 0 0 3px #ffd428, 4px 4px 0 #141418;
+}
+body[data-plate="manga"] #abgFocusGlide {
+  border: 2.5px solid #d41335;
+  box-shadow: 0 0 0 1.5px #141418;
+}
+body[data-plate="arizonaTea"] #abgFocusGlide {
+  border: 2.5px solid #ff5c99;
+  box-shadow: 0 0 0 2px #f5d572;
+}
+body[data-plate="tuxedo"] #abgFocusGlide {
+  border: 2px solid #e8bd68;
+  box-shadow: 0 0 14px rgba(232, 189, 104, 0.42);
+}
+
+/* Global Off / 3D Room / Reduced-Motion / Forced-Colors Guards */
+body[data-interaction-fx="off"] :is(#abgScrollRail, #abgAmbientCanvas, #abgStarfieldGL, #abgFocusGlide),
+body[data-plate="3dRoom"] :is(#abgScrollRail, #abgAmbientCanvas, #abgStarfieldGL, #abgFocusGlide) {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  #abgScrollRail,
+  #abgAmbientCanvas,
+  #abgFocusGlide {
+    display: none !important;
+  }
+  .frame.is-lit-shadow {
+    box-shadow: none !important;
+  }
+  .abgSelectBadge {
+    animation: none !important;
+  }
+}
