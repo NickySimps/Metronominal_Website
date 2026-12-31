@@ -264,7 +264,9 @@ body[data-plate="3dRoom"] #surface-texture {
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
   .ux-slice-opt,
-  .ux-history-btn
+  .ux-history-btn,
+  #personal-monitoring button,
+  #rehearsal-tools-panel button
 ) {
   background-image: var(--surface-btn-texture, var(--surface-texture));
   background-repeat: repeat;
@@ -459,7 +461,9 @@ body[data-texture-strength="off"] :is(
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
   .ux-slice-opt,
-  .ux-history-btn
+  .ux-history-btn,
+  #personal-monitoring button,
+  #rehearsal-tools-panel button
 ) {
   background-image: none !important;
 }
@@ -716,16 +720,19 @@ body.synthwave-theme .edit-buttons-col .sound-label {
 .track-sound-controls {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(156px, 0.44fr);
-  gap: 6px;
+  gap: 5px;
   align-items: stretch;
   width: 100%;
+  padding: 3px 0;
 }
 
 .track-sound-controls .edit-buttons-col {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 5px;
   min-width: 0;
+  min-height: 0;
 }
 
 .track-sound-controls .edit-buttons-col .sound-label {
@@ -733,25 +740,64 @@ body.synthwave-theme .edit-buttons-col .sound-label {
   align-items: center;
   justify-content: center;
   gap: 4px;
+  width: 100%;
+  min-width: 60px;
   height: 100%;
-  padding-inline: 8px;
+  min-height: 36px;
+  padding: 0 9px;
   white-space: nowrap;
   box-sizing: border-box;
 }
 
 .track-sound-controls .sound-selectors-col {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 5px;
   min-width: 0;
+  min-height: 0;
   width: 100%;
 }
 
-.track-sound-controls .sound-selectors-col .sound-selection,
-.track-sound-controls .sound-selectors-col .sound-selector-trigger {
-  width: 100%;
+.track-sound-controls .sound-selectors-col .sound-selection {
+  width: 100% !important;
   height: 100%;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.track-sound-controls .sound-selectors-col .sound-selector-trigger {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 36px;
   min-width: 0;
+  margin: 0;
+  padding: 0 10px 0 12px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left !important;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 20%, transparent);
+  box-sizing: border-box;
+}
+
+.track-sound-controls .sound-selectors-col .sound-selector-trigger::after {
+  content: "▾";
+  position: static !important;
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.85em;
+  line-height: 1;
+  color: currentColor;
+  opacity: 0.78;
 }
 
 .track-action-row .random-btn,
@@ -868,6 +914,13 @@ body.synthwave-theme .edit-buttons-col .sound-label {
   body:not([data-mt-view="mixer"]):not([data-mt-view="align"]) .track:not(.mt-folded) .track-sound-controls .sound-selectors-col {
     grid-column: 2 !important;
     grid-row: 1 !important;
+    min-height: 88px !important;
+  }
+
+  body:not([data-mt-view="mixer"]):not([data-mt-view="align"]) .track:not(.mt-folded) .track-sound-controls .sound-selector-trigger {
+    min-height: 42px !important;
+    padding: 0 8px 0 10px !important;
+    font-size: 0.84rem !important;
   }
 
   body:not([data-mt-view="mixer"]):not([data-mt-view="align"]) .track:not(.mt-folded) .track-perf-buttons-col {
@@ -2060,11 +2113,18 @@ button:not(:disabled):active {
   body[data-track-count="1"] .sound-label,
   body[data-track-count="1"] .sound-selector-trigger,
   body[data-track-count="1"] .mode-buttons-col button {
-    min-height: 26px;
-    height: clamp(26px, calc((100vh - 780px) * 0.05 + 26px), 36px);
+    min-height: 30px;
+    height: clamp(30px, calc((100vh - 780px) * 0.05 + 30px), 38px);
     padding-top: 1px;
     padding-bottom: 1px;
-    font-size: 0.82rem;
+    font-size: 0.83rem;
+  }
+
+  body[data-track-count="1"] .track-sound-controls .sound-label,
+  body[data-track-count="1"] .track-sound-controls .sound-selector-trigger,
+  body[data-track-count="1"] .track-sound-controls .mode-buttons-col button {
+    height: 100% !important;
+    min-height: clamp(32px, calc((100vh - 780px) * 0.05 + 32px), 40px);
   }
 
   body[data-track-count="1"] input[type="range"].track-volume-slider,
@@ -2137,17 +2197,18 @@ button:not(:disabled):active {
 
   body[data-track-count="1"] #rehearsal-tools-panel {
     margin: 2px 8px;
-    padding: 3px 14px;
+    padding: 0;
     min-height: 0;
     height: auto;
     align-self: center;
     width: auto;
+    min-width: 220px;
   }
 
   body[data-track-count="1"] #rehearsal-tools-panel > summary {
-    min-height: 24px;
-    padding: 2px 4px;
-    font-size: 0.88rem;
+    min-height: 32px;
+    padding: 4px 10px 4px 12px;
+    font-size: 0.86rem;
     line-height: 1.2;
   }
 
@@ -4361,4 +4422,224 @@ body[data-mt-view="align"] .track .mt-track-meta-badge {
   transform: scale(1.06);
   box-shadow: 0 0 0 2px var(--Accent, var(--Main)) !important;
   cursor: ew-resize;
+}
+
+/* ===========================================================================
+ * 12. Elevated Theme-Native Styling for "My sound" & "Rehearsal tools" Panels
+ * =========================================================================== */
+#personal-monitoring,
+#rehearsal-tools-panel {
+  border-radius: var(--BorderRadius, 14px) !important;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent) !important;
+  background: color-mix(in srgb, var(--Background, #fff) 90%, var(--Main, #000) 10%) !important;
+  color: var(--ReadableOnBackground, var(--TextPrimary)) !important;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  padding: 0 !important;
+  overflow: hidden;
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+#personal-monitoring[open],
+#rehearsal-tools-panel[open] {
+  border-color: color-mix(in srgb, var(--Main) 52%, var(--ReadableOnBackground, #000) 24%) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+}
+
+#personal-monitoring > summary,
+#rehearsal-tools-panel > summary {
+  list-style: none !important;
+  display: flex !important;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px !important;
+  min-height: 40px;
+  margin: 0;
+  font-weight: 800;
+  font-size: 0.9rem;
+  letter-spacing: 0.015em;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  transition: background-color 150ms ease;
+}
+
+#personal-monitoring > summary::-webkit-details-marker,
+#rehearsal-tools-panel > summary::-webkit-details-marker {
+  display: none !important;
+}
+
+#personal-monitoring > summary:hover,
+#rehearsal-tools-panel > summary:hover {
+  background: color-mix(in srgb, var(--Highlight, #ccc) 28%, transparent);
+}
+
+#personal-monitoring[open] > summary,
+#rehearsal-tools-panel[open] > summary {
+  background: color-mix(in srgb, var(--Highlight, #ccc) 34%, var(--Background, #fff) 66%);
+  border-bottom: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 16%, transparent);
+}
+
+#personal-monitoring > summary::before,
+#rehearsal-tools-panel > summary::before {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+  font-size: 0.82rem;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+#personal-monitoring > summary::before {
+  content: "♪";
+}
+
+#rehearsal-tools-panel > summary::before {
+  content: "◈";
+}
+
+#personal-monitoring > summary::after,
+#rehearsal-tools-panel > summary::after {
+  content: "▾";
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 18%, transparent);
+  font-size: 0.82rem;
+  line-height: 1;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
+}
+
+#rehearsal-tools-panel > summary::after {
+  margin-left: auto;
+}
+
+#personal-monitoring[open] > summary::after,
+#rehearsal-tools-panel[open] > summary::after {
+  transform: rotate(180deg);
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+
+#personal-monitoring #monitor-summary {
+  float: none !important;
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 20%, transparent);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+#personal-monitoring .monitor-body {
+  padding: 12px 14px 14px !important;
+}
+
+#personal-monitoring #monitor-tracks {
+  border-radius: calc(var(--BorderRadius, 12px) * 0.72) !important;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 18%, transparent) !important;
+  background: color-mix(in srgb, var(--Background, #fff) 84%, var(--Highlight, #ddd) 16%);
+  padding: 10px 12px !important;
+}
+
+#personal-monitoring #monitor-tracks legend {
+  font-weight: 800;
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+}
+
+#personal-monitoring button,
+#rehearsal-tools-panel button {
+  border-radius: var(--BorderRadius, 10px) !important;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent) !important;
+  background-color: var(--Highlight) !important;
+  color: var(--ReadableOnHighlight, var(--TextPrimary)) !important;
+  font-weight: 700;
+  text-shadow: none !important;
+  transition: transform 130ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+#personal-monitoring button:hover,
+#rehearsal-tools-panel button:hover {
+  transform: translateY(-1px);
+  background-color: var(--Accent, var(--Main)) !important;
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff)) !important;
+}
+
+#personal-monitoring button[aria-pressed="true"],
+#rehearsal-tools-panel button[aria-pressed="true"] {
+  background-color: var(--Alt2, var(--Main)) !important;
+  color: var(--ReadableOnAlt2, var(--ReadableOnMain, #fff)) !important;
+}
+
+#rehearsal-tools-status {
+  margin: 10px 14px 12px !important;
+  padding: 8px 12px;
+  border-radius: calc(var(--BorderRadius, 12px) * 0.65);
+  background: color-mix(in srgb, var(--Highlight, #ddd) 26%, var(--Background, #fff) 74%);
+  border-left: 3px solid var(--Main);
+  font-size: 0.82rem !important;
+  font-weight: 600;
+}
+
+#rehearsal-tools {
+  padding: 0 14px 14px !important;
+  gap: 12px !important;
+}
+
+#rehearsal-tools .rehearsal-feature {
+  padding: 12px 14px;
+  border-radius: calc(var(--BorderRadius, 12px) * 0.72);
+  background: color-mix(in srgb, var(--Background, #fff) 86%, var(--Highlight, #ddd) 14%);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 16%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+}
+
+#rehearsal-tools .rehearsal-feature h3,
+#rehearsal-tools .rehearsal-feature h4 {
+  margin-top: 0;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+}
+
+#rehearsal-tools input[type="text"],
+#rehearsal-tools input[type="number"],
+#rehearsal-tools input[type="search"],
+#rehearsal-tools select {
+  border-radius: calc(var(--BorderRadius, 10px) * 0.65) !important;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent) !important;
+  background: color-mix(in srgb, var(--Background, #fff) 92%, var(--Highlight, #ddd) 8%) !important;
+  color: var(--ReadableOnBackground, var(--TextPrimary)) !important;
+}
+
+/* Keep closed Rehearsal tools compact on 1-track desktop while expanding cleanly when opened */
+@media (min-width: 768px) and (max-height: 1120px) {
+  body[data-track-count="1"] #rehearsal-tools-panel[open] {
+    width: min(96%, 1160px);
+    margin: 6px auto 12px;
+  }
+
+  body[data-track-count="1"] #personal-monitoring > summary {
+    min-height: 32px;
+    padding: 4px 12px !important;
+    font-size: 0.84rem;
+  }
 }
