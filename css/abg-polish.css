@@ -309,13 +309,8 @@ body[data-plate="gundam"] :is(.tempo, .bpm-text, .tempo-text, .measures-containe
   background-size: var(--surface-btn-size, 256px) var(--surface-btn-size, 256px);
 }
 
-/* Ice Cream variety: classic poked-dimple Ice Cream Sandwich wafer on Track cards, panels & beat squares,
- * paired with the 64px golden waffle-cone backdrop and miniature waffle buttons! */
-body[data-plate="iceCream"] .beat-square {
-  background-image: var(--surface-card-texture) !important;
-  background-repeat: repeat;
-  background-size: var(--surface-card-size, 256px) var(--surface-card-size, 256px);
-}
+/* Ice Cream variety: classic poked-dimple Ice Cream Sandwich wafer on Track cards & panels,
+ * paired with the 64px golden waffle-cone backdrop and crisp waffle-grid buttons & beat squares! */
 
 /* Beach material split: sand texture (beach_card.png) for non-blue/green elements (sand, yellow, coral, brown),
  * and sunlit ocean water caustics (beach_btn.png) for blue/teal/aqua water-colored elements! */
