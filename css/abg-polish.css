@@ -1273,6 +1273,52 @@ input[type="range"].vertical-slider::-webkit-slider-thumb {
   .ux-toast {
     bottom: 84px;
   }
+
+  /* Fix top-left mobile overlap: unwrap Timing Controls cleanly into 2 rows
+   * (Row 1: Total Beats / Subdiv / Count-In; Row 2: Meter pills 4/4..11/8) */
+  .global-app-controls {
+    margin-top: 8px !important;
+  }
+
+  .timing-controls-group {
+    flex-wrap: wrap !important;
+    gap: 6px 6px !important;
+  }
+
+  .timing-controls-group > .control-group {
+    flex: 1 1 28% !important;
+    min-width: 72px !important;
+  }
+
+  .timing-controls-group > .beats-count-wrap {
+    flex: 0 1 auto !important;
+    min-width: 52px !important;
+  }
+
+  .timing-controls-group > .ux-meter-strip {
+    flex: 1 0 100% !important;
+    width: 100% !important;
+    justify-content: center !important;
+    margin-left: 0 !important;
+    padding-top: 5px !important;
+    border-left: none !important;
+    border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 14%, transparent) !important;
+  }
+
+  /* Prevent .mt-workspace-bar & pinned tracks from colliding underneath the 2 fixed mobile top bars;
+   * full Cards/Focus/Align/Mixer + Edit Modes + Track list live in the thumb-friendly bottom-left ☰ Map drawer! */
+  .mt-workspace-bar {
+    position: static !important;
+    z-index: 10;
+  }
+
+  .mt-workspace-bar .mt-mini-transport {
+    display: none !important;
+  }
+
+  body:not([data-track-count="1"]) .track.mt-pinned {
+    top: 118px !important;
+  }
 }
 
 .ux-track-status-bar[hidden],
@@ -3333,6 +3379,46 @@ body:not(.mt-header-collapsed) .tempo-container {
   cursor: default;
 }
 
+.mt-minimap-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mt-mm-add-btn {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mt-mm-views,
+.mt-mm-edits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.mt-mm-view-btn,
+.mt-mm-edit-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 2px 4px !important;
+  font-size: 0.7rem !important;
+  text-align: center;
+  justify-content: center;
+}
+
 @media (max-width: 768px) {
   .mt-minimap-shell {
     left: 12px;
@@ -3345,8 +3431,8 @@ body:not(.mt-header-collapsed) .tempo-container {
   }
 
   .mt-minimap-drawer {
-    width: min(240px, calc(100vw - 24px));
-    max-height: 55vh;
+    width: min(276px, calc(100vw - 24px));
+    max-height: 60vh;
   }
 }
 

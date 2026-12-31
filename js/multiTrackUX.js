@@ -774,11 +774,26 @@ function buildMinimap() {
   shell.hidden = true;
 
   shell.innerHTML = `
-    <button type="button" id="mt-minimap-toggle" class="mt-minimap-toggle" aria-expanded="false" title="Toggle floating Track Minimap">☰ Map</button>
+    <button type="button" id="mt-minimap-toggle" class="mt-minimap-toggle" aria-expanded="false" title="Toggle Track Map, Views & Quick Controls">☰ Map</button>
     <div id="mt-minimap-drawer" class="mt-minimap-drawer" hidden>
       <div class="mt-minimap-header">
-        <span class="mt-minimap-title">Tracks</span>
-        <button type="button" class="mt-minimap-close" aria-label="Close minimap">✕</button>
+        <span class="mt-minimap-title">Tracks &amp; Views</span>
+        <div class="mt-minimap-header-actions">
+          <button type="button" class="mt-mm-add-btn" aria-label="Add track" title="Add new track">+ Track</button>
+          <button type="button" class="mt-minimap-close" aria-label="Close minimap">✕</button>
+        </div>
+      </div>
+      <div class="mt-mm-views" role="tablist" aria-label="Layout view mode">
+        <button type="button" role="tab" class="mt-view-btn mt-mm-view-btn" data-mt-view="cards" aria-selected="true" title="Full track cards">Cards</button>
+        <button type="button" role="tab" class="mt-view-btn mt-mm-view-btn" data-mt-view="focus" aria-selected="false" title="Expand active track only">Focus</button>
+        <button type="button" role="tab" class="mt-view-btn mt-mm-view-btn" data-mt-view="align" aria-selected="false" title="Proportional polyrhythm lanes">Align</button>
+        <button type="button" role="tab" class="mt-view-btn mt-mm-view-btn" data-mt-view="mixer" aria-selected="false" title="Horizontal channel mixer">Mixer</button>
+      </div>
+      <div class="mt-mm-edits" role="group" aria-label="Quick beat edit modes">
+        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="rest" aria-pressed="false" title="Toggle Rest Mode">○ Rest</button>
+        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="accent" aria-pressed="false" title="Toggle Accent Mode">▲ Acc</button>
+        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="beat" aria-pressed="false" title="Toggle Beat Edit Mode">✎ Beat</button>
+        <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="slice" aria-pressed="false" title="Toggle Slice Mode">⫽ Slice</button>
       </div>
       <div class="mt-minimap-list" role="list"></div>
     </div>
@@ -789,6 +804,20 @@ function buildMinimap() {
   minimapToggleEl = shell.querySelector('#mt-minimap-toggle');
   minimapDrawerEl = shell.querySelector('#mt-minimap-drawer');
   minimapListEl = shell.querySelector('.mt-minimap-list');
+
+  shell.querySelectorAll('.mt-mm-view-btn').forEach((btn) => {
+    viewButtons.push(btn);
+    btn.addEventListener('click', () => setMultiTrackView(btn.dataset.mtView));
+  });
+
+  shell.querySelectorAll('.mt-mm-edit-btn').forEach((btn) => {
+    editModeButtons.push(btn);
+    btn.addEventListener('click', () => triggerGlobalEditMode(btn.dataset.mtEdit));
+  });
+
+  shell.querySelector('.mt-mm-add-btn').addEventListener('click', () => {
+    document.getElementById('add-track-btn')?.click();
+  });
 
   minimapToggleEl.addEventListener('click', () => {
     state.minimapOpen = !state.minimapOpen;
@@ -835,7 +864,7 @@ function buildMinimap() {
 function syncMinimap() {
   if (!minimapShellEl) return;
   const tracks = getTracks();
-  const showShell = tracks.length >= 3;
+  const showShell = tracks.length >= 2;
   minimapShellEl.hidden = !showShell;
   if (!showShell) {
     state.minimapOpen = false;

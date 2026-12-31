@@ -1035,6 +1035,21 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       };
     });
 
+    // 0. Zero overlap in mobile top-left timing controls (Total Beats, Subdiv, Count-In vs Meter pills)
+    const timingLayout = await page.evaluate(() => {
+      const groups = [...document.querySelectorAll('.timing-controls-group > .control-group')].map((el) => el.getBoundingClientRect());
+      const meter = document.querySelector('.timing-controls-group > .ux-meter-strip')?.getBoundingClientRect();
+      return { groups, meter };
+    });
+    expect(timingLayout.groups.length).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < timingLayout.groups.length; i++) {
+      expect(timingLayout.groups[i].width).toBeGreaterThan(40);
+      if (i > 0) expect(timingLayout.groups[i].left).toBeGreaterThanOrEqual(timingLayout.groups[i - 1].right - 2);
+    }
+    if (timingLayout.meter) {
+      expect(timingLayout.meter.top).toBeGreaterThanOrEqual(timingLayout.groups[0].bottom - 2);
+    }
+
     // 1. Top share/sync bar stays fixed at top: 0, flush above sticky play/tempo bar
     expect(mobileCheck.topPosition).toBe('fixed');
     expect(mobileCheck.topTop).toBe(0);
@@ -1042,9 +1057,18 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     expect(mobileCheck.stickyActive).toBe(true);
     expect(Math.abs(mobileCheck.stickyTop - mobileCheck.topBottom)).toBeLessThanOrEqual(3);
 
-    // 2. Floating Track Map sits in the bottom-left corner
+    // 2. Floating Track Map sits in the bottom-left corner and exposes Cards/Focus/Align/Mixer + Edit Modes from any scroll position
     expect(mobileCheck.mapLeft).toBeLessThan(40);
     expect(mobileCheck.mapBottom).toBeGreaterThan(mobileCheck.vpHeight - 60);
+    await page.locator('#mt-minimap-toggle').click();
+    await expect(page.locator('#mt-minimap-drawer')).toBeVisible();
+    await page.locator('#mt-minimap-drawer .mt-mm-view-btn[data-mt-view="mixer"]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-mt-view', 'mixer');
+    await page.locator('#mt-minimap-drawer .mt-mm-view-btn[data-mt-view="focus"]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-mt-view', 'focus');
+    await page.locator('#mt-minimap-drawer .mt-mm-view-btn[data-mt-view="cards"]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-mt-view', 'cards');
+    await page.locator('#mt-minimap-drawer .mt-minimap-close').click();
 
     // 3. Long-pressing a slider's label resets it to its original position (test Pitch & Swing on Track 1)
     const pitchSlider = page.locator('#all-tracks-wrapper > .track').first().locator('.track-pitch-slider');
