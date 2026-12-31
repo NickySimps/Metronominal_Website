@@ -25,6 +25,9 @@ export const SURFACES = [
   { id: 'comicBook', label: 'Halftone & Hatch', home: 'Comic Book', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'manga', label: 'Washi Screentone', home: 'Manga', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'arizonaTea', label: 'Chilled Can & Dew', home: 'AriZona', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
+  { id: 'nierAutomata', label: 'YoRHa Tactical HUD', home: 'NieR: Automata', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
+  { id: 'evangelion01', label: 'AT-Field Hex Armor', home: 'Evangelion 01', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
+  { id: 'spiderMan', label: 'Webbed Suit Weave', home: 'Spider-Man', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'random', label: 'Artist Canvas', home: 'Random', tileSize: 256, cardSize: 256, btnSize: 256, mode: 'piece' },
 ];
 

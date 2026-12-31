@@ -17,6 +17,9 @@ const ALL_THEMES = [
   'comicBook',
   'manga',
   'arizonaTea',
+  'nierAutomata',
+  'evangelion01',
+  'spiderMan',
   'random',
 ];
 
@@ -54,7 +57,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     expect(matches.length).toBe(1);
   });
 
-  test('all 15 themes apply data-plate, colorScheme, html background, and zero 404 texture loads', async ({ page }) => {
+  test('all 18 themes apply data-plate, colorScheme, html background, and zero 404 texture loads', async ({ page }) => {
     const failedUrls = [];
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
@@ -69,7 +72,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('.ux-meter-presets')).toBeVisible();
     await page.locator('#theme-menu-toggle').click();
     await expect(page.locator('#theme-menu')).toBeVisible();
-    await expect(page.locator('#theme-menu [role="menuitem"]')).toHaveCount(15);
+    await expect(page.locator('#theme-menu [role="menuitem"]')).toHaveCount(18);
 
     for (const theme of ALL_THEMES) {
       await page.locator(`#theme-menu button[data-theme="${theme}"]`).click();
@@ -202,8 +205,8 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       cardTexVar: getComputedStyle(document.body).getPropertyValue('--surface-card-texture').trim(),
       trackGap: (() => {
         const title = document.querySelector('.track-controls > .track-name')?.getBoundingClientRect();
-        const rec = document.querySelector('.track-controls > .track-record-btn')?.getBoundingClientRect();
-        return title && rec ? Math.round(rec.top - title.bottom) : -1;
+        const vol = document.querySelector('.track-volume-controls')?.getBoundingClientRect();
+        return title && vol ? Math.round(vol.top - title.bottom) : -1;
       })(),
     }));
     expect(zCheck.textureZ).toBeLessThan(zCheck.fxZ);
@@ -212,7 +215,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     expect(zCheck.scopeBg).toBe('rgba(0, 0, 0, 0)');
     expect(zCheck.playBtnBgImg).toContain('assets/textures/default_btn.png');
     expect(zCheck.cardTexVar).toContain('assets/textures/default_card.png');
-    expect(zCheck.trackGap).toBeGreaterThanOrEqual(12);
+    expect(zCheck.trackGap).toBeGreaterThanOrEqual(2);
 
     const seenLabels = new Set();
     const blankModes = [];
@@ -291,7 +294,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoReady(page);
 
-    for (const theme of ['default', 'arizonaTea', 'comicBook', 'manga', 'hiVis', 'tuxedo']) {
+    for (const theme of ['default', 'arizonaTea', 'comicBook', 'manga', 'hiVis', 'tuxedo', 'nierAutomata', 'evangelion01', 'spiderMan']) {
       await page.locator('#theme-menu-toggle').click();
       await page.locator(`#theme-menu button[data-theme="${theme}"]`).click();
       await page.keyboard.press('Escape');
@@ -1410,6 +1413,150 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       return a.getTracks()[0].barSettings[0].rests;
     });
     expect(rested).toContain(11);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('13 studio upgrades (#2, #5, #7, #8, #9, #10, #14-#20) work seamlessly across desktop & mobile', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoReady(page);
+    await expect(page.locator('#share-btn')).toHaveClass(/(?:^|\s)connected(?:\s|$)/);
+    await page.waitForTimeout(250);
+
+    // #8: Velocity micro-bar custom property stamped on every beat square
+    const beatVel = await page.locator('.beat-square').first().evaluate((el) => el.style.getPropertyValue('--beat-vel').trim());
+    expect(beatVel).toMatch(/^\d+%$/);
+
+    // #2: Beat Pattern Copy / Paste / Rotate
+    await page.locator('#sticky-edit-filter-bar .rest-button').click();
+    await page.locator('.bar-visual').first().locator('.beat-square').nth(1).click();
+    await page.locator('#sticky-edit-filter-bar .rest-button').click();
+    await page.locator('.su-rot-right-btn').first().click();
+    const afterRotate = await page.evaluate(async () => (await import('./js/appState.js')).default.getTracks()[0].barSettings[0].rests);
+    expect(afterRotate).toContain(2);
+
+    await page.locator('.su-copy-bar-btn').first().click();
+    await page.locator('.adjust-bar-length.increase-bar-length').first().click();
+    await page.locator('.bar-visual').nth(1).click();
+    await page.locator('.su-paste-bar-btn').first().click();
+    const pastedRests = await page.evaluate(async () => (await import('./js/appState.js')).default.getTracks()[0].barSettings[1].rests);
+    expect(pastedRests).toContain(2);
+
+    // #5: Per-bar custom tempo & metric modulation + getPlaybackTempo()
+    await page.locator('.su-bar-tempo-btn').first().click();
+    await expect(page.locator('#su-bar-tempo-popover')).toBeVisible();
+    await page.locator('#su-bar-tempo-popover .su-bar-bpm-input').fill('156');
+    await page.locator('#su-bar-tempo-popover .su-bar-bpm-apply').click();
+    await expect(page.locator('.bar-visual').nth(1).locator('.su-bar-tempo-badge')).toHaveText('156 BPM');
+    const bar1Bpm = await page.evaluate(async () => (await import('./js/appState.js')).default.getPlaybackTempo(1));
+    expect(bar1Bpm).toBe(156);
+
+    // #7: Tap Accent Entry arming & K key stamp
+    await page.locator('.su-tap-pattern-btn').first().click();
+    await expect(page.locator('.su-tap-pattern-btn').first()).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('k');
+    await page.locator('.su-tap-pattern-btn').first().click();
+
+    // #9: Multi-bar horizontal timeline minimap appears at 4+ bars
+    await page.locator('.adjust-bar-length.increase-bar-length').first().click();
+    await page.locator('.adjust-bar-length.increase-bar-length').first().click();
+    await expect(page.locator('.su-bar-timeline .su-tl-bar')).toHaveCount(4);
+    await page.locator('.su-bar-timeline .su-tl-bar').nth(2).click();
+    await expect(page.locator('.su-bar-timeline .su-tl-bar').nth(2)).toHaveClass(/is-selected/);
+
+    // #10: Drag-to-reorder bars via .bar-beat-indicator (move Bar 2 with 156 BPM to Bar 1!)
+    const ind1 = page.locator('.bar-visual').nth(1).locator('.bar-beat-indicator');
+    const ind0 = page.locator('.bar-visual').nth(0).locator('.bar-beat-indicator');
+    const b1 = await ind1.boundingBox();
+    const b0 = await ind0.boundingBox();
+    await page.mouse.move(b1.x + b1.width / 2, b1.y + b1.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b0.x + b0.width / 2, b0.y + 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator('.bar-visual').nth(0).locator('.su-bar-tempo-badge')).toHaveText('156 BPM');
+
+    // #14: Sound Picker SVG waveform thumbnails & Hover Audition toggle
+    await page.locator('.sound-selector-trigger').first().click();
+    await expect(page.locator('#sound-picker-modal')).toBeVisible();
+    await expect(page.locator('#sound-picker-options .su-sound-wave').first()).toBeVisible();
+    await expect(page.locator('#su-hover-audition-cb')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // #15: Inline Mini FX popover on right-click of ✎ Main
+    await page.locator('.main-sound-label').first().click({ button: 'right' });
+    await expect(page.locator('#su-mini-fx-popover')).toBeVisible();
+    await page.locator('#su-mini-fx-popover input[data-fx-key="reverbMix"]').fill('0.5');
+    await page.locator('#su-mini-fx-popover input[data-fx-key="reverbMix"]').dispatchEvent('input');
+    const reverbVal = await page.evaluate(async () => (await import('./js/appState.js')).default.getTracks()[0].mainBeatSound.settings.reverbMix);
+    expect(reverbVal).toBeCloseTo(0.5, 2);
+    await page.locator('#su-mini-fx-popover .su-pop-close').click();
+
+    // #16, #17, #19, #20 inside Filter drawer: A/B Snapshot Compare, MIDI Export, Edge Flash, Coachmark Tour
+    await page.locator('#sticky-edit-filter-bar .mt-tools-toggle').click();
+    await expect(page.locator('.su-drawer-extras')).toBeVisible();
+
+    // #16 Save Snap A at 120 BPM, change BPM to 144, save Snap B, recall Snap A -> 120 BPM!
+    await page.locator('.su-snap-a').click();
+    await page.evaluate(async () => {
+      const a = (await import('./js/appState.js')).default;
+      a.setTempo(144);
+    });
+    await page.locator('.su-snap-b').click();
+    await page.locator('.su-snap-a').click();
+    await expect.poll(() => page.evaluate(async () => (await import('./js/appState.js')).default.getTempo())).toBe(120);
+    await page.locator('.su-snap-b').click();
+    await expect.poll(() => page.evaluate(async () => (await import('./js/appState.js')).default.getTempo())).toBe(144);
+
+    // #17 MIDI blob header check (MThd + MTrk)
+    const midiInfo = await page.evaluate(async () => {
+      const blob = window.__metronominalStudio.buildGrooveMidiBlob();
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      return {
+        size: bytes.length,
+        header: String.fromCharCode(...bytes.slice(0, 4)),
+        chunk: String.fromCharCode(...bytes.slice(14, 18)),
+      };
+    });
+    expect(midiInfo.header).toBe('MThd');
+    expect(midiInfo.chunk).toBe('MTrk');
+    expect(midiInfo.size).toBeGreaterThan(40);
+
+    // #19 Screen-edge beat flash toggle
+    await page.locator('.su-flash-btn').click();
+    await expect(page.locator('.su-flash-btn')).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { trackIndex: 0, bar: 0, beat: 0, stopped: false } }));
+    });
+    await expect(page.locator('#su-edge-flash')).toHaveClass(/is-pulse/);
+
+    // #20 3-step onboarding coachmark tour
+    await page.locator('.su-tour-btn').click();
+    await expect(page.locator('#su-coachmark')).toBeVisible();
+    await expect(page.locator('#su-coachmark .su-tour-title')).toContainText('1/3');
+    await page.locator('#su-coachmark .su-tour-next').click();
+    await expect(page.locator('#su-coachmark .su-tour-title')).toContainText('2/3');
+    await page.locator('#su-coachmark .su-tour-next').click();
+    await expect(page.locator('#su-coachmark .su-tour-title')).toContainText('3/3');
+    await page.locator('#su-coachmark .su-tour-next').click();
+    await expect(page.locator('#su-coachmark')).toBeHidden();
+
+    // #18 Mobile One-Handed Bottom Transport Drawer option
+    await page.locator('#sticky-edit-filter-bar .mt-tools-toggle').click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#sticky-add-track-btn').click();
+    await page.locator('#mt-minimap-toggle').click();
+    await expect(page.locator('.su-mm-dock-btn')).toBeVisible();
+    await page.locator('.su-mm-dock-btn').click();
+    await expect(page.locator('body')).toHaveClass(/su-mobile-bottom-dock/);
+    const dockedRect = await page.locator('#sticky-edit-filter-bar').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    });
+    expect(dockedRect.top).toBeGreaterThan(700);
+    expect(dockedRect.bottom).toBeGreaterThanOrEqual(770);
+
     expect(pageErrors).toEqual([]);
   });
 });

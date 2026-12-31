@@ -1285,6 +1285,7 @@ const TrackController = {
 
    */
   handleMouseDown: (event) => {
+    if (event.button !== 0) return;
     // Resolve from the nearest label so clicks landing on padding still count.
     const target = event.target.closest?.(".sound-label");
     if (target) {

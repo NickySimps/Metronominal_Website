@@ -1995,6 +1995,38 @@ export function initCursorFX() {
       if (speed > 2 && Math.random() < 0.22) {
         ripples.push({ x, y, r: 8, maxR: 78 + Math.random() * 44, col: Math.random() < 0.5 ? '#d49b2a' : '#5ec6b6', life: 1 });
       }
+    } else if (skin === 'nierAutomata' && speed > 1.5) {
+      // YoRHa HUD tactical coordinate ticks & micro-reticle pulse
+      if (Math.random() < 0.34) {
+        ripples.push({ x, y, r: 6, maxR: 48, col: '#b84a39', diamond: true, life: 0.85 });
+      }
+      if (Math.random() < 0.45) {
+        petals.push({
+          kind: 'yorhaTick', x: x + (Math.random() - 0.5) * 34, y: y + (Math.random() - 0.5) * 34,
+          vx: (Math.random() - 0.5) * 0.4, vy: -0.3 - Math.random() * 0.3,
+          rot: 0, vr: 0, s: 4 + Math.random() * 5, life: 0.9,
+        });
+      }
+    } else if (skin === 'evangelion01' && speed > 1.5) {
+      // EVA-01 expanding octagonal amber AT-Field ripple rings + NERV hex cell pings
+      const [hq, hr] = pixelToHex(x, y, 36);
+      hexCells.set(hexKey(hq, hr), { q: hq, r: hr, life: 1, coral: Math.random() < 0.35 });
+      if (Math.random() < 0.28) {
+        ripples.push({ x, y, r: 8, maxR: 86 + Math.random() * 34, col: '#ff8c1a', oct: true, life: 1 });
+      }
+    } else if (skin === 'spiderMan' && speed > 1.8) {
+      // Spider-Man dynamic web-strand filaments snapping to nearby anchor points + Spider-Sense sparks
+      if (Math.random() < 0.55) {
+        const ax = Math.round((x + (Math.random() - 0.5) * 180) / 64) * 64;
+        const ay = Math.round((y + (Math.random() - 0.5) * 180) / 64) * 64;
+        petals.push({
+          kind: 'webStrand', x, y, vx: ax, vy: ay,
+          rot: Math.random() * Math.PI * 2, vr: 0, s: speed > 12 ? 1 : 0, life: 1,
+        });
+      }
+      if (speed > 10 && Math.random() < 0.35) {
+        ripples.push({ x, y, r: 10, maxR: 62, col: '#c41624', spideySense: true, life: 0.85 });
+      }
     } else if (skin === 'default' && speed > 2) {
       // Pistachio: breeze-stirred dappled sunlight + leaf-shadow flecks
       if (Math.random() < 0.55) {
@@ -2133,8 +2165,8 @@ export function initCursorFX() {
       (skin === 'manga' && (inkStrokes.length > 0 || inkBleeds.length > 0 || inkDrops.length > 0)) ||
       (skin === 'pastel' && waterPools.length > 0) ||
       (skin === 'original' && hexCells.size > 0) ||
-      ((skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty') &&
-        (petals.length > 0 || ripples.length > 0 || ribbonPts.length > 1));
+      ((skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty' || skin === 'nierAutomata' || skin === 'evangelion01' || skin === 'spiderMan') &&
+        (petals.length > 0 || ripples.length > 0 || ribbonPts.length > 1 || hexCells.size > 0 || (skin === 'nierAutomata' && qFadeSmooth > 0.04)));
     if (ctxHadContent || need2D) {
       ctx.clearRect(0, 0, W, H);
       ctxHadContent = need2D;
@@ -3002,7 +3034,48 @@ export function initCursorFX() {
         ctx.stroke();
         ctx.restore();
       }
-    } else if (skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty') {
+    } else if (skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty' || skin === 'nierAutomata' || skin === 'evangelion01' || skin === 'spiderMan') {
+      // NieR: Automata precision YoRHa crosshair reticle tracking cursor gently
+      if (skin === 'nierAutomata' && qFadeSmooth > 0.04 && fxPos.init) {
+        keepRunning = true;
+        ctx.save();
+        ctx.globalAlpha = qFadeSmooth * 0.34;
+        ctx.strokeStyle = '#454138';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(fxX - 24, fxY); ctx.lineTo(fxX - 7, fxY);
+        ctx.moveTo(fxX + 7, fxY); ctx.lineTo(fxX + 24, fxY);
+        ctx.moveTo(fxX, fxY - 24); ctx.lineTo(fxX, fxY - 7);
+        ctx.moveTo(fxX, fxY + 7); ctx.lineTo(fxX, fxY + 24);
+        ctx.stroke();
+        ctx.strokeStyle = '#b84a39';
+        ctx.beginPath(); ctx.arc(fxX, fxY, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      // Evangelion 01 glowing NERV hex cells around cursor
+      if (skin === 'evangelion01' && hexCells.size) {
+        for (const [k, cell] of hexCells) {
+          cell.life -= 0.022;
+          if (cell.life <= 0) { hexCells.delete(k); continue; }
+          keepRunning = true;
+          const [cx, cy] = hexToPixel(cell.q, cell.r, 36);
+          const a = cell.life * Math.min(1, (1 - cell.life) * 8);
+          ctx.save();
+          ctx.beginPath();
+          for (let s = 0; s < 6; s++) {
+            const ang = (Math.PI / 3) * s - Math.PI / 6;
+            const px = cx + Math.cos(ang) * 34, py = cy + Math.sin(ang) * 34;
+            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = cell.coral ? `rgba(255, 140, 26, ${(0.18 * a).toFixed(3)})` : `rgba(125, 255, 59, ${(0.14 * a).toFixed(3)})`;
+          ctx.fill();
+          ctx.strokeStyle = cell.coral ? `rgba(255, 140, 26, ${(0.58 * a).toFixed(3)})` : `rgba(125, 255, 59, ${(0.52 * a).toFixed(3)})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
       // Hello Kitty trailing blush satin ribbon
       if (skin === 'helloKitty' && ribbonPts.length > 1) {
         for (let i = ribbonPts.length - 1; i >= 0; i--) {
@@ -3038,16 +3111,52 @@ export function initCursorFX() {
         if (rp.diamond) {
           ctx.moveTo(rp.x, rp.y - rp.r); ctx.lineTo(rp.x + rp.r, rp.y);
           ctx.lineTo(rp.x, rp.y + rp.r); ctx.lineTo(rp.x - rp.r, rp.y); ctx.closePath();
+        } else if (rp.oct) {
+          // EVA-01 octagonal AT-Field barrier ring!
+          for (let s = 0; s < 8; s++) {
+            const ang = (Math.PI / 4) * s + Math.PI / 8;
+            const px = rp.x + Math.cos(ang) * rp.r, py = rp.y + Math.sin(ang) * rp.r;
+            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.lineWidth = 2.0;
+        } else if (rp.spideySense) {
+          // Spider-Sense crisp crimson zigzag bolt arcs around pointer
+          ctx.lineWidth = 1.8;
+          for (let b = 0; b < 5; b++) {
+            const baseA = (b / 5) * Math.PI * 2 + 0.3;
+            const r0 = rp.r * 0.65, r1 = rp.r;
+            const a1 = baseA + 0.12, a2 = baseA - 0.12;
+            ctx.moveTo(rp.x + Math.cos(baseA) * r0, rp.y + Math.sin(baseA) * r0);
+            ctx.lineTo(rp.x + Math.cos(a1) * ((r0 + r1) * 0.5), rp.y + Math.sin(a1) * ((r0 + r1) * 0.5));
+            ctx.lineTo(rp.x + Math.cos(a2) * r1, rp.y + Math.sin(a2) * r1);
+          }
         } else {
           ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
         }
         ctx.stroke();
         ctx.restore();
       }
-      // Dynamic drifting petals / komorebi light / champagne motes / sparkles
+      // Dynamic drifting petals / komorebi light / champagne motes / sparkles / YoRHa ticks / Spidey web strands
       for (let i = petals.length - 1; i >= 0; i--) {
         const p = petals[i];
-        p.life -= p.kind === 'komorebi' ? 0.015 : 0.016;
+        if (p.kind === 'webStrand') {
+          p.life -= 0.032;
+          if (p.life <= 0) { petals.splice(i, 1); continue; }
+          keepRunning = true;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, p.life * 0.58);
+          ctx.strokeStyle = p.s ? '#c41624' : '#123c8a';
+          ctx.lineWidth = p.s ? 1.5 : 1.1;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          const mx = (p.x + p.vx) * 0.5, my = (p.y + p.vy) * 0.5 + 10;
+          ctx.quadraticCurveTo(mx, my, p.vx, p.vy);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
+        p.life -= p.kind === 'komorebi' ? 0.015 : p.kind === 'yorhaTick' ? 0.028 : 0.016;
         p.x += p.vx; p.y += p.vy; p.rot += p.vr;
         if (p.life <= 0) { petals.splice(i, 1); continue; }
         keepRunning = true;
@@ -3056,7 +3165,12 @@ export function initCursorFX() {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
-        if (p.kind === 'sakura') {
+        if (p.kind === 'yorhaTick') {
+          ctx.fillStyle = `rgba(69, 65, 56, ${(0.55 * pAlpha).toFixed(3)})`;
+          ctx.fillRect(-p.s, -1.5, p.s * 2, 3);
+          ctx.fillStyle = `rgba(184, 74, 57, ${(0.65 * pAlpha).toFixed(3)})`;
+          ctx.fillRect(p.s + 2, -1.5, 3, 3);
+        } else if (p.kind === 'sakura') {
           ctx.fillStyle = `rgba(255, 134, 180, ${(0.55 * pAlpha).toFixed(3)})`;
           ctx.beginPath();
           ctx.moveTo(0, -p.s);
@@ -3370,7 +3484,10 @@ export function playSelectionLock(frameEl) {
     manga:      { border: '2.5px solid #d41335', boxShadow: '4px 0 0 #141418', kf: [{ transform: 'translateX(8px) skewX(-3deg)', opacity: 1 }, { transform: 'scale(1.03)', opacity: 0 }], dur: 210 },
     arizonaTea: { border: '2.5px solid #ff5c99', boxShadow: '0 0 0 2px #f5d572', kf: [{ transform: 'scale(.97)', opacity: 0.95 }, { transform: 'scale(1.06)', opacity: 0 }], dur: 300 },
     beach:      { border: '2.5px solid #29c6c4', boxShadow: '0 0 14px #90e6dc99', kf: [{ transform: 'scale(1)', opacity: 0.9 }, { transform: 'scale(1.09)', opacity: 0 }], dur: 340 },
-    tuxedo:     { border: '2px solid #e8bd68', boxShadow: '0 0 14px #e8bd6877', kf: [{ transform: 'scale(1.02)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], dur: 280 },
+    tuxedo:       { border: '2px solid #e8bd68', boxShadow: '0 0 14px #e8bd6877', kf: [{ transform: 'scale(1.02)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], dur: 280 },
+    nierAutomata: { border: '2px solid #454138', boxShadow: '0 0 0 2px #b84a39', kf: [{ transform: 'scale(1.05)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], dur: 210 },
+    evangelion01: { border: '2.5px solid #ff8c1a', boxShadow: '0 0 16px #7dff3b88', kf: [{ transform: 'scale(0.95)', opacity: 1 }, { transform: 'scale(1.08)', opacity: 0 }], dur: 240 },
+    spiderMan:    { border: '2.5px solid #c41624', boxShadow: '0 0 0 2px #123c8a', kf: [{ transform: 'scale(0.94)', opacity: 1 }, { transform: 'scale(1.06)', opacity: 0 }], dur: 230 },
   };
   const cfg = styles[skin] || {
     border: '2.5px solid var(--Main, #78eed5)',

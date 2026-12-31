@@ -195,6 +195,48 @@ export function playThemeTransition(skin) {
       );
       break;
     }
+    case "nierAutomata": {
+      anims.push(
+        spawn(
+          host, "div",
+          { inset: "0", background: "repeating-linear-gradient(0deg, rgba(69,65,56,0.22) 0 2px, transparent 2px 6px)" },
+          [{ opacity: 0.9, transform: "scaleY(0.08)" }, { opacity: 0.85, transform: "scaleY(1)", offset: 0.4 }, { opacity: 0, transform: "scaleY(1)" }],
+          { duration: 360, easing: "cubic-bezier(.22,1,.36,1)" }
+        ),
+        spawnSvg(
+          host, "0 0 120 120",
+          `<circle cx="60" cy="60" r="38" fill="none" stroke="#454138" stroke-width="2"/><line x1="60" y1="8" x2="60" y2="112" stroke="#b84a39" stroke-width="1.5"/><line x1="8" y1="60" x2="112" y2="60" stroke="#b84a39" stroke-width="1.5"/>`,
+          { width: "220px", height: "220px", left: "50%", top: "50%", margin: "-110px 0 0 -110px" },
+          [{ transform: "scale(.5) rotate(-25deg)", opacity: 0.95 }, { transform: "scale(1.6) rotate(0deg)", opacity: 0 }],
+          { duration: 400, easing: "cubic-bezier(.2,.9,.28,1)" }
+        )
+      );
+      break;
+    }
+    case "evangelion01": {
+      anims.push(
+        spawnSvg(
+          host, "0 0 120 120",
+          `<polygon points="40,10 80,10 110,40 110,80 80,110 40,110 10,80 10,40" fill="rgba(255,140,26,0.16)" stroke="#ff8c1a" stroke-width="3.5"/><polygon points="44,20 76,20 100,44 100,76 76,100 44,100 20,76 20,44" fill="none" stroke="#7dff3b" stroke-width="2"/>`,
+          { width: "220px", height: "220px", left: "50%", top: "50%", margin: "-110px 0 0 -110px" },
+          [{ transform: "scale(.22)", opacity: 0.95 }, { transform: "scale(2.8)", opacity: 0 }],
+          { duration: 440, easing: "cubic-bezier(.16,.9,.24,1)" }
+        )
+      );
+      break;
+    }
+    case "spiderMan": {
+      anims.push(
+        spawnSvg(
+          host, "0 0 120 120",
+          `<g stroke="#c41624" stroke-width="2.2" fill="none"><line x1="60" y1="60" x2="60" y2="4"/><line x1="60" y1="60" x2="108" y2="28"/><line x1="60" y1="60" x2="108" y2="92"/><line x1="60" y1="60" x2="60" y2="116"/><line x1="60" y1="60" x2="12" y2="92"/><line x1="60" y1="60" x2="12" y2="28"/><polygon points="60,26 89,43 89,77 60,94 31,77 31,43" stroke="#123c8a" stroke-width="2"/><polygon points="60,42 75,51 75,69 60,78 45,69 45,51" stroke="#12151f" stroke-width="1.6"/></g>`,
+          { width: "240px", height: "240px", left: "50%", top: "50%", margin: "-120px 0 0 -120px" },
+          [{ transform: "scale(.2) rotate(-18deg)", opacity: 0.96 }, { transform: "scale(2.6) rotate(8deg)", opacity: 0 }],
+          { duration: 430, easing: "cubic-bezier(.18,.9,.28,1)" }
+        )
+      );
+      break;
+    }
     case "dark": {
       anims.push(
         spawn(

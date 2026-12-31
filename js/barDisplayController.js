@@ -220,6 +220,9 @@ function applyBeatStateClasses(beatSquare, beatIndex, isRested, velocity, isIndi
   beatSquare.classList.toggle("ghost-note", !isRested && effectiveVelocity <= 0.3);
   beatSquare.classList.toggle("accent-note", !isRested && effectiveVelocity >= 1);
   beatSquare.classList.toggle("beat-edited", isIndividuallyEdited);
+  const velPct = isRested ? 0 : Math.max(12, Math.min(100, Math.round(effectiveVelocity * 100)));
+  beatSquare.dataset.velPct = String(velPct);
+  beatSquare.style.setProperty("--beat-vel", `${velPct}%`);
 }
 
 // Helper function to create or update the beat indicator icon

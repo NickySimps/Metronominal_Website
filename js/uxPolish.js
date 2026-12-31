@@ -27,6 +27,7 @@ import VolumeController from './volumeController.js';
 import UIController from './uiController.js';
 import { sendState } from './webrtc.js';
 import { initializeMultiTrackUX, syncMultiTrackUI } from './multiTrackUX.js';
+import { initializeStudioUpgrades } from './studioUpgrades.js';
 import { assignPieceTextureOffsets } from './surfaceController.js';
 
 const METER_PRESETS = [
@@ -968,6 +969,7 @@ export function initializeUXPolish() {
   initSliceQuickPicker();
   initCountInOverlay();
   initializeMultiTrackUX();
+  initializeStudioUpgrades();
 
   // Keep all slider fills & FX badges live across inputs and dynamic re-renders
   const onRangeEvent = (e) => {
@@ -985,6 +987,8 @@ export function initializeUXPolish() {
 
   let syncQueued = false;
   const scheduleSync = () => {
+    syncTrackCount();
+    syncAllRangeFills();
     if (syncQueued) return;
     syncQueued = true;
     requestAnimationFrame(() => {

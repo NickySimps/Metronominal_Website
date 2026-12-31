@@ -684,13 +684,27 @@ const publicAPI = {
       saveState();
     },
     getPlaybackTempo: (barIndex = 0) => {
-      if (!song.enabled) return tempo;
-      let activeSection = song.sections[0];
-      for (const section of song.sections) {
-        if (section.startBar > barIndex) break;
-        activeSection = section;
+      let baseTempo = tempo;
+      if (song.enabled) {
+        let activeSection = song.sections[0];
+        for (const section of song.sections) {
+          if (section.startBar > barIndex) break;
+          activeSection = section;
+        }
+        baseTempo = activeSection?.tempo || tempo;
       }
-      return activeSection?.tempo || tempo;
+      const refBar = Tracks[0]?.barSettings?.[barIndex];
+      if (refBar) {
+        const override = Number(refBar.tempoOverride);
+        if (Number.isFinite(override) && override >= 20 && override <= 300) {
+          return Math.round(override);
+        }
+        const ratio = Number(refBar.metricMod?.ratio);
+        if (Number.isFinite(ratio) && ratio > 0.2 && ratio < 4) {
+          return Math.max(20, Math.min(300, Math.round(baseTempo * ratio)));
+        }
+      }
+      return baseTempo;
     },
     getSongSectionForBar: (barIndex = 0) => {
       let activeIndex = 0;

@@ -263,8 +263,18 @@ body[data-plate="3dRoom"] #surface-texture {
   .mt-mm-hist-btn,
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
+  .su-mm-dock-btn,
   .ux-slice-opt,
   .sticky-util-btn,
+  .su-bar-btn,
+  .su-extra-btn,
+  .su-tl-bar,
+  .su-mod-presets button,
+  .su-bar-bpm-apply,
+  .su-bar-bpm-clear,
+  .su-fx-reset,
+  .su-tour-next,
+  .su-tour-skip,
   #personal-monitoring button,
   #rehearsal-tools-panel button
 ) {
@@ -355,6 +365,31 @@ body[data-plate="beach"] :is(
   background-image: var(--surface-btn-texture) !important;
 }
 
+/* Spider-Man 2-material suit split: embossed cobalt hex suit-weave (spiderMan_card.png) on blue elements & cards,
+ * and webbed crimson suit fabric (spiderMan_btn.png) on crimson buttons & beat squares! */
+body[data-plate="spiderMan"] :is(
+  .tap-tempo-btn,
+  #share-btn,
+  .random-btn,
+  .track-name,
+  .sticky-add-track-btn,
+  .mt-jump-pill.is-selected
+) {
+  background-image: var(--surface-card-texture) !important;
+  background-repeat: repeat;
+  background-size: var(--surface-card-size, 256px) var(--surface-card-size, 256px);
+}
+
+/* NieR: Automata crisp YoRHa hairline borders */
+body[data-plate="nierAutomata"] :is(.track, .control-card-group, .sticky-edit-filter-bar, .mt-workspace-bar) {
+  border-color: color-mix(in srgb, #454138 45%, transparent) !important;
+}
+
+/* Evangelion 01 neon-lime tactical accents & crisp legibility on dark titanium */
+body[data-plate="evangelion01"] :is(.track, .control-card-group, .sticky-edit-filter-bar, .mt-workspace-bar) {
+  border-color: color-mix(in srgb, #7dff3b 38%, transparent) !important;
+}
+
 .song-section-reorder-actions button {
   background: color-mix(in srgb, var(--Background) 86%, var(--Highlight) 14%) !important;
 }
@@ -404,7 +439,11 @@ body[data-texture="none"] :is(
   .mt-collapse-btn,
   .mt-minimap-toggle,
   .mt-minimap-row,
-  .mt-mm-btn
+  .mt-mm-btn,
+  .su-bar-btn,
+  .su-extra-btn,
+  .su-tl-bar,
+  .su-mm-dock-btn
 ),
 body[data-texture-strength="off"] :is(
   .top-controls-area button,
@@ -456,8 +495,18 @@ body[data-texture-strength="off"] :is(
   .mt-mm-hist-btn,
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
+  .su-mm-dock-btn,
   .ux-slice-opt,
   .sticky-util-btn,
+  .su-bar-btn,
+  .su-extra-btn,
+  .su-tl-bar,
+  .su-mod-presets button,
+  .su-bar-bpm-apply,
+  .su-bar-bpm-clear,
+  .su-fx-reset,
+  .su-tour-next,
+  .su-tour-skip,
   #personal-monitoring button,
   #rehearsal-tools-panel button
 ) {
@@ -4327,7 +4376,8 @@ body:not(.mt-header-collapsed) .tempo-container {
   flex: 1 1 auto;
 }
 .mt-mm-slot-btn,
-.mt-mm-compact-btn {
+.mt-mm-compact-btn,
+.su-mm-dock-btn {
   height: 24px;
   min-height: 24px;
   padding: 0 7px;
@@ -4345,7 +4395,8 @@ body:not(.mt-header-collapsed) .tempo-container {
   padding: 0 3px;
 }
 .mt-mm-slot-btn.is-active,
-.mt-mm-compact-btn.is-active {
+.mt-mm-compact-btn.is-active,
+.su-mm-dock-btn.is-active {
   background: var(--Main);
   color: var(--ReadableOnMain, #fff);
 }
@@ -4716,4 +4767,544 @@ input[type="range"].ux-thumb-grabbed::-moz-range-thumb {
   border: 2px solid var(--Main);
   background: color-mix(in srgb, var(--Background, #fff) 95%, var(--Main, #000) 5%);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+}
+
+/* ===========================================================================
+ * 14. Studio Upgrades Suite (#2, #5, #7, #8, #9, #10, #14-#20)
+ * =========================================================================== */
+
+/* #8: Velocity / Accent Micro-Bar inside every active .beat-square */
+.beat-square {
+  position: relative;
+}
+.beat-square:not(.rested):not([data-slice-count])::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ReadableOnMain, #fff) 72%, var(--Accent, #ffd700) 28%);
+  transform-origin: left center;
+  transform: scaleX(calc(var(--beat-vel, 70%) / 100%));
+  opacity: 0.72;
+  pointer-events: none;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.beat-square.accented:not(.rested):not([data-slice-count])::after {
+  height: 4px;
+  background: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+  opacity: 0.92;
+}
+.beat-square.rested::after {
+  display: none !important;
+}
+
+/* #7: Tap-to-Set Accent Stamp animation */
+@keyframes suTapStamp {
+  0% { transform: scale(1.14); box-shadow: 0 0 0 3px var(--Accent, var(--Main)); }
+  100% { transform: scale(1); box-shadow: none; }
+}
+.beat-square.su-tap-stamp {
+  animation: suTapStamp 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* #2, #5, #7: Compact Bar Tools row (Copy / Paste / Rotate / Bar BPM / Tap) */
+.su-bar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
+}
+.su-bar-btn {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 8px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 7px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 24%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-family: var(--ui-sans);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 120ms ease, background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+.su-bar-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+.su-bar-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.su-bar-btn.is-active {
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+  outline: 2px solid var(--ReadableOnBackground, currentColor);
+  outline-offset: -2px;
+}
+
+/* On 1-track desktop (zero-scroll rack), sit .su-bar-tools neatly inline between BEATS & BARS! */
+@media (min-width: 900px) and (min-height: 660px) {
+  body[data-track-count="1"] .measures-container {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  body[data-track-count="1"] .measures-container .measure-settings-container {
+    order: 1;
+    flex: 0 1 260px;
+  }
+  body[data-track-count="1"] .measures-container .su-bar-tools {
+    order: 2;
+    width: auto;
+    flex: 1 1 auto;
+    margin-top: 0;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  body[data-track-count="1"] .measures-container .bar-settings-container {
+    order: 3;
+    flex: 0 1 260px;
+  }
+}
+
+/* #5: Per-Bar Tempo / Metric Modulation Badge */
+.bar-visual {
+  position: relative;
+}
+.su-bar-tempo-badge {
+  position: absolute;
+  top: -8px;
+  left: 8px;
+  z-index: 4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 28%, transparent);
+  font-family: var(--ui-sans);
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+/* #9: Multi-Bar Horizontal Timeline Minimap (4+ bars) */
+.su-bar-timeline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  overflow-x: auto;
+  padding: 2px 2px 5px;
+  margin-bottom: 4px;
+  scrollbar-width: thin;
+}
+.su-tl-bar {
+  flex: 1 0 36px;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 6px;
+  margin: 0;
+  border-radius: calc(var(--BorderRadius, 8px) * 0.65);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 22%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-family: var(--ui-sans);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+.su-tl-bar.is-selected {
+  background-color: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+}
+.su-tl-bar.is-playing {
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--Accent, var(--Main)) 45%, transparent);
+}
+.su-tl-bar.has-mod::after {
+  content: "♩";
+  margin-left: 2px;
+  font-size: 0.66rem;
+}
+
+/* #10: Drag-to-Reorder Bars visual cues */
+.bar-beat-indicator {
+  cursor: grab;
+  user-select: none;
+}
+.bar-beat-indicator:active {
+  cursor: grabbing;
+}
+.bar-visual.su-bar-dragging {
+  opacity: 0.55;
+  transform: scale(0.985);
+}
+.bar-visual.su-bar-drop-before {
+  box-shadow: 0 -4px 0 0 var(--Accent, var(--Main)) !important;
+}
+.bar-visual.su-bar-drop-after {
+  box-shadow: 0 4px 0 0 var(--Accent, var(--Main)) !important;
+}
+
+/* #14: Sound Picker SVG Waveform Thumbnails & Hover Audition toggle */
+.sound-picker-select {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.su-sound-wave {
+  width: 56px;
+  height: 18px;
+  opacity: 0.78;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.su-hover-audition-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-family: var(--ui-sans);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  cursor: pointer;
+}
+
+/* #5 & #15: Studio Popovers (Bar Tempo / Modulation & Inline Mini FX) */
+.su-popover {
+  position: fixed;
+  z-index: 1650;
+  min-width: 248px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border-radius: var(--BorderRadius, 12px);
+  background: color-mix(in srgb, var(--Background, #fff) 96%, var(--Main, #000) 4%);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  border: 2px solid var(--Main);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  font-family: var(--ui-sans);
+  font-size: 0.8rem;
+}
+.su-popover[hidden] {
+  display: none !important;
+}
+.su-pop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 16%, transparent);
+}
+.su-pop-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-weight: 800;
+  cursor: pointer;
+}
+.su-mod-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.su-mod-presets button,
+.su-bar-bpm-apply,
+.su-bar-bpm-clear,
+.su-fx-reset {
+  height: 28px;
+  padding: 0 8px;
+  margin: 0;
+  border-radius: calc(var(--BorderRadius, 8px) * 0.75);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 24%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-shadow: none;
+}
+.su-mod-presets button:hover,
+.su-bar-bpm-apply:hover,
+.su-bar-bpm-clear:hover,
+.su-fx-reset:hover {
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+.su-tempo-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.su-tempo-custom-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  flex: 1 1 auto;
+}
+.su-bar-bpm-input {
+  width: 68px;
+  height: 28px;
+  padding: 2px 6px;
+  border-radius: calc(var(--BorderRadius, 8px) * 0.65);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 28%, transparent);
+  background: var(--Background);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  font-weight: 700;
+}
+.su-fx-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.su-fx-sliders label {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+.su-fx-sliders output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+.su-fx-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 14%, transparent);
+}
+.su-fx-bypass-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* #16, #17, #19, #20: Drawer Studio Extras row (Snap A/B, WAV/MIDI Export, Flash/Haptic/Tour) */
+.su-drawer-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  width: 100%;
+  padding-top: 6px;
+  margin-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 16%, transparent);
+}
+.su-ab-group,
+.su-export-group,
+.su-cue-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.su-extra-btn {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 7px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 24%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-family: var(--ui-sans);
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 120ms ease, background-color 140ms ease, color 140ms ease;
+}
+.su-extra-btn:hover {
+  transform: translateY(-1px);
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+.su-extra-btn.is-active {
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+  outline: 2px solid var(--ReadableOnBackground, currentColor);
+  outline-offset: -2px;
+}
+.su-extra-btn.is-saved {
+  border-color: var(--Accent, var(--Main));
+}
+
+/* #18: One-Handed Bottom Transport Drawer Option on Mobile */
+@media (max-width: 767px) {
+  body.su-mobile-bottom-dock {
+    padding-bottom: 132px !important;
+  }
+  body.su-mobile-bottom-dock #sticky-mobile-controls {
+    top: auto !important;
+    bottom: 0 !important;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.28) !important;
+  }
+  body.su-mobile-bottom-dock #sticky-mobile-controls:not(.visible) {
+    transform: translateY(105%) !important;
+  }
+  body.su-mobile-bottom-dock #sticky-mobile-controls.visible {
+    transform: translateY(0) !important;
+  }
+  body.su-mobile-bottom-dock #sticky-edit-filter-bar {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 70px !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    z-index: 940 !important;
+    box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.22);
+  }
+  body.su-mobile-bottom-dock:not(.sticky-playback-active) #sticky-edit-filter-bar {
+    bottom: 0 !important;
+  }
+  body.su-mobile-bottom-dock #mt-minimap-shell,
+  body.su-mobile-bottom-dock .theme-controls {
+    bottom: 128px !important;
+  }
+  body.su-mobile-bottom-dock:not(.sticky-playback-active) #mt-minimap-shell,
+  body.su-mobile-bottom-dock:not(.sticky-playback-active) .theme-controls {
+    bottom: 58px !important;
+  }
+}
+
+/* Crisp dark labels on Evangelion 01 light-lavender Track 1 card */
+body[data-plate="evangelion01"] .track.track-color-0 :is(.measures-text, .bars-text) {
+  color: #140a24 !important;
+  text-shadow: none !important;
+}
+
+/* #19: Subtle Screen-Edge Beat Flash Vignette (prefers-reduced-motion guarded) */
+@keyframes suEdgeFlash {
+  0% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+.su-edge-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1450;
+  opacity: 0;
+  box-shadow: inset 0 0 0 5px var(--Main), inset 0 0 34px color-mix(in srgb, var(--Main) 45%, transparent);
+}
+.su-edge-flash.is-downbeat {
+  box-shadow: inset 0 0 0 8px var(--Accent, var(--Main)), inset 0 0 48px color-mix(in srgb, var(--Accent, var(--Main)) 62%, transparent);
+}
+.su-edge-flash.is-pulse {
+  animation: suEdgeFlash 240ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .su-edge-flash {
+    display: none !important;
+  }
+  .beat-square.su-tap-stamp {
+    animation: none !important;
+  }
+}
+
+/* #20: Non-Blocking 3-Step Onboarding Coachmarks */
+.su-coachmark {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1700;
+  width: min(320px, calc(100vw - 28px));
+  padding: 12px 14px;
+  border-radius: var(--BorderRadius, 12px);
+  background: color-mix(in srgb, var(--Background, #fff) 96%, var(--Main, #000) 4%);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  border: 2px solid var(--Accent, var(--Main));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  font-family: var(--ui-sans);
+}
+.su-coachmark[hidden] {
+  display: none !important;
+}
+.su-tour-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+.su-tour-body {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  margin: 0 0 10px;
+  opacity: 0.92;
+}
+.su-tour-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.su-tour-skip,
+.su-tour-next {
+  height: 28px;
+  padding: 0 11px;
+  margin: 0;
+  border-radius: calc(var(--BorderRadius, 8px) * 0.75);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnHighlight, #000) 24%, transparent);
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-shadow: none;
+}
+.su-tour-next {
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+.su-tour-spotlight {
+  outline: 3px solid var(--Accent, var(--Main)) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--Accent, var(--Main)) 32%, transparent) !important;
 }
