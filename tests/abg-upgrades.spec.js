@@ -1202,4 +1202,101 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.keyboard.press('Escape');
     expect(pageErrors).toEqual([]);
   });
+
+  test('10 UX/UI upgrades: Slice picker, global Undo/Redo, Count-In overlay, sticky progress & drag-scrub, Map presets/compact/badges, and contrast guard', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoReady(page);
+
+    // #1 Inline Slice-Count Quick-Picker via right-click in Slice mode
+    await page.locator('.track .slice-btn').first().click();
+    const beat2 = page.locator('#all-tracks-wrapper > .track').first().locator('.beat-square').nth(1);
+    await beat2.click({ button: 'right' });
+    await expect(page.locator('#ux-slice-picker')).toBeVisible();
+    await page.locator('#ux-slice-picker .ux-slice-opt[data-slice-val="6"]').click();
+    await expect(page.locator('#ux-slice-picker')).toBeHidden();
+    await expect(beat2).toHaveAttribute('data-slice-count', '6');
+
+    // #2 Global Undo / Redo Pill in Top Bar works end-to-end
+    const topUndo = page.locator('#ux-top-undo-btn');
+    const topRedo = page.locator('#ux-top-redo-btn');
+    await expect(topUndo).toBeEnabled();
+    await topUndo.click();
+    await expect(beat2).not.toHaveAttribute('data-slice-count', '6');
+    await expect(topRedo).toBeEnabled();
+    await topRedo.click();
+    await expect(beat2).toHaveAttribute('data-slice-count', '6');
+
+    // Exit Slice mode
+    await page.locator('.track .slice-btn').first().click();
+
+    // #6 Collapsed Focus & Align Meter/Slice Metadata Badge
+    await page.locator('#add-track-btn').click();
+    await expect(page.locator('#all-tracks-wrapper > .track')).toHaveCount(2);
+    await page.locator('#mt-workspace-bar .mt-view-btn[data-mt-view="focus"]').click();
+    const track1Meta = page.locator('#all-tracks-wrapper > .track').first().locator('.mt-track-meta-badge');
+    await expect(track1Meta).toBeVisible();
+    await expect(track1Meta).toContainText('4/4');
+    await expect(track1Meta).toContainText('6×');
+
+    // #7 Visual Count-In Countdown Overlay
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('metronomecountin', { detail: { beat: 0, totalBeats: 4, remaining: 4, barBeat: 1, accentEvery: 4, isAccent: true } }));
+    });
+    await expect(page.locator('#ux-countin-overlay')).toBeVisible();
+    await expect(page.locator('#ux-countin-overlay .ux-countin-num')).toHaveText('1');
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('metronomecountincancel')));
+    await expect(page.locator('#ux-countin-overlay')).toBeHidden();
+
+    // #8 Per-Theme Contrast Auto-Guard (Gundam Play button icon is white on blue!)
+    await page.locator('#theme-menu-toggle').click();
+    await page.locator('#theme-menu button[data-theme="gundam"]').click();
+    await page.keyboard.press('Escape');
+    const playColors = await page.evaluate(() => {
+      const btn = document.getElementById('start-stop-btn');
+      const s = getComputedStyle(btn);
+      return { color: s.color, bg: s.backgroundColor };
+    });
+    expect(playColors.color).toBe('rgb(255, 255, 255)');
+
+    // #4, #5, #9, #10 on Mobile 390x844
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#add-track-btn').click();
+    await page.evaluate(() => { window.scrollTo(0, 900); const mc = document.querySelector('.main-container'); if (mc) mc.scrollTop = 900; });
+    await page.waitForTimeout(250);
+
+    // #4 Sticky beat progress strip responds to live beat progress
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { trackIndex: 0, bar: 0, beat: 1, stopped: false } }));
+    });
+    await expect(page.locator('#sticky-mobile-controls .sticky-progress-track')).toBeVisible();
+    await expect(page.locator('#sticky-mobile-controls .sticky-progress-label')).toContainText('Bar 1');
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { stopped: true } }));
+    });
+    await expect(page.locator('#sticky-mobile-controls .sticky-progress-track')).toBeHidden();
+
+    // #10 Drag-to-Scrub BPM on sticky readout
+    const bpmBox = await page.locator('#sticky-mobile-controls .sticky-tempo-display').boundingBox();
+    expect(bpmBox).toBeTruthy();
+    const bpmBefore = Number(await page.locator('#sticky-bpm-display').textContent());
+    await page.mouse.move(bpmBox.x + bpmBox.width / 2, bpmBox.y + bpmBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bpmBox.x + bpmBox.width / 2 + 65, bpmBox.y + bpmBox.height / 2, { steps: 6 });
+    await page.mouse.up();
+    const bpmAfter = Number(await page.locator('#sticky-bpm-display').textContent());
+    expect(bpmAfter).toBeGreaterThan(bpmBefore + 15);
+
+    // #5 Compact mobile track toggle & #9 Preset Slot quick-recall inside ☰ Map
+    await page.locator('#mt-minimap-toggle').click();
+    await expect(page.locator('#mt-minimap-drawer')).toBeVisible();
+    await page.locator('#mt-minimap-drawer .mt-mm-compact-btn').click();
+    await expect(page.locator('body')).toHaveClass(/mt-mobile-compact/);
+    await page.locator('#mt-minimap-drawer .mt-mm-slot-btn[data-slot="1"]').click();
+    await expect(page.locator('#preset-slot-select')).toHaveValue('1');
+
+    expect(pageErrors).toEqual([]);
+  });
 });

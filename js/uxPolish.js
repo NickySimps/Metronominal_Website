@@ -28,6 +28,7 @@ import UIController from './uiController.js';
 import { sendState } from './webrtc.js';
 import { initializeMultiTrackUX, syncMultiTrackUI } from './multiTrackUX.js';
 import { assignPieceTextureOffsets } from './surfaceController.js';
+import { triggerUndo, triggerRedo, getHistoryState } from './editHistory.js';
 
 const METER_PRESETS = [
   { label: '4/4', beats: 4, subdivision: 1 },
@@ -738,6 +739,173 @@ function initPowerShortcuts() {
   }, true);
 }
 
+/** Upgrade #1: Inline Slice-Count Quick-Picker (right-click or long-press a beat in Slice mode) */
+function initSliceQuickPicker() {
+  if (document.getElementById('ux-slice-picker')) return;
+  const SLICE_OPTIONS = [1, 2, 3, 4, 6, 8, 16, 32];
+  const popover = document.createElement('div');
+  popover.id = 'ux-slice-picker';
+  popover.className = 'ux-slice-picker';
+  popover.setAttribute('role', 'dialog');
+  popover.setAttribute('aria-label', 'Choose beat slice count');
+  popover.hidden = true;
+
+  let activeTarget = null;
+
+  const closePicker = () => {
+    popover.hidden = true;
+    activeTarget = null;
+  };
+
+  SLICE_OPTIONS.forEach((cnt) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ux-slice-opt';
+    btn.dataset.sliceVal = String(cnt);
+    btn.textContent = cnt === 1 ? '1×' : `${cnt}×`;
+    btn.title = cnt === 1 ? 'Clear slices (1×)' : `Slice beat into ${cnt} equal hits`;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!activeTarget) return;
+      const { trackIndex, barIndex, beatIndex } = activeTarget;
+      AppState.setBeatSlices(trackIndex, barIndex, beatIndex, cnt, beatIndex);
+      AppState.setSelectedTrackIndex(trackIndex);
+      AppState.setSelectedBarIndexInContainer(barIndex);
+      BarDisplayController.updateBar(trackIndex, barIndex);
+      sendState(AppState.getCurrentStateForPreset(true));
+      UIController.showTemporaryMessage?.(cnt === 1 ? `Beat ${beatIndex + 1} cleared to 1×` : `Beat ${beatIndex + 1} sliced ${cnt}×`, 'info');
+      closePicker();
+    });
+    popover.appendChild(btn);
+  });
+
+  document.body.appendChild(popover);
+
+  const openForBeat = (beatSquare) => {
+    if (!beatSquare?.isConnected) return;
+    const visual = beatSquare.closest('.bar-visual');
+    if (!visual) return;
+    const trackIndex = Number(visual.dataset.containerIndex);
+    const barIndex = Number(visual.dataset.barIndex);
+    const beatIndex = Number(beatSquare.dataset.beatIndex);
+    const bar = AppState.getTracks()?.[trackIndex]?.barSettings?.[barIndex];
+    if (![trackIndex, barIndex, beatIndex].every((n) => Number.isInteger(n) && n >= 0) || !bar) return;
+
+    activeTarget = { trackIndex, barIndex, beatIndex };
+    const current = Number(bar.beatSlices?.[beatIndex]) || 1;
+    popover.querySelectorAll('.ux-slice-opt').forEach((b) => {
+      const isCur = Number(b.dataset.sliceVal) === current;
+      b.classList.toggle('is-active', isCur);
+      b.setAttribute('aria-pressed', String(isCur));
+    });
+
+    popover.hidden = false;
+    const r = beatSquare.getBoundingClientRect();
+    const pr = popover.getBoundingClientRect();
+    const left = Math.max(8, Math.min(window.innerWidth - pr.width - 8, r.left + r.width / 2 - pr.width / 2));
+    const top = r.top - pr.height - 10 >= 64 ? r.top - pr.height - 10 : Math.min(window.innerHeight - pr.height - 10, r.bottom + 8);
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(top)}px`;
+  };
+
+  document.addEventListener('slicequickpicker', (e) => {
+    if (e.detail?.beatSquare) openForBeat(e.detail.beatSquare);
+  });
+
+  document.addEventListener('contextmenu', (e) => {
+    if (!AppState.isSliceMode?.()) return;
+    const beat = e.target?.closest?.('.beat-square[data-beat-index]');
+    if (!beat) return;
+    e.preventDefault();
+    openForBeat(beat);
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!popover.hidden && !popover.contains(e.target)) closePicker();
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !popover.hidden) {
+      e.stopPropagation();
+      closePicker();
+    }
+  });
+}
+
+/** Upgrade #2: Global Undo / Redo Pill in the Top Bar (synced with editHistory.js) */
+function initGlobalUndoRedoPill() {
+  const topBar = document.querySelector('.top-controls-area');
+  if (!topBar || topBar.querySelector('.ux-history-pill')) return;
+
+  const pill = document.createElement('div');
+  pill.className = 'ux-history-pill';
+  pill.setAttribute('role', 'group');
+  pill.setAttribute('aria-label', 'Quick Undo and Redo');
+  pill.innerHTML = `
+    <button type="button" id="ux-top-undo-btn" class="ux-history-btn" aria-label="Undo last edit" title="Undo (Ctrl+Z)" disabled>↶</button>
+    <button type="button" id="ux-top-redo-btn" class="ux-history-btn" aria-label="Redo edit" title="Redo (Ctrl+Y)" disabled>↷</button>
+  `;
+
+  const shareBtn = document.getElementById('share-btn');
+  if (shareBtn && shareBtn.parentElement === topBar) {
+    shareBtn.insertAdjacentElement('afterend', pill);
+  } else {
+    topBar.appendChild(pill);
+  }
+
+  const undoBtn = pill.querySelector('#ux-top-undo-btn');
+  const redoBtn = pill.querySelector('#ux-top-redo-btn');
+
+  undoBtn.addEventListener('click', () => { triggerUndo(); });
+  redoBtn.addEventListener('click', () => { triggerRedo(); });
+
+  const applyState = (st) => {
+    if (!st) return;
+    undoBtn.disabled = !st.canUndo;
+    redoBtn.disabled = !st.canRedo;
+    undoBtn.title = st.undoCount ? `Undo (${st.undoCount} available · Ctrl+Z)` : 'Undo (Ctrl+Z)';
+    redoBtn.title = st.redoCount ? `Redo (${st.redoCount} available · Ctrl+Y)` : 'Redo (Ctrl+Y)';
+  };
+
+  document.addEventListener('edithistorystate', (e) => applyState(e.detail));
+  applyState(getHistoryState());
+}
+
+/** Upgrade #7: Visual Count-In Countdown Overlay (1 · 2 · 3 · 4 pulse badge) */
+function initCountInOverlay() {
+  if (document.getElementById('ux-countin-overlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'ux-countin-overlay';
+  overlay.className = 'ux-countin-overlay';
+  overlay.setAttribute('role', 'status');
+  overlay.setAttribute('aria-live', 'assertive');
+  overlay.hidden = true;
+  overlay.innerHTML = `
+    <span class="ux-countin-tag">COUNT-IN</span>
+    <span class="ux-countin-num">1</span>
+  `;
+  document.body.appendChild(overlay);
+
+  const numEl = overlay.querySelector('.ux-countin-num');
+
+  const hide = () => {
+    overlay.hidden = true;
+    overlay.classList.remove('is-accent', 'is-pulse');
+  };
+
+  document.addEventListener('metronomecountin', (e) => {
+    const d = e.detail || {};
+    numEl.textContent = String(d.barBeat ?? d.remaining ?? 1);
+    overlay.hidden = false;
+    overlay.classList.toggle('is-accent', Boolean(d.isAccent));
+    overlay.classList.remove('is-pulse');
+    void overlay.offsetWidth;
+    overlay.classList.add('is-pulse');
+  });
+  document.addEventListener('metronomecountincancel', hide);
+  document.addEventListener('playbackstopped', hide);
+}
+
 let initialized = false;
 export function initializeUXPolish() {
   if (initialized) return;
@@ -751,6 +919,9 @@ export function initializeUXPolish() {
   initControlBadgesAndFeedback();
   initModalDismissUX();
   initPowerShortcuts();
+  initSliceQuickPicker();
+  initGlobalUndoRedoPill();
+  initCountInOverlay();
   initializeMultiTrackUX();
 
   // Keep all slider fills & FX badges live across inputs and dynamic re-renders

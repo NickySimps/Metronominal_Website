@@ -252,7 +252,13 @@ body[data-plate="3dRoom"] #surface-texture {
   .mt-collapse-btn,
   .mt-minimap-toggle,
   .mt-minimap-row,
-  .mt-mm-btn
+  .mt-mm-btn,
+  .mt-mm-add-btn,
+  .mt-mm-hist-btn,
+  .mt-mm-slot-btn,
+  .mt-mm-compact-btn,
+  .ux-slice-opt,
+  .ux-history-btn
 ) {
   background-image: var(--surface-btn-texture, var(--surface-texture));
   background-repeat: repeat;
@@ -425,7 +431,13 @@ body[data-texture-strength="off"] :is(
   .mt-collapse-btn,
   .mt-minimap-toggle,
   .mt-minimap-row,
-  .mt-mm-btn
+  .mt-mm-btn,
+  .mt-mm-add-btn,
+  .mt-mm-hist-btn,
+  .mt-mm-slot-btn,
+  .mt-mm-compact-btn,
+  .ux-slice-opt,
+  .ux-history-btn
 ) {
   background-image: none !important;
 }
@@ -1344,7 +1356,8 @@ input[type="range"].vertical-slider::-webkit-slider-thumb {
     min-width: 52px !important;
   }
 
-  .timing-controls-group > .ux-meter-strip {
+  .timing-controls-group > .ux-meter-strip,
+  .timing-controls-group > .ux-meter-presets {
     flex: 1 0 100% !important;
     width: 100% !important;
     justify-content: center !important;
@@ -3437,7 +3450,7 @@ body:not(.mt-header-collapsed) .tempo-container {
 .mt-mm-add-btn {
   height: 22px;
   min-height: 22px;
-  padding: 0 8px;
+  padding: 0 7px;
   margin: 0;
   border-radius: var(--BorderRadius, 6px);
   border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
@@ -3445,6 +3458,8 @@ body:not(.mt-header-collapsed) .tempo-container {
   color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
   font-size: 0.7rem;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -3518,7 +3533,282 @@ body:not(.mt-header-collapsed) .tempo-container {
 
 @media (prefers-reduced-motion: reduce) {
   .mt-minimap-drawer,
-  .ux-label-reset-flash {
+  .ux-label-reset-flash,
+  .ux-countin-overlay {
     animation: none !important;
   }
+}
+
+/* ===========================================================================
+ * 11. High-Impact UX & UI Upgrades Suite (10 features, v242)
+ * =========================================================================== */
+
+/* Upgrade #1: Inline Slice-Count Quick-Picker Popover */
+.ux-slice-picker {
+  position: fixed;
+  z-index: 1600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: var(--BorderRadius, 10px);
+  background: color-mix(in srgb, var(--Background, #fff) 94%, var(--Main, #000) 6%);
+  border: 2px solid var(--Main);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  font-family: var(--ui-sans);
+}
+.ux-slice-picker[hidden] {
+  display: none !important;
+}
+.ux-slice-opt {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 6px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, #000);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-shadow: none;
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+.ux-slice-opt:hover {
+  transform: translateY(-1px);
+}
+.ux-slice-opt.is-active {
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #000));
+  border-color: var(--ReadableOnBackground, currentColor);
+}
+
+/* Upgrade #2: Global Undo / Redo Pill in Top Bar & Map Header */
+.ux-history-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.top-controls-area .ux-history-btn {
+  min-width: 34px !important;
+  width: 34px !important;
+  padding: 0 !important;
+  font-size: 1rem !important;
+  font-weight: 800 !important;
+}
+.ux-history-btn:disabled,
+.mt-mm-hist-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.mt-mm-hist-btn {
+  width: 24px;
+  height: 22px;
+  min-width: 24px;
+  min-height: 22px;
+  padding: 0;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Upgrade #3: Auto-hide Keyboard Shortcuts disclosure on touch-only devices */
+@media (hover: none) and (pointer: coarse) {
+  details.keyboard-shortcuts {
+    display: none !important;
+  }
+}
+
+/* Upgrade #4: Live Beat-Position Progress Strip inside Sticky Mobile Controls */
+.sticky-mobile-controls {
+  padding-bottom: 10px;
+}
+.sticky-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: color-mix(in srgb, var(--ReadableOnBackground, #000) 14%, transparent);
+  pointer-events: none;
+  overflow: visible;
+}
+.sticky-progress-track[hidden] {
+  display: none !important;
+}
+.sticky-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--Accent, var(--Main));
+  transition: width 90ms linear;
+}
+.sticky-progress-label {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  font-family: var(--ui-sans);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Upgrade #5 & #9: Map Utility Row (Quick Preset Slots S1-S4 + Mobile Compact Card Toggle) */
+.mt-mm-utility-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.mt-mm-slots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1 1 auto;
+}
+.mt-mm-slot-btn,
+.mt-mm-compact-btn {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 7px;
+  margin: 0;
+  border-radius: var(--BorderRadius, 6px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 84%, var(--Highlight, #ddd) 16%);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mt-mm-slot-btn {
+  flex: 1 1 0;
+  padding: 0 3px;
+}
+.mt-mm-slot-btn.is-active,
+.mt-mm-compact-btn.is-active {
+  background: var(--Main);
+  color: var(--ReadableOnMain, #fff);
+}
+.mt-mm-slot-btn.is-saved {
+  border-color: var(--Accent, var(--Main));
+}
+
+/* Compact touch card density mode (reclaims height so 2+ measure bars fit on a phone screen) */
+@media (max-width: 767px) {
+  body.mt-mobile-compact .track .track-action-row,
+  body.mt-mobile-compact .track .track-pitch-group,
+  body.mt-mobile-compact .track .track-swing-group,
+  body.mt-mobile-compact .track .sound-controls {
+    display: none !important;
+  }
+  body.mt-mobile-compact .track {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+}
+
+/* Upgrade #6: Persistent Meter & Slice Metadata Badge on Collapsed Focus / Folded / Align Tracks */
+.mt-track-meta-badge {
+  display: none;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--Background, #fff) 84%, var(--Highlight, #ddd) 16%);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  font-family: var(--ui-sans);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.track.mt-folded .mt-track-meta-badge,
+body[data-mt-view="align"] .track .mt-track-meta-badge {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 2px;
+}
+
+/* Upgrade #7: Visual Count-In Countdown Overlay */
+@keyframes uxCountInPop {
+  0% { transform: translate(-50%, -50%) scale(0.76); opacity: 0.25; }
+  45% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0.94; }
+}
+.ux-countin-overlay {
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 1550;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 124px;
+  padding: 14px 26px;
+  border-radius: calc(var(--BorderRadius, 12px) + 6px);
+  background: color-mix(in srgb, var(--Background, #111) 92%, var(--Main, #000) 8%);
+  border: 3px solid var(--Main);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.36);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  font-family: var(--ui-sans);
+}
+.ux-countin-overlay[hidden] {
+  display: none !important;
+}
+.ux-countin-overlay.is-accent {
+  border-color: var(--Accent, var(--Highlight));
+  background: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+.ux-countin-overlay.is-pulse {
+  animation: uxCountInPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ux-countin-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  opacity: 0.85;
+}
+.ux-countin-num {
+  font-size: 3.4rem;
+  font-weight: 900;
+  line-height: 1.02;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Upgrade #8: Per-Theme Contrast Auto-Guard for Icon & Transport Buttons across all 15 themes */
+.start-stop-btn,
+.adjust-tempo {
+  color: var(--ReadableOnHighlight, var(--TextOnMain)) !important;
+}
+.top-controls-area button:not(.tap-tempo-btn):not(#share-btn) {
+  color: var(--ReadableOnMain, var(--TextOnMain)) !important;
+}
+.top-controls-area button:not(.tap-tempo-btn):not(#share-btn):hover {
+  color: var(--ReadableOnHighlight, var(--TextOnMain)) !important;
+}
+
+/* Upgrade #10: Drag-to-Scrub Active Feedback on Sticky Mobile Readouts */
+.sticky-tempo-display.is-scrubbing,
+.sticky-volume-display.is-scrubbing {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 2px var(--Accent, var(--Main)) !important;
+  cursor: ew-resize;
 }

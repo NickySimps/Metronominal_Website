@@ -6,6 +6,9 @@ export function beginEditTransaction(label = 'Edit') { return active?.begin(labe
 export function commitEditTransaction(token) { return active?.commit(token) ?? false; }
 export function cancelEditTransaction(token) { return active?.cancel(token) ?? false; }
 export function interruptEditTransaction(token, change) { return active?.interrupt(token, change) ?? false; }
+export function triggerUndo() { return active?.undo?.() ?? false; }
+export function triggerRedo() { return active?.redo?.() ?? false; }
+export function getHistoryState() { return active?.getState?.() ?? { canUndo: false, canRedo: false, undoCount: 0, redoCount: 0 }; }
 
 /** Initialize after initial UI refresh, before WebRTC. No networking/UI-controller imports. */
 export function initializeHistoryControls(root) {
@@ -31,9 +34,14 @@ export function initializeHistoryControls(root) {
   const allowed = () => role.state === 'solo' || role.isHost === true;
   const editable = () => allowed() && !busy;
   function render(message) {
-    undoButton.disabled = !editable() || !undoStack.length;
-    redoButton.disabled = !editable() || !redoStack.length;
+    const canUndo = editable() && undoStack.length > 0;
+    const canRedo = editable() && redoStack.length > 0;
+    undoButton.disabled = !canUndo;
+    redoButton.disabled = !canRedo;
     status.textContent = message || (!allowed() ? 'Only the host can edit' : busy ? 'Applying edit…' : `${undoStack.length} undo · ${redoStack.length} redo`);
+    document.dispatchEvent(new CustomEvent('edithistorystate', {
+      detail: { canUndo, canRedo, undoCount: undoStack.length, redoCount: redoStack.length },
+    }));
   }
   function record(before, after, label, mergeKey = null) {
     if (JSON.stringify(before) === JSON.stringify(after)) return false;
@@ -232,6 +240,14 @@ export function initializeHistoryControls(root) {
   document.addEventListener('playbackstatechange', playbackChanged);
   active = {
     undo, redo, clear,
+    getState() {
+      return {
+        canUndo: editable() && undoStack.length > 0,
+        canRedo: editable() && redoStack.length > 0,
+        undoCount: undoStack.length,
+        redoCount: redoStack.length,
+      };
+    },
     begin(label) {
       if (!editable() || transaction) return null;
       cancelPending();

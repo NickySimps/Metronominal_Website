@@ -346,7 +346,12 @@ function onBarPointerDown(event) {
   longPressTimer = setTimeout(() => {
     isLongPressActive = true;
     longPressTimer = null;
-    if (longPressedBarElement) {
+    if (getBeatActionMode() === 'slice' && lastPaintedBeatSquare?.isConnected) {
+      const targetBeat = lastPaintedBeatSquare;
+      resetLongPressState();
+      cleanupPointerListeners();
+      document.dispatchEvent(new CustomEvent('slicequickpicker', { detail: { beatSquare: targetBeat } }));
+    } else if (longPressedBarElement) {
       showSubdivisionSelector(longPressedBarElement);
     } else {
       resetLongPressState();

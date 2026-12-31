@@ -10,6 +10,7 @@ import VolumeController from "./volumeController.js";
 import DOM from "./domSelectors.js";
 import { sendState } from "./webrtc.js";
 import { emitInteractionMotion } from "./interactionMotion.js";
+import { getTotalSlots, getSlotInfo } from "./beatTiming.js";
 
 const StickyControls = {
   elements: {},
@@ -31,6 +32,8 @@ const StickyControls = {
 
     StickyControls.setupEventListeners();
     StickyControls.setupScrollListener();
+    StickyControls.setupBeatProgressStrip();
+    StickyControls.setupDragScrubReadouts();
     
     // Initial sync
     StickyControls.updateDisplay();
@@ -132,6 +135,113 @@ const StickyControls = {
       StickyControls.layoutObserver.observe(DOM.startStopBtn, { attributes: true, attributeFilter: ["class", "style"] });
     }
     updateFloatingState();
+  },
+
+  /** Upgrade #4: Live hairline beat-position progress strip along bottom of sticky mobile transport */
+  setupBeatProgressStrip: () => {
+    const container = StickyControls.elements.container;
+    if (!container || container.querySelector(".sticky-progress-track")) return;
+
+    const strip = document.createElement("div");
+    strip.className = "sticky-progress-track";
+    strip.setAttribute("aria-hidden", "true");
+    strip.hidden = true;
+    strip.innerHTML = `<div class="sticky-progress-fill"></div><span class="sticky-progress-label"></span>`;
+    container.appendChild(strip);
+
+    const fill = strip.querySelector(".sticky-progress-fill");
+    const label = strip.querySelector(".sticky-progress-label");
+
+    document.addEventListener("metronomebeatprogress", (e) => {
+      const d = e.detail || {};
+      if (d.stopped) {
+        strip.hidden = true;
+        fill.style.width = "0%";
+        label.textContent = "";
+        return;
+      }
+      const track = AppState.getTracks()?.[0];
+      const bar = track?.barSettings?.[d.bar];
+      if (!bar) return;
+      const totalSlots = Math.max(1, getTotalSlots(bar));
+      const pct = Math.max(4, Math.min(100, ((d.beat + 1) / totalSlots) * 100));
+      const slotInfo = getSlotInfo(bar, d.beat);
+      const displayBeat = (slotInfo?.sourceBeat ?? d.beat) + 1;
+      const totalBeats = Math.max(1, Number(bar.beats) || 4);
+      strip.hidden = false;
+      fill.style.width = `${pct.toFixed(1)}%`;
+      label.textContent = `Bar ${d.bar + 1} · ${displayBeat}/${totalBeats}`;
+    });
+  },
+
+  /** Upgrade #10: Horizontal drag-to-scrub BPM & Volume directly on sticky readouts (cooperates with long-press reset) */
+  setupDragScrubReadouts: () => {
+    const container = StickyControls.elements.container;
+    if (!container) return;
+
+    const attachScrub = (el, { getStart, applyDelta, onEnd }) => {
+      if (!el || el.dataset.scrubBound === "1") return;
+      el.dataset.scrubBound = "1";
+      el.style.touchAction = "pan-y";
+      let scrub = null;
+
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        scrub = { pointerId: e.pointerId, startX: e.clientX, startVal: getStart(), active: false };
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!scrub || e.pointerId !== scrub.pointerId) return;
+        const dx = e.clientX - scrub.startX;
+        if (!scrub.active && Math.abs(dx) >= 10) {
+          scrub.active = true;
+          el.classList.add("is-scrubbing");
+          try { el.setPointerCapture?.(e.pointerId); } catch {}
+        }
+        if (scrub.active) {
+          e.preventDefault();
+          applyDelta(scrub.startVal, dx);
+        }
+      }, { passive: false });
+
+      const finish = (e) => {
+        if (!scrub || e.pointerId !== scrub.pointerId) return;
+        const wasActive = scrub.active;
+        scrub = null;
+        el.classList.remove("is-scrubbing");
+        if (wasActive) onEnd?.();
+      };
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+    };
+
+    const tempoEl = container.querySelector(".sticky-tempo-display");
+    attachScrub(tempoEl, {
+      getStart: () => AppState.getTempo(),
+      applyDelta: (startBpm, dx) => {
+        const next = Math.max(20, Math.min(300, Math.round(startBpm + dx * 0.45)));
+        if (next !== AppState.getTempo()) {
+          AppState.setTempo(next);
+          TempoController.updateTempoDisplay();
+        }
+      },
+      onEnd: () => sendState(AppState.getCurrentStateForPreset(true)),
+    });
+
+    const volEl = container.querySelector(".sticky-volume-display");
+    attachScrub(volEl, {
+      getStart: () => AppState.getVolume(),
+      applyDelta: (startVol, dx) => {
+        const next = Math.max(0, Math.min(1, Math.round((startVol + dx * 0.0055) * 100) / 100));
+        if (Math.abs(next - AppState.getVolume()) >= 0.005) {
+          AppState.setVolume(next);
+          VolumeController.updateVolumeDisplay();
+        }
+      },
+      onEnd: () => {
+        if (window.isHost) sendState(AppState.getCurrentStateForPreset(true));
+      },
+    });
   },
 
   updateDisplay: () => {

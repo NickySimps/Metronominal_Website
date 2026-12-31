@@ -537,6 +537,11 @@ function draw() {
         // Skip events that are too old (e.g., > 250ms lag) to prevent strobe effect on resume
         if (currentTime - event.time < 0.25) {
              BarDisplayController.updateBeatHighlight(event.trackIndex, event.bar, event.beat, true);
+             if (event.trackIndex === 0) {
+                 document.dispatchEvent(new CustomEvent('metronomebeatprogress', {
+                     detail: { trackIndex: event.trackIndex, bar: event.bar, beat: event.beat, stopped: false },
+                 }));
+             }
              if (event.trackIndex === 0 && event.beat === 0) {
                  document.dispatchEvent(new CustomEvent('songpositionchange', { detail: { bar: event.bar } }));
              }
@@ -560,6 +565,7 @@ function performEngineStopActions() {
         DOM.startStopBtn.classList.remove('active', 'pending');
     }
     BarDisplayController.clearAllHighlights();
+    document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { stopped: true } }));
 
     if (ThemeController.is3DSceneActive()) {
         ThemeController.clearAll3DVisualHighlights();
@@ -603,6 +609,11 @@ const MetronomeEngine = {
             try { source.stop(); } catch (_error) { /* The source may already have ended. */ }
         }
         countInSources.clear();
+        if (MetronomeEngine._countInTimers) {
+            for (const tid of MetronomeEngine._countInTimers) clearTimeout(tid);
+            MetronomeEngine._countInTimers.length = 0;
+        }
+        document.dispatchEvent(new CustomEvent('metronomecountincancel'));
     },
 
     scheduleCountIn: async (countIn, shouldSchedule = () => true) => {
@@ -611,6 +622,10 @@ const MetronomeEngine = {
         if (!audioContext || !countIn || !shouldSchedule()) return;
         if (audioContext.state === 'suspended') await audioContext.resume();
         if (audioContext.state !== 'running' || generation !== countInGeneration || !shouldSchedule()) return;
+
+        if (!MetronomeEngine._countInTimers) MetronomeEngine._countInTimers = [];
+        for (const tid of MetronomeEngine._countInTimers) clearTimeout(tid);
+        MetronomeEngine._countInTimers.length = 0;
 
         const firstClickAudioTime = audioContext.currentTime + ((countIn.startsAt - Date.now()) / 1000);
         for (let beat = 0; beat < countIn.totalBeats; beat += 1) {
@@ -629,7 +644,26 @@ const MetronomeEngine = {
             source.onended = () => countInSources.delete(source);
             source.start(clickTime);
             source.stop(clickTime + 0.045);
+
+            // Schedule visual count-in pulse aligned to this audio click
+            const delayMs = Math.max(0, (clickTime - audioContext.currentTime) * 1000);
+            const accentEvery = Math.max(1, Number(countIn.accentEvery) || 4);
+            const barBeat = (beat % accentEvery) + 1;
+            const remaining = countIn.totalBeats - beat;
+            const tid = setTimeout(() => {
+                if (generation !== countInGeneration) return;
+                document.dispatchEvent(new CustomEvent('metronomecountin', {
+                    detail: { beat, totalBeats: countIn.totalBeats, remaining, barBeat, accentEvery, isAccent },
+                }));
+            }, delayMs);
+            MetronomeEngine._countInTimers.push(tid);
         }
+        const endDelayMs = Math.max(0, (firstClickAudioTime + (countIn.totalBeats * countIn.beatIntervalMs) / 1000 - audioContext.currentTime) * 1000);
+        const endTid = setTimeout(() => {
+            if (generation !== countInGeneration) return;
+            document.dispatchEvent(new CustomEvent('metronomecountincancel'));
+        }, endDelayMs);
+        MetronomeEngine._countInTimers.push(endTid);
     },
 
     onPlayStateChange: null,
@@ -691,6 +725,7 @@ const MetronomeEngine = {
 
             if (!wasPlayingBeforeToggle) {
                 BarDisplayController.clearAllHighlights();
+    document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { stopped: true } }));
             }
 
             const minimum=AppState.getAudioContext().currentTime+AppState.SCHEDULE_AHEAD_TIME+getCorrectionSchedulingLead();
@@ -791,6 +826,7 @@ const MetronomeEngine = {
             DOM.startStopBtn.classList.add('active');
         }
         BarDisplayController.clearAllHighlights();
+    document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { stopped: true } }));
 
         // 5. Start Engine
         metronomeWorker.postMessage("start");

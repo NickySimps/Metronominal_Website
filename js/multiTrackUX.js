@@ -33,6 +33,7 @@ import BarControlsController from './barControlsController.js';
 import TempoController from './tempoController.js';
 import UIController from './uiController.js';
 import { sendState } from './webrtc.js';
+import { triggerUndo, triggerRedo, getHistoryState } from './editHistory.js';
 
 const VIEWS = ['cards', 'focus', 'align', 'mixer'];
 const FILTERS = ['all', 'audible', 'muted', 'solo', 'fx'];
@@ -80,6 +81,11 @@ let minimapShellEl = null;
 let minimapToggleEl = null;
 let minimapDrawerEl = null;
 let minimapListEl = null;
+let minimapUndoBtnEl = null;
+let minimapRedoBtnEl = null;
+let minimapCompactBtnEl = null;
+let minimapSlotsEl = null;
+let mobileCompactCards = false;
 let viewButtons = [];
 let filterButtons = [];
 let colButtons = [];
@@ -777,8 +783,10 @@ function buildMinimap() {
     <button type="button" id="mt-minimap-toggle" class="mt-minimap-toggle" aria-expanded="false" title="Toggle Track Map, Views & Quick Controls">☰ Map</button>
     <div id="mt-minimap-drawer" class="mt-minimap-drawer" hidden>
       <div class="mt-minimap-header">
-        <span class="mt-minimap-title">Tracks &amp; Views</span>
+        <span class="mt-minimap-title">Map</span>
         <div class="mt-minimap-header-actions">
+          <button type="button" class="mt-mm-hist-btn mt-mm-undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
+          <button type="button" class="mt-mm-hist-btn mt-mm-redo" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>↷</button>
           <button type="button" class="mt-mm-add-btn" aria-label="Add track" title="Add new track">+ Track</button>
           <button type="button" class="mt-minimap-close" aria-label="Close minimap">✕</button>
         </div>
@@ -795,6 +803,15 @@ function buildMinimap() {
         <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="beat" aria-pressed="false" title="Toggle Beat Edit Mode">✎ Beat</button>
         <button type="button" class="mt-edit-btn mt-mm-edit-btn" data-mt-edit="slice" aria-pressed="false" title="Toggle Slice Mode">⫽ Slice</button>
       </div>
+      <div class="mt-mm-utility-row">
+        <div class="mt-mm-slots" role="group" aria-label="Quick preset slots">
+          <button type="button" class="mt-mm-slot-btn" data-slot="0" title="Load Slot 1">S1</button>
+          <button type="button" class="mt-mm-slot-btn" data-slot="1" title="Load Slot 2">S2</button>
+          <button type="button" class="mt-mm-slot-btn" data-slot="2" title="Load Slot 3">S3</button>
+          <button type="button" class="mt-mm-slot-btn" data-slot="3" title="Load Slot 4">S4</button>
+        </div>
+        <button type="button" class="mt-mm-compact-btn" aria-pressed="false" title="Toggle compact mobile track cards">Compact</button>
+      </div>
       <div class="mt-minimap-list" role="list"></div>
     </div>
   `;
@@ -804,6 +821,10 @@ function buildMinimap() {
   minimapToggleEl = shell.querySelector('#mt-minimap-toggle');
   minimapDrawerEl = shell.querySelector('#mt-minimap-drawer');
   minimapListEl = shell.querySelector('.mt-minimap-list');
+  minimapUndoBtnEl = shell.querySelector('.mt-mm-undo');
+  minimapRedoBtnEl = shell.querySelector('.mt-mm-redo');
+  minimapCompactBtnEl = shell.querySelector('.mt-mm-compact-btn');
+  minimapSlotsEl = shell.querySelector('.mt-mm-slots');
 
   shell.querySelectorAll('.mt-mm-view-btn').forEach((btn) => {
     viewButtons.push(btn);
@@ -813,6 +834,35 @@ function buildMinimap() {
   shell.querySelectorAll('.mt-mm-edit-btn').forEach((btn) => {
     editModeButtons.push(btn);
     btn.addEventListener('click', () => triggerGlobalEditMode(btn.dataset.mtEdit));
+  });
+
+  minimapUndoBtnEl.addEventListener('click', () => { triggerUndo(); });
+  minimapRedoBtnEl.addEventListener('click', () => { triggerRedo(); });
+
+  const syncMapHistory = (st) => {
+    if (!st) return;
+    if (minimapUndoBtnEl) minimapUndoBtnEl.disabled = !st.canUndo;
+    if (minimapRedoBtnEl) minimapRedoBtnEl.disabled = !st.canRedo;
+  };
+  document.addEventListener('edithistorystate', (e) => syncMapHistory(e.detail));
+  syncMapHistory(getHistoryState());
+
+  minimapCompactBtnEl.addEventListener('click', () => {
+    mobileCompactCards = !mobileCompactCards;
+    document.body.classList.toggle('mt-mobile-compact', mobileCompactCards);
+    minimapCompactBtnEl.classList.toggle('is-active', mobileCompactCards);
+    minimapCompactBtnEl.setAttribute('aria-pressed', String(mobileCompactCards));
+    minimapCompactBtnEl.textContent = mobileCompactCards ? 'Full' : 'Compact';
+    UIController.showTemporaryMessage?.(mobileCompactCards ? 'Compact track cards ON' : 'Full track cards ON', 'info');
+  });
+
+  minimapSlotsEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mt-mm-slot-btn');
+    if (!btn || !DOM.presetSlotSelect) return;
+    const slotVal = btn.dataset.slot;
+    DOM.presetSlotSelect.value = slotVal;
+    DOM.presetSlotSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    syncMinimapSlots();
   });
 
   shell.querySelector('.mt-mm-add-btn').addEventListener('click', () => {
@@ -861,6 +911,21 @@ function buildMinimap() {
   return shell;
 }
 
+function syncMinimapSlots() {
+  if (!minimapSlotsEl) return;
+  const activeVal = String(DOM.presetSlotSelect?.value ?? '0');
+  minimapSlotsEl.querySelectorAll('.mt-mm-slot-btn').forEach((btn) => {
+    const slot = btn.dataset.slot;
+    let saved = false;
+    try { saved = Boolean(localStorage.getItem(`metronomePreset_slot_${slot}`)); } catch {}
+    const isCur = slot === activeVal;
+    btn.classList.toggle('is-active', isCur);
+    btn.classList.toggle('is-saved', saved);
+    const label = `S${Number(slot) + 1}${saved ? '•' : ''}`;
+    if (btn.textContent !== label) btn.textContent = label;
+  });
+}
+
 function syncMinimap() {
   if (!minimapShellEl) return;
   const tracks = getTracks();
@@ -876,6 +941,7 @@ function syncMinimap() {
   minimapToggleEl.classList.toggle('is-active', state.minimapOpen);
   minimapDrawerEl.hidden = !state.minimapOpen;
   if (!state.minimapOpen) return;
+  syncMinimapSlots();
 
   const selected = AppState.getSelectedTrackIndex();
   const anySolo = tracks.some((t) => t.solo);
@@ -1048,6 +1114,33 @@ function attachCardTools() {
       const nextTitle = isFolded ? 'Expand track controls' : 'Fold track into compact strip';
       if (collapseBtn.getAttribute('aria-expanded') !== nextExpanded) collapseBtn.setAttribute('aria-expanded', nextExpanded);
       if (collapseBtn.title !== nextTitle) collapseBtn.title = nextTitle;
+    }
+
+    // Upgrade #6: Persistent Meter / Bar / Slice metadata badge on collapsed Focus / folded Cards / Align tracks
+    let metaBadge = controls.querySelector('.mt-track-meta-badge');
+    if (!metaBadge) {
+      metaBadge = document.createElement('span');
+      metaBadge.className = 'mt-track-meta-badge';
+      const nameEl = controls.querySelector('.track-name');
+      if (nameEl) nameEl.insertAdjacentElement('afterend', metaBadge);
+      else controls.appendChild(metaBadge);
+    }
+    if (track && Array.isArray(track.barSettings) && track.barSettings.length) {
+      const b0 = track.barSettings[0];
+      const beats = Number(b0?.beats) || 4;
+      const denom = Number(b0?.subdivision) === 2 ? 8 : Number(b0?.subdivision) === 4 ? 16 : 4;
+      const barsCount = track.barSettings.length;
+      let maxSlice = 1;
+      for (const bar of track.barSettings) {
+        if (bar?.beatSlices) {
+          for (const v of Object.values(bar.beatSlices)) {
+            const n = Number(v);
+            if (n > maxSlice) maxSlice = n;
+          }
+        }
+      }
+      const nextMeta = `${beats}/${denom} · ${barsCount}b${maxSlice > 1 ? ` · ${maxSlice}×` : ''}`;
+      if (metaBadge.textContent !== nextMeta) metaBadge.textContent = nextMeta;
     }
 
     if (track && !lastTrackRefs.has(track)) {
