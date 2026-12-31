@@ -265,6 +265,27 @@ body[data-texture-mode="world"] #surface-texture {
   background-position: 0 0 !important;
 }
 
+/* Preserve rich toasted golden waffle-cone saturation (overlay/soft-light prevents grayscale desaturation!) */
+body[data-plate="iceCream"] #surface-texture {
+  mix-blend-mode: overlay;
+}
+body[data-plate="iceCream"] :is(
+  .top-controls-area,
+  .sticky-mobile-controls,
+  .mt-workspace-bar,
+  .mt-minimap-drawer,
+  .global-app-controls,
+  .control-card-group,
+  .track,
+  .bar-display-container,
+  #personal-monitoring,
+  #rehearsal-tools-panel,
+  .song-mode-panel,
+  .modal-content
+)::after {
+  mix-blend-mode: soft-light;
+}
+
 body[data-texture-mode="world"] :is(
   .top-controls-area,
   .sticky-mobile-controls,

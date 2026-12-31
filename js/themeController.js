@@ -129,21 +129,21 @@ const themes = {
     },
     iceCream: {
         '--Main': '#ffc0cb', // Strawberry Pink
-        '--Background': '#fff8dc', // Vanilla Cream
+        '--Background': '#dea55c', // Warm Golden Toasted Waffle Cone
         '--Accent': '#add8e6', // Pastel Blue (Blueberry/Mint)
-        '--Highlight': '#ff69b4', // Lemon Chiffon Yellow
-        '--Alt1': '#d2691e', // Chocolate Brown
-        '--Alt2': '#fffacd', // Hot Pink (Cherry/Raspberry swirl)
-        '--TextOnMain': '#5d3a1a', // Dark Brown text on light pink
-        '--TextPrimary': '#5d3a1a', // Chocolate Brown
-        '--TextSecondary': '#8b5a2b', // Lighter Brown
-        '--SubdivisionBeatColor': '#add8e6', // OrangeRed for non-highlighted beat square (high contrast)
-        '--HighlightedBeatColor': '#32cd32', // Lime Green for highlighted beat square (high contrast)
-        '--ActiveBarBackground': 'rgba(193, 116, 22, 0.71)', // Pastel Blue with transparency
+        '--Highlight': '#ff69b4', // Hot Pink (Cherry/Raspberry swirl)
+        '--Alt1': '#a94b14', // Deep Caramelized Waffle Glaze
+        '--Alt2': '#fff3c4', // Vanilla Custard Cream
+        '--TextOnMain': '#2b1206', // Deep Espresso Chocolate on strawberry
+        '--TextPrimary': '#2b1206', // Deep Espresso Chocolate on waffle cone
+        '--TextSecondary': '#47210c', // Rich Milk Chocolate
+        '--SubdivisionBeatColor': '#add8e6', // Blueberry Mint beat square
+        '--HighlightedBeatColor': '#32cd32', // Lime Sherbet highlighted beat square
+        '--ActiveBarBackground': 'rgba(169, 75, 20, 0.74)', // Toasted Caramel bar highlight
         '--BorderColor': 'transparent', // Set to transparent for flat look
         '--BorderRadius': '25px', // Scoopy and round
         '--font-family': '"Bubblegum Sans", cursive',
-        '--text-shadow': '2px 2px 4px var(--Highlight)' // Added text shadow
+        '--text-shadow': '0 1px 2px rgba(255, 238, 204, 0.55)' // Crisp readable glow on waffle cone
     },
     tuxedo: { // Replaces Black
         '--Main': '#1a1a1a', // Very Dark Gray

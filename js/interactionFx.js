@@ -883,8 +883,9 @@ function createStarfieldGL() {
     varying vec2 vUv;
     uniform sampler2D uPrev;
     uniform vec2 uTexel;
+    uniform vec2 uRes;
     uniform float uTime;
-    uniform int uSimMode; // 1=pastel watercolor bleed, 2=iceCream gravity drip, 3=manga volume ink bleed
+    uniform int uSimMode; // 1=pastel watercolor bleed, 2=iceCream waffle-grid gravity drip, 3=manga volume ink bleed
     uniform vec4 uBrush;  // (xNorm, yNorm, radiusNorm, strength)
     uniform vec4 uBrushCol; // (r, g, b, wetness)
 
@@ -920,20 +921,57 @@ function createStarfieldGL() {
         // Gentle drying (~3.0s linger) with dithered 8-bit fade
         next.a = max(0.0, next.a - 0.0046 + tDith);
       } else if (uSimMode == 2) {
-        // ICE CREAM: Viscous gravity-dripping glossy pastel stain (longest linger ~5.3s!)
-        // Gravity pulls thicker cream downward along randomized viscous drip channels!
-        float dripCh = smoothstep(0.32, 0.88, vnoise(vec2(vUv.x * 78.0, vUv.y * 14.0)));
-        float aboveA = texture2D(uPrev, vUv + vec2(0.0, uTexel.y * 1.6)).a;
-        float pull = uTexel.y * (0.45 + dripCh * 2.2) * smoothstep(0.16, 0.72, max(cur.a, aboveA));
-        vec4 up = texture2D(uPrev, vUv + vec2(0.0, pull));
+        // ICE CREAM: Viscous gravity-dripping glossy stain physically channeled by the 64px 45-deg waffle-cone grid!
+        // Exact top-left CSS pixel coordinate matching #surface-texture (assets/textures/iceCream.png)
+        vec2 wpx = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
+        vec2 wRot = vec2(wpx.x + wpx.y, wpx.x - wpx.y) / 64.0;
+        vec2 wf = fract(wRot) - 0.5;
+        vec2 waf = abs(wf);
+        float wMax = max(waf.x, waf.y);
+        // Raised waffle rib (1.0 on crest) vs deep recessed diamond pocket (0.0 inside well)
+        float wRidge = smoothstep(0.30, 0.45, wMax);
+        float wGroove = smoothstep(0.14, 0.34, wMax) * (1.0 - smoothstep(0.38, 0.48, wMax));
+        // Bottom V-corner pocket inside each diamond where melting cream catches & pools before spilling over!
+        float vPocket = smoothstep(0.05, 0.34, wf.x) * smoothstep(0.05, 0.34, -wf.y) * (1.0 - wRidge);
+
+        // Exact 45-deg screen-space pixel step in UV coordinates (invariant to viewport aspect ratio)
+        vec2 pxStep = 1.0 / max(uRes, vec2(1.0));
+        // Groove steering: waf.x > waf.y => down-left wall (upstream +x, +y_uv); waf.y >= waf.x => down-right wall (upstream -x, +y_uv)
+        float steerX = (waf.x > waf.y) ? 1.0 : -1.0;
+        // Blend smoothly near the diagonal center seam so cream splits cleanly down both sides of a ridge apex
+        float steerAmt = smoothstep(0.02, 0.14, abs(waf.x - waf.y)) * (0.45 + 0.55 * wGroove);
+
+        float dripCh = smoothstep(0.28, 0.86, vnoise(vec2(wRot.x * 1.65, wRot.y * 1.65)));
+        vec2 diagUpUv = vUv + vec2(steerX * pxStep.x * (1.35 + 1.55 * steerAmt), pxStep.y * (1.55 + 1.15 * dripCh));
+        float upDiagA = texture2D(uPrev, diagUpUv).a;
+        float upVertA = texture2D(uPrev, vUv + vec2(0.0, pxStep.y * 2.2)).a;
+        float headA = max(cur.a, max(upDiagA, upVertA));
+
+        // Raised waffle ribs resist thin drips (only thick pooled scoops overflow a rib!); recessed grooves speed flow diagonally!
+        float ridgePass = mix(1.0, smoothstep(0.32, 0.70, headA), wRidge * 0.78);
+        float flowSpeed = (0.95 + dripCh * 2.15 + wGroove * 1.45) * ridgePass * (1.0 - vPocket * 0.40);
+        float pullPx = flowSpeed * smoothstep(0.10, 0.62, headA);
+
+        // Advect diagonally along the 45-deg waffle groove (and vertically when overflowing a ridge crest)
+        float diagBias = mix(0.88 * steerAmt, 0.18 * steerAmt, wRidge);
+        vec2 srcUv = vUv + vec2(steerX * pxStep.x * pullPx * diagBias, pxStep.y * pullPx);
+        vec4 up = texture2D(uPrev, srcUv);
+        // Secondary diagonal groove neighbor keeps stains clinging cleanly inside the recessed diamond tracks
+        vec4 grooveIn = texture2D(uPrev, vUv + vec2(steerX * pxStep.x * 1.1, pxStep.y * 1.1));
         vec4 nL = texture2D(uPrev, vUv + vec2(-uTexel.x, 0.0));
         vec4 nR = texture2D(uPrev, vUv + vec2(uTexel.x, 0.0));
-        // Cohesive cream drips downward without blurring into fog!
-        float takeUp = smoothstep(0.08, 0.45, up.a) * (0.36 + dripCh * 0.34);
+
+        float takeUp = smoothstep(0.06, 0.40, up.a) * (0.34 + dripCh * 0.28 + wGroove * 0.18) * mix(1.0, 0.55, wRidge);
         next = mix(cur, up, takeUp);
-        next = mix(next, (nL + nR) * 0.5, 0.035);
-        // Very slow melting fade (~5.3s longest linger!)
-        next.a = max(0.0, next.a - 0.0024 + tDith);
+        // Pocket pooling: deep waffle wells gently draw thick melted cream from their upper sloped inner walls
+        float poolPull = vPocket * smoothstep(0.18, 0.60, grooveIn.a) * 0.12;
+        next = mix(next, grooveIn, poolPull);
+        next = mix(next, (nL + nR) * 0.5, 0.022 * (1.0 - wRidge * 0.7));
+
+        // Differential waffle retention: melted ice cream pools & lingers longer inside deep waffle wells,
+        // while raised crispy waffle ridges shed & thin out faster so the diamond waffle grid stays etched in the stain!
+        float fadeRate = mix(0.00145, 0.0042, wRidge) * (1.0 - vPocket * 0.25);
+        next.a = max(0.0, next.a - fadeRate + tDith);
       } else {
         // MANGA (uSimMode == 3): Volume-proportional randomized sumi-e capillary bleed on washi paper (~4.0s linger)
         // Heavy ink pools bleed outward along washi fibers; thin dry-brush barely bleeds!
@@ -987,6 +1025,7 @@ function createStarfieldGL() {
     varying vec2 vUv;
     uniform sampler2D uTex;
     uniform vec2 uTexel;
+    uniform vec2 uRes;
     uniform int uSimMode;
     uniform float uOutFade;
 
@@ -1008,19 +1047,35 @@ function createStarfieldGL() {
         float a = clamp(c.a * 0.52 * (0.94 + 0.12 * gHash) + rim * 0.18, 0.0, 0.70) * uOutFade;
         gl_FragColor = vec4(col * a, a);
       } else if (uSimMode == 2) {
-        // Ice Cream: glossy 3D gelateria glaze with warm subsurface cream glow & dual-lobe specular!
+        // Ice Cream: glossy 3D gelateria glaze nested physically inside the 64px 45-deg waffle-cone grid!
+        vec2 wpx = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
+        vec2 wRot = vec2(wpx.x + wpx.y, wpx.x - wpx.y) / 64.0;
+        vec2 wf = fract(wRot) - 0.5;
+        vec2 waf = abs(wf);
+        float wMax = max(waf.x, waf.y);
+        float wRidge = smoothstep(0.30, 0.46, wMax);
+        // Waffle-rib bevel gradient bends the glossy glaze normal over the raised waffle grid beneath!
+        vec2 bevelGrad = (waf.x > waf.y)
+          ? vec2(sign(wf.x), -sign(wf.x))
+          : vec2(sign(wf.y),  sign(wf.y));
+        float bevelStr = smoothstep(0.24, 0.44, wMax) * (1.0 - smoothstep(0.44, 0.50, wMax)) * 0.52;
+
         float aL = texture2D(uTex, vUv + vec2(-uTexel.x * 2.2, 0.0)).a;
         float aR = texture2D(uTex, vUv + vec2(uTexel.x * 2.2, 0.0)).a;
         float aU = texture2D(uTex, vUv + vec2(0.0, uTexel.y * 2.2)).a;
         float aD = texture2D(uTex, vUv + vec2(0.0, -uTexel.y * 2.2)).a;
-        vec3 n = normalize(vec3((aL - aR) * 2.8, (aD - aU) * 2.8, 0.52));
+        vec3 n = normalize(vec3((aL - aR) * 2.8 + bevelGrad.x * bevelStr, (aD - aU) * 2.8 + bevelGrad.y * bevelStr, 0.52));
         vec3 L = normalize(vec3(-0.4, 0.6, 0.7));
         float specSharp = pow(max(0.0, dot(n, L)), 18.0);
         float specSoft  = pow(max(0.0, dot(n, L)), 4.0) * 0.24;
         float sss = smoothstep(0.06, 0.36, c.a) * (1.0 - smoothstep(0.36, 0.78, c.a)) * 0.16;
         float shade = clamp(dot(n, normalize(vec3(0.4, -0.6, 0.7))), 0.0, 1.0);
-        vec3 col = c.rgb * (0.90 + 0.12 * shade + sss) + vec3(1.0, 0.99, 0.96) * (specSharp * 0.52 + specSoft);
-        float a = smoothstep(0.04, 0.24, c.a) * 0.74 * uOutFade;
+        // Subtle inner-rim shadow where melted cream pools deep inside waffle pockets
+        float wellRim = smoothstep(0.24, 0.38, wMax) * (1.0 - wRidge) * 0.09;
+        vec3 col = c.rgb * (0.90 + 0.12 * shade + sss - wellRim) + vec3(1.0, 0.99, 0.96) * (specSharp * 0.54 + specSoft);
+        // Raised crispy waffle ridges subtly poke through thinning edges of melted stains!
+        float ridgeThin = 1.0 - wRidge * (1.0 - smoothstep(0.22, 0.66, c.a)) * 0.46;
+        float a = smoothstep(0.04, 0.22, c.a) * 0.86 * ridgeThin * uOutFade;
         gl_FragColor = vec4(col * a, a);
       } else {
         // Manga Sumi-e Ink: carbon wash soaking into fibrous washi paper with crisp nijimi outer halo
@@ -1113,6 +1168,7 @@ function createStarfieldGL() {
   const simPos = gl.getAttribLocation(simProg, 'aQuad');
   const simPrev = gl.getUniformLocation(simProg, 'uPrev');
   const simTexel = gl.getUniformLocation(simProg, 'uTexel');
+  const simRes = gl.getUniformLocation(simProg, 'uRes');
   const simTime = gl.getUniformLocation(simProg, 'uTime');
   const simModeLoc = gl.getUniformLocation(simProg, 'uSimMode');
   const simBrush = gl.getUniformLocation(simProg, 'uBrush');
@@ -1121,6 +1177,7 @@ function createStarfieldGL() {
   const blitPos = gl.getAttribLocation(blitProg, 'aQuad');
   const blitTex = gl.getUniformLocation(blitProg, 'uTex');
   const blitTexel = gl.getUniformLocation(blitProg, 'uTexel');
+  const blitRes = gl.getUniformLocation(blitProg, 'uRes');
   const blitModeLoc = gl.getUniformLocation(blitProg, 'uSimMode');
   const blitOutFade = gl.getUniformLocation(blitProg, 'uOutFade');
 
@@ -1242,6 +1299,7 @@ function createStarfieldGL() {
       gl.bindTexture(gl.TEXTURE_2D, src.tex);
       gl.uniform1i(simPrev, 0);
       gl.uniform2f(simTexel, 1 / fboW, 1 / fboH);
+      if (simRes) gl.uniform2f(simRes, curW, curH);
       gl.uniform1f(simTime, timeSec);
       gl.uniform1i(simModeLoc, simMode);
       gl.uniform4f(simBrush, brushVec[0], brushVec[1], brushVec[2], brushVec[3]);
@@ -1264,6 +1322,7 @@ function createStarfieldGL() {
       gl.bindTexture(gl.TEXTURE_2D, dst.tex);
       gl.uniform1i(blitTex, 0);
       gl.uniform2f(blitTexel, 1 / fboW, 1 / fboH);
+      if (blitRes) gl.uniform2f(blitRes, curW, curH);
       gl.uniform1i(blitModeLoc, simMode);
       if (blitOutFade) gl.uniform1f(blitOutFade, outFade);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1680,17 +1739,17 @@ export function initCursorFX() {
     } else if (skin === 'iceCream' && speed > 1.2) {
       // GPU Ping-Pong FBO viscous gravity-dripping glossy cream stains (longest linger ~5.4s!) + 2D sprinkles
       const flavors = [
-        { fill: '#ff9ec2', hi: '#ffe3ee', shade: '#e06e98', rgb: [1.0, 0.62, 0.76] },
-        { fill: '#fff0c4', hi: '#ffffff', shade: '#dec37e', rgb: [1.0, 0.94, 0.76] },
-        { fill: '#a4edd0', hi: '#e2fff2', shade: '#6ac4a2', rgb: [0.64, 0.93, 0.82] },
-        { fill: '#ffd1a3', hi: '#fff2e2', shade: '#df9d66', rgb: [1.0, 0.82, 0.64] },
+        { fill: '#ff82b2', hi: '#ffe3ee', shade: '#d95588', rgb: [1.0, 0.51, 0.70] },
+        { fill: '#fff4cf', hi: '#ffffff', shade: '#dec37e', rgb: [1.0, 0.96, 0.82] },
+        { fill: '#82ecc4', hi: '#e2fff2', shade: '#52ba94', rgb: [0.51, 0.93, 0.77] },
+        { fill: '#ffb87a', hi: '#fff2e2', shade: '#d68848', rgb: [1.0, 0.72, 0.48] },
       ];
       creamFlavorIdx = (creamFlavorIdx + (speed > 18 ? 0.14 : 0.04)) % flavors.length;
       const fl = flavors[Math.floor(creamFlavorIdx)];
       if (starGL) {
         brushIntro = Math.min(1, brushIntro + 0.22);
-        const radNorm = Math.max(0.018, Math.min(0.042, (28 - speed * 0.28) / Math.max(300, H)));
-        fboBrush = [x / Math.max(1, W), 1 - y / Math.max(1, H), radNorm, 0.72 * brushIntro];
+        const radNorm = Math.max(0.022, Math.min(0.048, (32 - speed * 0.26) / Math.max(300, H)));
+        fboBrush = [x / Math.max(1, W), 1 - y / Math.max(1, H), radNorm, 0.78 * brushIntro];
         fboCol = [fl.rgb[0], fl.rgb[1], fl.rgb[2], 1.0];
         fboFramesLeft = Math.max(fboFramesLeft, 340);
       }
