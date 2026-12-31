@@ -44,6 +44,7 @@ function contrastRatio(c1, c2) {
 async function gotoReady(page) {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-plate', /.+/);
+  await expect(page.locator('#all-tracks-wrapper > .track').first()).toBeVisible();
 }
 
 test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
@@ -1078,6 +1079,70 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(swingSlider).toHaveValue('0');
     await expect(page.locator('#ux-toast')).toContainText('Track swing reset to 0%');
 
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('new buttons & beat squares are textured, Pistachio uses unique per-piece wood offsets, Gundam/Hello Kitty align world-space, and clicking a beat triggers track controls', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoReady(page);
+
+    // Add 2nd track so multi-track buttons & track selection switching can be tested
+    await page.locator('#add-track-btn').click();
+    await expect(page.locator('#all-tracks-wrapper > .track')).toHaveCount(2);
+
+    // 1. Pistachio (default): piece mode, textured beats & multi-track buttons, unique offsets per beat
+    const pistachioCheck = await page.evaluate(() => {
+      const beats = [...document.querySelectorAll('#all-tracks-wrapper .beat-square')];
+      const mtBtn = document.querySelector('#mt-workspace-bar .mt-view-btn');
+      const meterBtn = document.querySelector('.ux-meter-btn');
+      return {
+        mode: document.body.dataset.textureMode,
+        beatBg: getComputedStyle(beats[0]).backgroundImage,
+        mtBtnBg: getComputedStyle(mtBtn).backgroundImage,
+        meterBtnBg: getComputedStyle(meterBtn).backgroundImage,
+        beat0Ox: beats[0].style.getPropertyValue('--tex-ox'),
+        beat1Ox: beats[1].style.getPropertyValue('--tex-ox'),
+      };
+    });
+    expect(pistachioCheck.mode).toBe('piece');
+    expect(pistachioCheck.beatBg).toContain('assets/textures/default_btn.png');
+    expect(pistachioCheck.mtBtnBg).toContain('assets/textures/default_btn.png');
+    expect(pistachioCheck.meterBtnBg).toContain('assets/textures/default_btn.png');
+    expect(pistachioCheck.beat0Ox).not.toBe('');
+    expect(pistachioCheck.beat0Ox).not.toBe(pistachioCheck.beat1Ox);
+
+    // 2. Clicking a beat in Track 1 (when Track 2 is selected) triggers Track 1's controls (.selected + .measures-container.showing)
+    await expect(page.locator('#all-tracks-wrapper > .track').nth(1)).toHaveClass(/selected/);
+    const track1Beat = page.locator('#all-tracks-wrapper > .track').nth(0).locator('.beat-square').first();
+    await track1Beat.click();
+    await expect(page.locator('#all-tracks-wrapper > .track').nth(0)).toHaveClass(/selected/);
+    await expect(page.locator('#all-tracks-wrapper > .track').nth(0).locator('.measures-container')).toHaveClass(/showing/);
+    await expect(page.locator('#all-tracks-wrapper > .track').nth(1)).not.toHaveClass(/selected/);
+
+    // 3. Gundam & Hello Kitty: continuous world-space alignment (background-attachment: fixed at 0 0)
+    await page.locator('#theme-menu-toggle').click();
+    for (const theme of ['gundam', 'helloKitty']) {
+      await page.locator(`#theme-menu button[data-theme="${theme}"]`).click();
+      const worldCheck = await page.evaluate(() => {
+        const beat = document.querySelector('#all-tracks-wrapper .beat-square');
+        const bs = getComputedStyle(beat);
+        return {
+          mode: document.body.dataset.textureMode,
+          bg: bs.backgroundImage,
+          attach: bs.backgroundAttachment,
+          pos: bs.backgroundPosition,
+        };
+      });
+      expect(worldCheck.mode).toBe('world');
+      expect(worldCheck.bg).toContain(`assets/textures/${theme}_btn.png`);
+      expect(worldCheck.attach).toBe('fixed');
+      expect(worldCheck.pos).toMatch(/^(0px 0px|0% 0%)$/);
+    }
+    await page.locator('#theme-menu button[data-theme="default"]').click();
+    await page.keyboard.press('Escape');
     expect(pageErrors).toEqual([]);
   });
 });

@@ -19,7 +19,9 @@
   --surface-texture: none;
   --surface-card-texture: none;
   --surface-btn-texture: none;
-  --surface-tile-size: 256px;
+  --surface-tile-size: 512px;
+  --surface-card-size: 512px;
+  --surface-btn-size: 256px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -84,7 +86,10 @@ body[data-texture-strength="bold"] #surface-texture {
  * container's own background while remaining strictly beneath all interactive children.
  * Note: keep .top-controls-area position: fixed on mobile (<768px) so the top share/sync bar
  * stays pinned flush above .sticky-mobile-controls instead of scrolling offscreen! */
-.top-controls-area {
+.top-controls-area,
+.sticky-mobile-controls,
+.mt-workspace-bar,
+.mt-minimap-drawer {
   isolation: isolate;
 }
 
@@ -101,6 +106,9 @@ body[data-texture-strength="bold"] #surface-texture {
 }
 
 .top-controls-area::after,
+.sticky-mobile-controls::after,
+.mt-workspace-bar::after,
+.mt-minimap-drawer::after,
 .global-app-controls::after,
 .control-card-group::after,
 .track::after,
@@ -117,7 +125,8 @@ body[data-texture-strength="bold"] #surface-texture {
   border-radius: inherit;
   background-image: var(--surface-card-texture, var(--surface-texture));
   background-repeat: repeat;
-  background-size: 256px 256px;
+  background-size: var(--surface-card-size, 512px) var(--surface-card-size, 512px);
+  background-position: var(--tex-ox, 0px) var(--tex-oy, 0px);
   opacity: 0.72;
 }
 
@@ -125,11 +134,14 @@ body[data-texture-strength="bold"] #surface-texture {
 .theme-menu::before {
   background-image: var(--surface-card-texture, var(--surface-texture));
   background-repeat: repeat;
-  background-size: 256px 256px;
+  background-size: var(--surface-card-size, 512px) var(--surface-card-size, 512px);
 }
 
 body[data-texture-strength="subtle"] :is(
   .top-controls-area,
+  .sticky-mobile-controls,
+  .mt-workspace-bar,
+  .mt-minimap-drawer,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -144,6 +156,9 @@ body[data-texture-strength="subtle"] :is(
 
 body[data-texture-strength="bold"] :is(
   .top-controls-area,
+  .sticky-mobile-controls,
+  .mt-workspace-bar,
+  .mt-minimap-drawer,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -159,6 +174,9 @@ body[data-texture-strength="bold"] :is(
 body[data-texture="none"] #surface-texture,
 body[data-texture="none"] :is(
   .top-controls-area,
+  .sticky-mobile-controls,
+  .mt-workspace-bar,
+  .mt-minimap-drawer,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -171,6 +189,9 @@ body[data-texture="none"] :is(
 body[data-texture-strength="off"] #surface-texture,
 body[data-texture-strength="off"] :is(
   .top-controls-area,
+  .sticky-mobile-controls,
+  .mt-workspace-bar,
+  .mt-minimap-drawer,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -184,7 +205,7 @@ body[data-plate="3dRoom"] #surface-texture {
   display: none !important;
 }
 
-/* Single-pass 1x GPU-tiled tactile surface texture on interactive buttons (dedicated 128px button micro-finish!) */
+/* Single-pass 1x GPU-tiled tactile surface texture on ALL interactive buttons AND measure-bar beats! */
 :is(
   .top-controls-area button,
   .preset-action-buttons button,
@@ -203,11 +224,110 @@ body[data-plate="3dRoom"] #surface-texture {
   #theme-menu-toggle,
   .theme-menu button,
   .sticky-btn,
-  .sticky-play-btn
+  .sticky-play-btn,
+  .beat-square,
+  .ux-meter-btn,
+  .ux-mini-pill,
+  .ux-mix-clear-btn,
+  .ux-edit-exit-btn,
+  .mt-play-btn,
+  .mt-bpm-step,
+  .mt-edit-btn,
+  .mt-jump-pill,
+  .mt-view-btn,
+  .mt-tools-toggle,
+  .mt-header-toggle,
+  .mt-filter-btn,
+  .mt-col-btn,
+  .mt-group-action-btn,
+  .mt-banks-btn,
+  .mt-bank-tab,
+  .mt-autofold-btn,
+  .mt-compare-btn,
+  .mt-compare-clear-btn,
+  .mt-group-btn,
+  .mt-pin-btn,
+  .mt-drag-handle,
+  .mt-collapse-btn,
+  .mt-minimap-toggle,
+  .mt-minimap-row,
+  .mt-mm-btn
 ) {
   background-image: var(--surface-btn-texture, var(--surface-texture));
   background-repeat: repeat;
-  background-size: 128px 128px;
+  background-size: var(--surface-btn-size, 256px) var(--surface-btn-size, 256px);
+  background-position: var(--tex-ox, 0px) var(--tex-oy, 0px);
+}
+
+/* World-space continuous alignment for assembled/woven/printed themes (Gundam armor wear crossing plates,
+ * Hello Kitty exact 64px cloth locked 1:1 with cursor shader, Synthwave scanlines, Comic/Manga halftones, Tuxedo twill) */
+body[data-texture-mode="world"] #surface-texture {
+  background-position: 0 0 !important;
+}
+
+body[data-texture-mode="world"] :is(
+  .top-controls-area,
+  .sticky-mobile-controls,
+  .mt-workspace-bar,
+  .mt-minimap-drawer,
+  .global-app-controls,
+  .control-card-group,
+  .track,
+  .bar-display-container,
+  #personal-monitoring,
+  #rehearsal-tools-panel,
+  .song-mode-panel,
+  .modal-content
+)::after,
+body[data-texture-mode="world"] :is(
+  .top-controls-area button,
+  .preset-action-buttons button,
+  .start-stop-btn,
+  .adjust-tempo,
+  .track-controls > button,
+  .track-action-row button,
+  .sound-label,
+  .sound-selector-trigger,
+  .mode-buttons-col button,
+  #add-track-btn,
+  .adjust-measure-length,
+  .adjust-bar-length,
+  .song-mode-button,
+  #ab-loop-toggle-btn,
+  #theme-menu-toggle,
+  .theme-menu button,
+  .sticky-btn,
+  .sticky-play-btn,
+  .beat-square,
+  .ux-meter-btn,
+  .ux-mini-pill,
+  .ux-mix-clear-btn,
+  .ux-edit-exit-btn,
+  .mt-play-btn,
+  .mt-bpm-step,
+  .mt-edit-btn,
+  .mt-jump-pill,
+  .mt-view-btn,
+  .mt-tools-toggle,
+  .mt-header-toggle,
+  .mt-filter-btn,
+  .mt-col-btn,
+  .mt-group-action-btn,
+  .mt-banks-btn,
+  .mt-bank-tab,
+  .mt-autofold-btn,
+  .mt-compare-btn,
+  .mt-compare-clear-btn,
+  .mt-group-btn,
+  .mt-pin-btn,
+  .mt-drag-handle,
+  .mt-collapse-btn,
+  .mt-minimap-toggle,
+  .mt-minimap-row,
+  .mt-mm-btn
+) {
+  background-attachment: fixed;
+  background-position: 0 0 !important;
 }
 
 body[data-texture="none"] :is(
@@ -228,7 +348,34 @@ body[data-texture="none"] :is(
   #theme-menu-toggle,
   .theme-menu button,
   .sticky-btn,
-  .sticky-play-btn
+  .sticky-play-btn,
+  .beat-square,
+  .ux-meter-btn,
+  .ux-mini-pill,
+  .ux-mix-clear-btn,
+  .ux-edit-exit-btn,
+  .mt-play-btn,
+  .mt-bpm-step,
+  .mt-edit-btn,
+  .mt-jump-pill,
+  .mt-view-btn,
+  .mt-tools-toggle,
+  .mt-header-toggle,
+  .mt-filter-btn,
+  .mt-col-btn,
+  .mt-group-action-btn,
+  .mt-banks-btn,
+  .mt-bank-tab,
+  .mt-autofold-btn,
+  .mt-compare-btn,
+  .mt-compare-clear-btn,
+  .mt-group-btn,
+  .mt-pin-btn,
+  .mt-drag-handle,
+  .mt-collapse-btn,
+  .mt-minimap-toggle,
+  .mt-minimap-row,
+  .mt-mm-btn
 ),
 body[data-texture-strength="off"] :is(
   .top-controls-area button,
@@ -248,7 +395,34 @@ body[data-texture-strength="off"] :is(
   #theme-menu-toggle,
   .theme-menu button,
   .sticky-btn,
-  .sticky-play-btn
+  .sticky-play-btn,
+  .beat-square,
+  .ux-meter-btn,
+  .ux-mini-pill,
+  .ux-mix-clear-btn,
+  .ux-edit-exit-btn,
+  .mt-play-btn,
+  .mt-bpm-step,
+  .mt-edit-btn,
+  .mt-jump-pill,
+  .mt-view-btn,
+  .mt-tools-toggle,
+  .mt-header-toggle,
+  .mt-filter-btn,
+  .mt-col-btn,
+  .mt-group-action-btn,
+  .mt-banks-btn,
+  .mt-bank-tab,
+  .mt-autofold-btn,
+  .mt-compare-btn,
+  .mt-compare-clear-btn,
+  .mt-group-btn,
+  .mt-pin-btn,
+  .mt-drag-handle,
+  .mt-collapse-btn,
+  .mt-minimap-toggle,
+  .mt-minimap-row,
+  .mt-mm-btn
 ) {
   background-image: none !important;
 }

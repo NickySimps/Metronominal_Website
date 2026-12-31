@@ -552,6 +552,9 @@ const TrackController = {
     document.addEventListener("soundSaved", () => {
         TrackController.renderTracks();
     });
+    document.addEventListener("trackselectionchanged", () => {
+        TrackController.syncSelectedTrackUI();
+    });
     document.getElementById("sound-picker-close")?.addEventListener("click", closeSoundPicker);
     document.getElementById("sound-picker-bottom-close")?.addEventListener("click", closeSoundPicker);
     document.getElementById("sound-picker-options")?.addEventListener("click", async (event) => {
@@ -1265,6 +1268,35 @@ const TrackController = {
         new CustomEvent("trackselectionchanged", { detail: { shouldScroll: true } })
       );
     }, 0);
+  },
+
+  /**
+   * Synchronizes `.track.selected` and `.measures-container` visibility with
+   * `AppState.getSelectedTrackIndex()` so selecting a beat inside any bar
+   * activates that track's controls immediately (not only clicking the card shell).
+   */
+  syncSelectedTrackUI: (selectedTrackIndex = AppState.getSelectedTrackIndex()) => {
+    const targetTrack = selectedTrackIndex >= 0
+      ? document.querySelector(`.track[data-container-index="${selectedTrackIndex}"]`)
+      : null;
+
+    document.querySelectorAll('.track').forEach((trackEl) => {
+      const isTarget = trackEl === targetTrack;
+      const measuresContainer = trackEl.querySelector('.measures-container');
+      if (isTarget) {
+        trackEl.classList.add('selected');
+        if (measuresContainer) {
+          measuresContainer.classList.remove('hidden', 'hiding');
+          measuresContainer.classList.add('showing');
+        }
+      } else {
+        trackEl.classList.remove('selected');
+        if (measuresContainer && !measuresContainer.classList.contains('hidden')) {
+          measuresContainer.classList.remove('showing', 'hiding');
+          measuresContainer.classList.add('hidden');
+        }
+      }
+    });
   },
 
   /**

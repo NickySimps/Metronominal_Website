@@ -11,22 +11,46 @@
  */
 
 export const SURFACES = [
-  { id: 'default', label: 'Wood Grain (8-Plank)', home: 'Pistachio', tileSize: 512 },
-  { id: 'dark', label: 'Anodized Alloy', home: 'Dark', tileSize: 256 },
-  { id: 'hiVis', label: 'Diamond Plate', home: 'Hi-Vis', tileSize: 256 },
-  { id: 'synthwave', label: 'CRT Scanlines', home: 'Synthwave', tileSize: 256 },
-  { id: 'gundam', label: 'Titanium Armor', home: 'Gundam', tileSize: 512 },
-  { id: 'helloKitty', label: 'Quilted Satin', home: 'Hello Kitty', tileSize: 256 },
-  { id: 'beach', label: 'Coastal Sand', home: 'Beach', tileSize: 512 },
-  { id: 'iceCream', label: 'Waffle Cone', home: 'Ice Cream', tileSize: 256 },
-  { id: 'tuxedo', label: 'Herringbone Silk', home: 'Tuxedo', tileSize: 512 },
-  { id: 'pastel', label: 'Watercolor Paper', home: 'Pastel', tileSize: 512 },
-  { id: 'colorblind', label: 'Drafting Vellum', home: 'Colorblind', tileSize: 256 },
-  { id: 'comicBook', label: 'Halftone Newsprint', home: 'Comic Book', tileSize: 256 },
-  { id: 'manga', label: 'Washi Screentone', home: 'Manga', tileSize: 512 },
-  { id: 'arizonaTea', label: 'Brushed Tea Tin', home: 'AriZona', tileSize: 512 },
-  { id: 'random', label: 'Artist Canvas', home: 'Random', tileSize: 256 },
+  { id: 'default', label: 'Carved Wood Slab', home: 'Pistachio', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
+  { id: 'dark', label: 'Anodized Alloy', home: 'Dark', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'hiVis', label: 'Diamond Plate', home: 'Hi-Vis', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'synthwave', label: 'CRT Scanlines', home: 'Synthwave', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'gundam', label: 'Titanium Armor', home: 'Gundam', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'helloKitty', label: 'Quilted Satin (64px)', home: 'Hello Kitty', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'beach', label: 'Sand & Driftwood', home: 'Beach', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
+  { id: 'iceCream', label: 'Waffle Cone', home: 'Ice Cream', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'tuxedo', label: 'Herringbone Silk', home: 'Tuxedo', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'pastel', label: 'Watercolor Paper', home: 'Pastel', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
+  { id: 'colorblind', label: 'Drafting Vellum', home: 'Colorblind', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'comicBook', label: 'Halftone Newsprint', home: 'Comic Book', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'manga', label: 'Washi Screentone', home: 'Manga', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'world' },
+  { id: 'arizonaTea', label: 'Tin & Crackle Glaze', home: 'AriZona', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
+  { id: 'random', label: 'Veined Terrazzo', home: 'Random', tileSize: 512, cardSize: 512, btnSize: 256, mode: 'piece' },
 ];
+
+let nextPieceSeq = 1;
+
+/**
+ * Stamps deterministic unique golden-ratio UV offsets (--tex-ox, --tex-oy) on every
+ * container, button, and beat square so organic "piece" materials (Pistachio wood,
+ * Beach driftwood, Pastel paper, AriZona crackle, Random stone) carve each control
+ * out of a different part of the large 1024px/512px sheet with zero repeating stamps.
+ */
+export function assignPieceTextureOffsets(root = document) {
+  if (!root?.querySelectorAll) return;
+  const targets = root.querySelectorAll(
+    '.track, .control-card-group, .bar-display-container, .mt-workspace-bar, .track button, .track .sound-label, .beat-square, .top-controls-area button, .tempo-settings button, #start-stop-btn, #add-track-btn, .ux-meter-btn, .mt-workspace-bar button'
+  );
+  targets.forEach((el) => {
+    if (el.dataset.texSeeded === '1') return;
+    el.dataset.texSeeded = '1';
+    const n = nextPieceSeq++;
+    const ox = Math.round(((n * 193) % 499));
+    const oy = Math.round(((n * 307 + 71) % 491));
+    el.style.setProperty('--tex-ox', `-${ox}px`);
+    el.style.setProperty('--tex-oy', `-${oy}px`);
+  });
+}
 
 const SURFACE_BY_ID = new Map(SURFACES.map((s) => [s.id, s]));
 const STRENGTHS = [
@@ -113,16 +137,21 @@ export function applySurface(body, themeName, pref = loadSurfacePref()) {
   body.dataset.textureStrength = norm.strength;
 
   if (resolved === 'none' || norm.strength === 'off') {
+    body.dataset.textureMode = 'none';
     body.style.setProperty('--surface-texture', 'none');
     body.style.setProperty('--surface-card-texture', 'none');
     body.style.setProperty('--surface-btn-texture', 'none');
   } else {
     const meta = SURFACE_BY_ID.get(resolved);
     preloadTexture(resolved);
+    body.dataset.textureMode = meta?.mode || 'piece';
     body.style.setProperty('--surface-texture', `url("${textureUrl(resolved)}")`);
     body.style.setProperty('--surface-card-texture', `url("${textureUrl(resolved, 'card')}")`);
     body.style.setProperty('--surface-btn-texture', `url("${textureUrl(resolved, 'btn')}")`);
-    body.style.setProperty('--surface-tile-size', `${meta?.tileSize || 256}px`);
+    body.style.setProperty('--surface-tile-size', `${meta?.tileSize || 512}px`);
+    body.style.setProperty('--surface-card-size', `${meta?.cardSize || 512}px`);
+    body.style.setProperty('--surface-btn-size', `${meta?.btnSize || 256}px`);
+    assignPieceTextureOffsets(document);
   }
   return { ...norm, resolved };
 }

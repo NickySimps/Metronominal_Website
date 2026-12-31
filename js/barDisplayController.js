@@ -502,11 +502,15 @@ async function onWindowPointerUp(event) {
         AppState.setSelectedBarIndexInContainer(clickedBarIndex);
         sendState(AppState.getCurrentStateForPreset(true));
         BarDisplayController.renderBarsAndControls();
+        BarDisplayController.updateSelectionVisuals();
         BarControlsController.updateBeatControlsDisplay();
+        document.dispatchEvent(new CustomEvent('trackselectionchanged', { detail: { shouldScroll: false } }));
         if (AppState.getSelectedTrackIndex() === clickedContainerIndex && AppState.getSelectedBarIndexInContainer() === clickedBarIndex) {
           emitInteractionMotion(document.querySelector(`.bar-visual[data-container-index="${clickedContainerIndex}"][data-bar-index="${clickedBarIndex}"]`), 'select');
         }
       } else {
+        BarDisplayController.updateSelectionVisuals();
+        document.dispatchEvent(new CustomEvent('trackselectionchanged', { detail: { shouldScroll: false } }));
         sendState(AppState.getCurrentStateForPreset(true));
       }
     }
@@ -978,6 +982,23 @@ const BarDisplayController = {
                 selectedBar.classList.add("selected");
             }
         }
+
+        // Keep parent track selection & BEATS/BARS controls synced whenever a beat/bar is selected
+        document.querySelectorAll('#all-tracks-wrapper > .track').forEach((trackEl) => {
+            const idx = parseInt(trackEl.dataset.containerIndex, 10);
+            const isTarget = idx === selectedTrackIndex;
+            const measures = trackEl.querySelector('.measures-container');
+            trackEl.classList.toggle('selected', isTarget);
+            if (measures) {
+                if (isTarget) {
+                    measures.classList.remove('hidden', 'hiding');
+                    measures.classList.add('showing');
+                } else if (!measures.classList.contains('hidden')) {
+                    measures.classList.remove('showing', 'hiding');
+                    measures.classList.add('hidden');
+                }
+            }
+        });
     },
   /**
    * Renders or updates the bar and beat visuals in the DOM for all tracks.

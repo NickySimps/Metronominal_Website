@@ -27,6 +27,7 @@ import VolumeController from './volumeController.js';
 import UIController from './uiController.js';
 import { sendState } from './webrtc.js';
 import { initializeMultiTrackUX, syncMultiTrackUI } from './multiTrackUX.js';
+import { assignPieceTextureOffsets } from './surfaceController.js';
 
 const METER_PRESETS = [
   { label: '4/4', beats: 4, subdivision: 1 },
@@ -776,6 +777,7 @@ export function initializeUXPolish() {
       syncAllRangeFills();
       syncTrackFxBadges();
       syncMultiTrackUI();
+      assignPieceTextureOffsets(document);
     });
   };
   const observer = new MutationObserver(scheduleSync);
@@ -791,4 +793,5 @@ export function initializeUXPolish() {
   syncTrackCount();
   syncAllRangeFills();
   syncTrackFxBadges();
+  assignPieceTextureOffsets(document);
 }

@@ -597,56 +597,59 @@ function createStarfieldGL() {
 
       if (uMode == 11) {
         // Hello Kitty: 3D plush tufted satin-velvet blush quilt physically depressed under cursor weight!
-        // uTide = (indentX, indentY, depth 0..1, radiusPx)
+        // Pixel-locked to exact 64.0px world diamond period matching assets/textures/helloKitty*.png
+        // so cloth seams & stitches align 1:1 with zero moiré or harsh contrast.
         vec2 qPos = uTide.xy;
         float depth = uTide.z;
-        float rad = max(40.0, uTide.w);
+        float rad = max(48.0, uTide.w);
         vec2 dv = px - qPos;
         float d2 = dot(dv, dv);
         float inv2R2 = 1.0 / (2.0 * rad * rad);
         float gauss = exp(-d2 * inv2R2);
-        // Plush memory-foam depression + subtle outer stuffing bulge ring
+        // Gentle plush memory-foam depression + soft outer pillow rim
         float dent = gauss * depth;
-        float bulge = exp(-pow((length(dv) - rad * 1.45) / (rad * 0.55), 2.0)) * depth * 0.16;
+        float bulge = exp(-pow((length(dv) - rad * 1.42) / (rad * 0.58), 2.0)) * depth * 0.14;
 
-        // Fabric seams physically pinch inward into the depression!
+        // Fabric seams gently pinch inward into the depression (anchored to exact 64px world lattice!)
         vec2 dir = dv / max(1.0, length(dv));
-        vec2 wpx = px + dir * dent * 22.0;
+        vec2 wpx = px + dir * dent * 16.0;
 
-        // Diamond tufted quilt lattice (45-deg rotated soft pillows + stitched seams + tuft dimples)
-        float cell = 56.0;
-        vec2 rot = vec2(wpx.x + wpx.y, wpx.x - wpx.y) / (cell * 1.4142);
+        // Exact 64.0px diamond quilt period: rot = ((x+y)/64, (x-y)/64) — identical to helloKitty.png!
+        vec2 rot = vec2(wpx.x + wpx.y, wpx.x - wpx.y) / 64.0;
         vec2 f = fract(rot) - 0.5;
         vec2 af = abs(f);
         float pillow = max(0.0, (0.5 - af.x) * (0.5 - af.y) * 4.0);
-        pillow = pow(pillow, 0.55);
-        float seam = smoothstep(0.455, 0.495, max(af.x, af.y));
-        float stitchDash = step(0.42, fract((af.x > af.y ? f.y : f.x) * 14.0));
-        float tuft = smoothstep(0.16, 0.0, length(af - vec2(0.5)));
+        pillow = pow(pillow, 0.58);
+        float seam = smoothstep(0.462, 0.496, max(af.x, af.y));
+        float stitchDash = step(0.45, fract((af.x > af.y ? f.y : f.x) * 12.0));
+        float tuft = smoothstep(0.14, 0.0, length(af - vec2(0.5)));
 
-        // Analytical 3D normal combining convex diamond pillow + concave cursor weight dent!
-        vec2 qGrad = vec2(sign(f.x) * (0.5 - af.y), sign(f.y) * (0.5 - af.x)) * 1.35;
-        vec2 qGradScreen = vec2(qGrad.x + qGrad.y, qGrad.x - qGrad.y) * 0.707;
-        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 210.0;
+        // Soft analytical 3D normal combining convex diamond pillow + concave cursor depression
+        vec2 qGrad = vec2(sign(f.x) * (0.5 - af.y), sign(f.y) * (0.5 - af.x)) * 0.95;
+        vec2 qGradScreen = vec2(qGrad.x + qGrad.y, qGrad.x - qGrad.y) * 0.7071;
+        vec2 dentGrad = -dv * (2.0 * inv2R2) * dent * 165.0;
         vec3 N = normalize(vec3(qGradScreen.x + dentGrad.x, qGradScreen.y + dentGrad.y, 1.0));
-        vec3 L = normalize(vec3(-0.55, -0.62, 0.82)); // soft top-left studio light
+        vec3 L = normalize(vec3(-0.55, -0.62, 0.82));
         float diff = dot(N, L);
-        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 10.0);
-        // Plush velvet Fresnel grazing sheen along curved pillow rims!
-        float fresnel = pow(clamp(1.0 - N.z, 0.0, 1.0), 2.1) * (0.45 + dent * 0.55);
+        float spec = pow(max(0.0, dot(reflect(-L, N), vec3(0.0, 0.0, 1.0))), 12.0);
+        float fresnel = pow(clamp(1.0 - N.z, 0.0, 1.0), 2.3) * (0.32 + dent * 0.45);
 
-        // Ambient occlusion darkens gently inside the depression & stitched seams
-        float ao = 1.0 - dent * 0.34 - seam * 0.16 - tuft * 0.24 + bulge * 0.25;
-        vec3 shadeCol = vec3(0.76, 0.34, 0.52); // soft rose-berry shadow in dent & seams
-        vec3 midCol   = vec3(1.00, 0.86, 0.92); // blush quilted satin
-        vec3 hiCol    = vec3(1.00, 0.98, 0.99); // creamy pearlescent highlight
+        // Gentle, eye-friendly ambient occlusion & pastel satin palette (zero harsh contrast!)
+        float ao = 1.0 - dent * 0.24 - seam * 0.09 - tuft * 0.14 + bulge * 0.18;
+        vec3 shadeCol = vec3(0.86, 0.56, 0.68); // soft dusty-rose shadow
+        vec3 midCol   = vec3(1.00, 0.91, 0.95); // warm blush satin
+        vec3 hiCol    = vec3(1.00, 0.99, 1.00); // creamy pearl highlight
 
-        vec3 col = mix(shadeCol, midCol, clamp(0.52 + diff * 0.45, 0.0, 1.0));
-        col = mix(col, hiCol, clamp(spec * 0.55 + fresnel * 0.38 + bulge * 0.42, 0.0, 1.0));
-        col *= clamp(ao, 0.55, 1.12);
-        col = mix(col, vec3(0.92, 0.46, 0.66), seam * stitchDash * 0.42);
+        vec3 col = mix(shadeCol, midCol, clamp(0.56 + diff * 0.38, 0.0, 1.0));
+        col = mix(col, hiCol, clamp(spec * 0.42 + fresnel * 0.28 + bulge * 0.32, 0.0, 1.0));
+        col *= clamp(ao, 0.72, 1.08);
+        col = mix(col, vec3(0.94, 0.64, 0.76), seam * stitchDash * 0.26);
 
-        float localVis = clamp(0.16 + dent * 0.62 + bulge * 0.35 + seam * 0.14 + tuft * 0.18, 0.0, 0.82) * smoothstep(0.0, 1.0, uFade);
+        // Keep static idle opacity ultra-soft so the aligned cloth background shines cleanly,
+        // ramping smoothly where the cursor physically presses into the quilt!
+        float cursorZone = clamp(dent * 0.58 + bulge * 0.32, 0.0, 0.64);
+        float localVis = clamp(0.05 + cursorZone + seam * 0.06 * (0.3 + dent) + tuft * 0.08 * (0.3 + dent), 0.0, 0.66) * smoothstep(0.0, 1.0, uFade);
+        if (localVis < 0.004) discard;
         gl_FragColor = vec4(col * localVis, localVis);
         return;
       }
