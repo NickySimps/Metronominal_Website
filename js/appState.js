@@ -1,5 +1,5 @@
 import { audioBufferToWav, wavToArrayBuffer } from './audioSerialization.js';
-import { getBeatSlots, normalizeSliceCount } from './beatTiming.js';
+import { normalizeSliceCount } from './beatTiming.js';
 import Monitoring from './monitoring.js';
 import { validateMelody, MELODY_LIMITS } from './melodySchema.js';
 
@@ -1249,16 +1249,9 @@ const publicAPI = {
     setBeatSlices: (trackIndex, barIndex, beatIndex, count, anchorIndex = beatIndex) => {
       const bar = Tracks[trackIndex]?.barSettings?.[barIndex];
       if (!bar) return false;
-      const oldSlots = getBeatSlots(bar);
-      const oldRests = new Set(bar.rests || []);
-      const oldVelocities = { ...(bar.velocities || {}) };
-      const oldBeatSounds = { ...(bar.beatSounds || {}) };
-      const oldSourceState = new Map();
-      oldSlots.forEach(slot => {
-        if (!oldSourceState.has(slot.sourceBeat)) oldSourceState.set(slot.sourceBeat, {
-          rest: oldRests.has(slot.index), velocity: oldVelocities[slot.index], sound: oldBeatSounds[slot.index],
-        });
-      });
+      // bar.rests, bar.velocities, and bar.beatSounds are keyed by visible
+      // logical beat index (logical-beats-v1), NOT expanded playback slot index.
+      // Changing beatSlices must never duplicate, shift, or collapse them.
       const normalized = normalizeSliceCount(count);
       bar.beatSlices = { ...(bar.beatSlices || {}) };
       bar.beatSliceAnchors = { ...(bar.beatSliceAnchors || {}) };
@@ -1271,10 +1264,6 @@ const publicAPI = {
       }
       if (Object.keys(bar.beatSlices).length === 0) delete bar.beatSlices;
       if (Object.keys(bar.beatSliceAnchors).length === 0) delete bar.beatSliceAnchors;
-      const newSlots = getBeatSlots(bar);
-      bar.rests = newSlots.filter(slot => oldSourceState.get(slot.sourceBeat)?.rest).map(slot => slot.index);
-      bar.velocities = Object.fromEntries(newSlots.filter(slot => oldSourceState.get(slot.sourceBeat)?.velocity !== undefined).map(slot => [slot.index, oldSourceState.get(slot.sourceBeat).velocity]));
-      bar.beatSounds = Object.fromEntries(newSlots.filter(slot => oldSourceState.get(slot.sourceBeat)?.sound !== undefined).map(slot => [slot.index, oldSourceState.get(slot.sourceBeat).sound]));
       saveState();
       return true;
     },

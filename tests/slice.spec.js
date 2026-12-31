@@ -98,6 +98,66 @@ test.describe('track slice and action controls', () => {
     });
     expect(result).toEqual({rests:[3],sliced:[false,false,false,false],fourth:[true],first:false});
   });
+  test('applying or cycling Slice never mutes extra beats or shifts rests/accents/sounds in normal or subdivided bars', async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const [{ default: AppState }, { default: BarDisplayController }] = await Promise.all([
+        import(new URL('js/appState.js', document.baseURI).href),
+        import(new URL('js/barDisplayController.js', document.baseURI).href),
+      ]);
+      // Case 1: 4/4 bar with beat 0 rested, beat 2 accented, beat 3 custom sound
+      AppState.updateTrack(0, {
+        barSettings: [{
+          beats: 4, subdivision: 1,
+          rests: [0],
+          velocities: { 2: 0.3 },
+          beatSounds: { 3: { mainBeatSound: { sound: 'Synth Snare', settings: {} } } },
+        }],
+      });
+      // Slice beat 0 (the rested beat) to 4x, and slice beat 1 to 3x
+      AppState.setBeatSlices(0, 0, 0, 4);
+      AppState.setBeatSlices(0, 0, 1, 3);
+      BarDisplayController.updateBar(0, 0);
+      const bar1 = AppState.getTracks()[0].barSettings[0];
+      const restedSquares1 = [...document.querySelectorAll('.bar-visual[data-container-index="0"][data-bar-index="0"] .beat-square.rested')]
+        .map(el => Number(el.dataset.beatIndex));
+
+      // Case 2: subdivided 1/8 bar (8 slots) with only sub-beat 0 and sub-beat 5 rested
+      AppState.updateTrack(0, {
+        barSettings: [{
+          beats: 4, subdivision: 2,
+          rests: [0, 5],
+          velocities: { 1: 1.0, 6: 0.3 },
+          beatSounds: { 3: { subdivisionSound: { sound: 'Synth Clap', settings: {} } } },
+        }],
+      });
+      AppState.setBeatSlices(0, 0, 0, 2);
+      AppState.setBeatSlices(0, 0, 2, 4);
+      AppState.setBeatSlices(0, 0, 5, 3);
+      BarDisplayController.updateBar(0, 0);
+      const bar2 = AppState.getTracks()[0].barSettings[0];
+      const restedSquares2 = [...document.querySelectorAll('.bar-visual[data-container-index="0"][data-bar-index="0"] .beat-square.rested')]
+        .map(el => Number(el.dataset.beatIndex));
+
+      return {
+        bar1: { rests: bar1.rests, velocities: bar1.velocities, beatSounds: bar1.beatSounds, beatSlices: bar1.beatSlices, restedSquares1 },
+        bar2: { rests: bar2.rests, velocities: bar2.velocities, beatSounds: bar2.beatSounds, beatSlices: bar2.beatSlices, restedSquares2 },
+      };
+    });
+    expect(result.bar1).toEqual({
+      rests: [0],
+      velocities: { 2: 0.3 },
+      beatSounds: { 3: { mainBeatSound: { sound: 'Synth Snare', settings: {} } } },
+      beatSlices: { 0: 4, 1: 3 },
+      restedSquares1: [0],
+    });
+    expect(result.bar2).toEqual({
+      rests: [0, 5],
+      velocities: { 1: 1.0, 6: 0.3 },
+      beatSounds: { 3: { subdivisionSound: { sound: 'Synth Clap', settings: {} } } },
+      beatSlices: { 0: 2, 2: 4, 5: 3 },
+      restedSquares2: [0, 5],
+    });
+  });
   test('sliced slots retain playback-control settings for main and subdivision sounds', async ({ page }) => {
     const result = await page.evaluate(async () => {
       const [{ default: AppState }, { getBeatSlots }] = await Promise.all([
