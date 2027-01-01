@@ -5893,15 +5893,15 @@ body.theme-3d-active.theme-3d-beats-gl .bar-visual {
     0 calc(9px * var(--theme-3d-depth)) calc(15px * var(--theme-3d-depth)) rgba(0, 0, 0, 0.38) !important;
 }
 
-body.theme-3d-active.theme-3d-beats-gl .beat-square {
+body.theme-3d-active.theme-3d-beats-gl:not(.theme-3d-overlay-open) .beat-square {
   background: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
-body.theme-3d-active.theme-3d-beats-gl .beat-square::before,
-body.theme-3d-active.theme-3d-beats-gl .beat-square::after {
+body.theme-3d-active.theme-3d-beats-gl:not(.theme-3d-overlay-open) .beat-square::before,
+body.theme-3d-active.theme-3d-beats-gl:not(.theme-3d-overlay-open) .beat-square::after {
   opacity: 0 !important;
 }
 
@@ -5989,7 +5989,58 @@ body.theme-3d-active[data-plate="nierAutomata"] {
   --d3-spec: rgba(255, 250, 230, 0.22);
 }
 
+body.theme-3d-active[data-plate="dark"] {
+  --d3-edge-1: #3b6ea5;
+  --d3-edge-2: #182c48;
+  --d3-edge-3: #081020;
+  --d3-rim: rgba(136, 207, 255, 0.66);
+  --d3-spec: rgba(253, 224, 71, 0.24);
+}
+
+body.theme-3d-active[data-plate="hiVis"] {
+  --d3-edge-1: #c8d800;
+  --d3-edge-2: #222618;
+  --d3-edge-3: #0b0d08;
+  --d3-rim: rgba(238, 255, 0, 0.78);
+  --d3-spec: rgba(0, 255, 68, 0.24);
+}
+
+body.theme-3d-active[data-plate="pastel"] {
+  --d3-edge-1: #c4a0f0;
+  --d3-edge-2: #9d75d4;
+  --d3-edge-3: #7650ad;
+  --d3-rim: rgba(255, 246, 255, 0.85);
+  --d3-spec: rgba(255, 220, 245, 0.34);
+}
+
+body.theme-3d-active[data-plate="colorblind"] {
+  --d3-edge-1: #00588a;
+  --d3-edge-2: #003a5c;
+  --d3-edge-3: #002236;
+  --d3-rim: rgba(230, 159, 0, 0.68);
+  --d3-spec: rgba(255, 255, 255, 0.26);
+}
+
+body.theme-3d-active[data-plate="arizonaTea"] {
+  --d3-edge-1: #0f6862;
+  --d3-edge-2: #b82d62;
+  --d3-edge-3: #8c6210;
+  --d3-rim: rgba(245, 213, 114, 0.76);
+  --d3-spec: rgba(255, 198, 220, 0.32);
+}
+
 /* Tier 1: GPU-Composited 3D Tilting & Static Extruded Hardware Chassis Decks (0 per-frame shadow repaints!) */
+body.theme-3d-active .volume-controls-container {
+  background: color-mix(in srgb, var(--Background, #fff) 92%, var(--Highlight, #eee) 8%) !important;
+  color: var(--ReadableOnBackground, var(--TextPrimary)) !important;
+  padding: 5px 12px !important;
+  border-radius: var(--BorderRadius, 12px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 20%, transparent);
+}
+body.theme-3d-active .volume-controls-container .volume-label {
+  color: var(--ReadableOnBackground, var(--TextPrimary)) !important;
+}
+
 body.theme-3d-active .track,
 body.theme-3d-active .global-app-controls,
 body.theme-3d-active #personal-monitoring,

@@ -1821,6 +1821,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
   });
 
   test('3D Scene depth slider at bottom of theme drawer transforms any theme into a Three.js 3D stage and cleanly turns off at 0%', async ({ page }) => {
+    test.setTimeout(75000);
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(e.message));
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -1850,14 +1851,18 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(page.locator('body')).toHaveAttribute('data-theme3d-depth', '70');
     expect(await page.evaluate(() => localStorage.getItem('metronominal3DDepth'))).toBe('70');
 
-    // Switch through distinct themes with unique lighting & flair rigs while 3D is active
-    for (const theme of ['synthwave', 'evangelion01', 'iceCream', 'default']) {
+    // Switch through distinct themes with unique lighting, equalizer modes & flair rigs while 3D is active
+    for (const [theme, expectedViz] of [['synthwave', 'Radial Pulse'], ['evangelion01', 'Reactor Core'], ['spiderMan', 'Orbit Bands'], ['nierAutomata', 'Mirror Spectrum'], ['iceCream', 'Spiral Bloom'], ['default', 'Waveform Scope']]) {
       await page.locator(`#theme-menu button[data-theme="${theme}"]`).click();
       await expect(page.locator('body')).toHaveAttribute('data-plate', theme);
       await expect(page.locator('body')).toHaveClass(/theme-3d-active/);
+      await expect(page.locator('#visualizer-mode-btn')).toContainText(expectedViz);
     }
 
-    // Scrub slider to 100% (Full 3D) -> NO boxed dock window; live Three.js 3D beats render inside every track container!
+    // While theme menu is open in 3D mode, body.theme-3d-overlay-open keeps underlying beats visible (no dark voids)
+    await expect(page.locator('body')).toHaveClass(/theme-3d-overlay-open/);
+
+    // Scrub slider to 100% (Full 3D) -> NO boxed dock window; live 3D beats render inside every track container!
     await page.locator('#theme-3d-depth-slider').fill('100');
     await page.locator('#theme-3d-depth-slider').dispatchEvent('input');
     await expect(page.locator('.theme-3d-readout')).toHaveText('100%');
@@ -1866,6 +1871,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     // Close theme drawer so the beat overlay renders actively, then add a bar + track and verify EVERY bar & track is synced in 3D!
     await page.locator('#theme-menu-toggle').click();
     await expect(page.locator('#theme-menu')).toBeHidden();
+    await expect(page.locator('body')).not.toHaveClass(/theme-3d-overlay-open/);
     await page.locator('.track .increase-bar-length').first().click();
     await page.waitForTimeout(350);
     await page.locator('#sticky-add-track-btn').click();

@@ -150,6 +150,20 @@ body[data-plate="synthwave"] #abgScrollRail .railPip {
 body[data-plate="arizonaTea"] #abgScrollRail .railPip {
   background: linear-gradient(180deg, #ff5c99, #f5d572, #5ec6b6);
 }
+body[data-plate="nierAutomata"] #abgScrollRail .railPip {
+  border-radius: 0;
+  background: linear-gradient(180deg, #454138, #b84a39);
+  box-shadow: none;
+}
+body[data-plate="evangelion01"] #abgScrollRail .railPip {
+  border-radius: 1px;
+  background: linear-gradient(180deg, #ff8c1a, #7dff3b);
+  box-shadow: 0 0 12px rgba(255, 140, 26, 0.65);
+}
+body[data-plate="spiderMan"] #abgScrollRail .railPip {
+  background: linear-gradient(180deg, #c41624, #123c8a);
+  box-shadow: 0 0 10px rgba(196, 22, 36, 0.48);
+}
 body[data-plate="hiVis"] #abgScrollRail .railPip {
   border-radius: 0;
   background: #eeff00;
@@ -245,7 +259,10 @@ body[data-plate="tuxedo"]     { --lit-col: rgba(14, 12, 24, 0.34); --lit-rim: rg
 body[data-plate="pastel"]     { --lit-col: rgba(122, 96, 168, 0.24); --lit-rim: rgba(255, 210, 236, 0.32); --lit-blur: 24px; --lit-hard: 0; }
 body[data-plate="comicBook"]  { --lit-col: #141418;                --lit-rim: rgba(255, 212, 40, 0.45);  --lit-blur: 0px;  --lit-hard: 1; }
 body[data-plate="manga"]      { --lit-col: rgba(20, 20, 24, 0.72); --lit-rim: rgba(212, 19, 53, 0.48);   --lit-blur: 4px;  --lit-hard: 1; }
-body[data-plate="arizonaTea"] { --lit-col: rgba(18, 94, 88, 0.28); --lit-rim: rgba(255, 118, 168, 0.30); --lit-blur: 22px; --lit-hard: 0; }
+body[data-plate="arizonaTea"]   { --lit-col: rgba(18, 94, 88, 0.28); --lit-rim: rgba(255, 118, 168, 0.30); --lit-blur: 22px; --lit-hard: 0; }
+body[data-plate="nierAutomata"] { --lit-col: rgba(43, 40, 34, 0.36); --lit-rim: rgba(184, 74, 57, 0.32); --lit-blur: 14px; --lit-hard: 0; }
+body[data-plate="evangelion01"] { --lit-col: rgba(12, 8, 22, 0.72);  --lit-rim: rgba(255, 140, 26, 0.42); --lit-blur: 20px; --lit-hard: 0; }
+body[data-plate="spiderMan"]    { --lit-col: rgba(16, 24, 48, 0.34); --lit-rim: rgba(196, 22, 36, 0.32); --lit-blur: 18px; --lit-hard: 0; }
 body[data-plate="random"]     { --lit-col: rgba(10, 14, 28, 0.44); --lit-rim: color-mix(in srgb, var(--Main, #78eed5) 30%, transparent); --lit-blur: 20px; --lit-hard: 0; }
 body[data-plate="colorblind"] { --lit-col: rgba(0, 114, 178, 0.34); --lit-rim: rgba(230, 159, 0, 0.34); --lit-blur: 14px; --lit-hard: 0; }
 body[data-plate="hiVis"]      { --lit-col: rgba(238, 255, 0, 0.55); --lit-rim: rgba(255, 255, 255, 0.65); --lit-blur: 0px; --lit-hard: 1; }
@@ -308,6 +325,23 @@ body[data-plate="tuxedo"] .abgSelectBadge {
   color: #f5d572;
   border: 1.5px solid #e8bd68;
 }
+body[data-plate="nierAutomata"] .abgSelectBadge {
+  border-radius: 1px;
+  background: #454138;
+  color: #f2ede0;
+  border: 1.5px solid #b84a39;
+}
+body[data-plate="evangelion01"] .abgSelectBadge {
+  border-radius: 2px;
+  background: #e87214;
+  color: #120b1c;
+  border: 1.5px solid #7dff3b;
+}
+body[data-plate="spiderMan"] .abgSelectBadge {
+  background: #c41624;
+  color: #ffffff;
+  border: 1.5px solid #123c8a;
+}
 
 .abgLockRing {
   position: fixed;
@@ -368,6 +402,23 @@ body[data-plate="hiVis"] .abgSelectTraveler {
   border: 3px solid #eeff00;
   box-shadow: 4px 4px 0 #000000;
 }
+body[data-plate="nierAutomata"] .abgSelectTraveler {
+  border-radius: 1px;
+  border: 2px solid #454138;
+  background: rgba(184, 74, 57, 0.14);
+  box-shadow: 0 0 0 2px #b84a39;
+}
+body[data-plate="evangelion01"] .abgSelectTraveler {
+  border-radius: 2px;
+  border: 2.5px solid #ff8c1a;
+  background: rgba(255, 140, 26, 0.16);
+  box-shadow: 0 0 18px rgba(125, 255, 59, 0.5);
+}
+body[data-plate="spiderMan"] .abgSelectTraveler {
+  border: 2.5px solid #c41624;
+  background: rgba(18, 60, 138, 0.16);
+  box-shadow: 0 0 0 2px #123c8a;
+}
 .frame.is-select-arrive {
   animation: somSelectArrive 240ms var(--som-ease-in, cubic-bezier(0.22, 1.25, 0.38, 1)) both;
 }
@@ -423,6 +474,21 @@ body[data-plate="dark"] #abgMarquee {
   border: 1.5px solid #88cfff;
   background: rgba(136, 207, 255, 0.12);
 }
+body[data-plate="nierAutomata"] #abgMarquee {
+  border-radius: 0;
+  border: 1.5px solid #454138;
+  border-left: 4px solid #b84a39;
+  background: rgba(184, 74, 57, 0.12);
+}
+body[data-plate="evangelion01"] #abgMarquee {
+  border-radius: 2px;
+  border: 2px dashed #ff8c1a;
+  background: rgba(125, 255, 59, 0.12);
+}
+body[data-plate="spiderMan"] #abgMarquee {
+  border: 2px solid #c41624;
+  background: rgba(18, 60, 138, 0.14);
+}
 
 /* ---------------------------------------------------------------------------
  * 4. Smooth "Magnetic" Keyboard Focus Ring (#abgFocusGlide)
@@ -466,6 +532,20 @@ body[data-plate="arizonaTea"] #abgFocusGlide {
 body[data-plate="tuxedo"] #abgFocusGlide {
   border: 2px solid #e8bd68;
   box-shadow: 0 0 14px rgba(232, 189, 104, 0.42);
+}
+body[data-plate="nierAutomata"] #abgFocusGlide {
+  border-radius: 2px;
+  border: 2px solid #454138;
+  box-shadow: 0 0 0 2px #b84a39;
+}
+body[data-plate="evangelion01"] #abgFocusGlide {
+  border-radius: 3px;
+  border: 2.5px solid #ff8c1a;
+  box-shadow: 0 0 14px rgba(125, 255, 59, 0.55);
+}
+body[data-plate="spiderMan"] #abgFocusGlide {
+  border: 2.5px solid #c41624;
+  box-shadow: 0 0 0 2px #123c8a;
 }
 
 /* Global Off / 3D Room / Reduced-Motion / Forced-Colors Guards */

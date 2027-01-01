@@ -3755,6 +3755,56 @@ export function initCursorFX() {
         });
       }
       kick();
+    } else if (skin === 'nierAutomata') {
+      if (ripples.length < 12) {
+        ripples.push({ x: bx, y: by, r: 8, maxR: 62 + audio.low * 48, col: '#b84a39', diamond: true, life: 0.85 });
+      }
+      if (petals.length < 28) {
+        petals.push({
+          kind: 'yorhaTick', x: bx + (Math.random() - 0.5) * 44, y: by + (Math.random() - 0.5) * 44,
+          vx: (Math.random() - 0.5) * 0.5, vy: -0.4 - Math.random() * 0.35,
+          rot: 0, vr: 0, s: 5 + audio.high * 4, life: 0.9,
+        });
+      }
+      kick();
+    } else if (skin === 'evangelion01') {
+      const [hq, hr] = pixelToHex(bx, by, 36);
+      hexCells.set(hexKey(hq, hr), { q: hq, r: hr, life: 1, coral: audio.low > 0.35 });
+      if (ripples.length < 12) {
+        ripples.push({ x: bx, y: by, r: 10, maxR: 96 + audio.low * 68, col: '#ff8c1a', oct: true, life: 0.95 });
+      }
+      kick();
+    } else if (skin === 'spiderMan') {
+      if (ripples.length < 10) {
+        ripples.push({ x: bx, y: by, r: 10, maxR: 64 + audio.low * 48, col: '#c41624', spideySense: true, life: 0.8 });
+      }
+      if (audio.low > 0.28) {
+        addSpideySplat(bx, by, 0.85 + audio.low * 0.4);
+      }
+      kick();
+    } else if (skin === 'helloKitty') {
+      if (petals.length < 32) {
+        const spCols = ['#ff2e88', '#ffd22b', '#38c4ff', '#ffffff'];
+        petals.push({
+          kind: 'sparkle', x: bx + (Math.random() - 0.5) * 54, y: by + (Math.random() - 0.5) * 40,
+          vx: (Math.random() - 0.5) * 0.65, vy: -0.55 - Math.random() * 0.5,
+          rot: Math.random() * Math.PI * 0.5, vr: 0.04,
+          s: 7 + audio.high * 6, col: spCols[Math.floor(Math.random() * spCols.length)], life: 1,
+        });
+      }
+      kick();
+    } else if (skin === 'iceCream') {
+      if (creamSmears.length < 48) {
+        const spCols = ['#ff4f9a', '#ffd23f', '#38d9a9', '#5cc8ff', '#a855f7'];
+        creamSmears.push({
+          x: bx + (Math.random() - 0.5) * 60, y: by + (Math.random() - 0.5) * 44,
+          vx: (Math.random() - 0.5) * 1.1, vy: -0.4 - Math.random() * 0.6,
+          rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.08,
+          len: 8 + Math.random() * 5, col: spCols[Math.floor(Math.random() * spCols.length)],
+          sprinkle: true, life: 1,
+        });
+      }
+      kick();
     }
   });
 
@@ -3772,7 +3822,7 @@ export function initCursorFX() {
     frameRectsDirty = true;
     kick();
   }).observe(document.body, { attributes: true, attributeFilter: ['data-plate', 'data-skin', 'data-interaction-fx', 'data-random-fx'] });
-  if (['dark', 'helloKitty', 'arizonaTea'].includes(skinId())) kick();
+  if (['dark', 'helloKitty', 'arizonaTea', 'spiderMan'].includes(skinId())) kick();
 }
 
 /** 3. Theme-Native Selection Lock-On Animation (strictly on frame rim & corner badge) */

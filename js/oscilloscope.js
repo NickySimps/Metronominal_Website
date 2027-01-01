@@ -24,8 +24,11 @@ const THEME_VISUALIZER_PALETTES = {
   pastel:     { colors: ["#7c3aed", "#db2777", "#0284c7"], isDark: false },
   colorblind: { colors: ["#0072B2", "#D55E00", "#009E73"], isDark: false },
   comicBook:  { colors: ["#d91e36", "#125cd8", "#141418"], isDark: false },
-  manga:      { colors: ["#141418", "#d41335", "#4b4b57"], isDark: false },
-  arizonaTea: { colors: ["#126e68", "#b82d62", "#9c6e11"], isDark: false },
+  manga:        { colors: ["#141418", "#d41335", "#4b4b57"], isDark: false },
+  arizonaTea:   { colors: ["#126e68", "#b82d62", "#9c6e11"], isDark: false },
+  nierAutomata: { colors: ["#454138", "#b84a39", "#78725e"], isDark: false },
+  evangelion01: { colors: ["#ff8c1a", "#7dff3b", "#b266ff"], isDark: true },
+  spiderMan:    { colors: ["#c41624", "#123c8a", "#e8f2ff"], isDark: false },
 };
 
 function colorWithAlpha(color, alpha) {
@@ -83,6 +86,9 @@ const Oscilloscope = {
     comicBook: "pulse",
     manga: "lissajous",
     arizonaTea: "ripple",
+    nierAutomata: "mirror",
+    evangelion01: "reactor",
+    spiderMan: "orbit",
   },
 
   init() {
@@ -1276,6 +1282,40 @@ const Oscilloscope = {
       g.addColorStop(1, "rgba(235, 198, 92, 0)");
       ctx.fillStyle = g;
       ctx.fillRect(px - sheenW, 0, sheenW * 2, height);
+    } else if (plate === "nierAutomata") {
+      // YoRHa tactical horizontal telemetry scan band sweeping vermilion-gold over active pixels
+      const bandH = Math.max(54, height * 0.12);
+      const g = ctx.createLinearGradient(0, py - bandH, 0, py + bandH);
+      g.addColorStop(0, "rgba(184, 74, 57, 0)");
+      g.addColorStop(0.5, `rgba(184, 74, 57, ${(0.86 * alpha).toFixed(3)})`);
+      g.addColorStop(1, "rgba(184, 74, 57, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, py - bandH, width, bandH * 2);
+    } else if (plate === "evangelion01") {
+      // NERV Unit-01 octagonal amber & acid-green AT-Field harmonic flash on active reactor pixels
+      const g = ctx.createRadialGradient(px, py, 0, px, py, radius * 1.05);
+      g.addColorStop(0, `rgba(255, 180, 64, ${(0.92 * alpha).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(125, 255, 59, ${(0.62 * alpha).toFixed(3)})`);
+      g.addColorStop(1, "rgba(125, 255, 59, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const ox = px + Math.cos(a) * radius * 0.96;
+        const oy = py + Math.sin(a) * radius * 0.96;
+        if (i === 0) ctx.moveTo(ox, oy);
+        else ctx.lineTo(ox, oy);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (plate === "spiderMan") {
+      // Skyscraper silk-silver specular glint & crimson spider-sense highlight on active orbital bands
+      const g = ctx.createRadialGradient(px, py, 0, px, py, radius * 0.95);
+      g.addColorStop(0, `rgba(245, 250, 255, ${(0.9 * alpha).toFixed(3)})`);
+      g.addColorStop(0.45, colorWithAlpha(col0, 0.72 * alpha));
+      g.addColorStop(1, colorWithAlpha(col1, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
     } else {
       // Random / Bauhaus sharp diamond geometric color-swap lens
       ctx.fillStyle = colorWithAlpha(col1, 0.84 * alpha);
@@ -1318,6 +1358,33 @@ const Oscilloscope = {
         ctx.beginPath();
         ctx.moveTo(0, cy);
         ctx.lineTo(width, cy);
+        ctx.stroke();
+      } else if (plate === "nierAutomata") {
+        ctx.strokeStyle = `rgba(184, 74, 57, ${(0.28 * alpha).toFixed(3)})`;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, py);
+        ctx.lineTo(width, py);
+        ctx.moveTo(px, py - 18);
+        ctx.lineTo(px, py + 18);
+        ctx.stroke();
+      } else if (plate === "evangelion01") {
+        ctx.strokeStyle = `rgba(255, 140, 26, ${(0.34 * alpha).toFixed(3)})`;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const ox = px + Math.cos(a) * radius * 0.62;
+          const oy = py + Math.sin(a) * radius * 0.62;
+          if (i === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      } else if (plate === "spiderMan") {
+        ctx.strokeStyle = `rgba(232, 242, 255, ${(0.3 * alpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
         ctx.stroke();
       } else if (plate === "random") {
         ctx.strokeStyle = colorWithAlpha(col2, 0.2 * alpha);

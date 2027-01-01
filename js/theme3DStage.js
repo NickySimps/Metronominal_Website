@@ -178,6 +178,52 @@ void main() {
       vec3 bCol = mod(i, 2.0) < 0.5 ? uFillCol : uRimCol;
       col = mix(col, bCol, smoothstep(0.15, 0.04, d) * 0.28);
     }
+  } else if (tid == 4.0) {
+    // Automata (YoRHa): Bunker hexagonal horizon rings + tactical horizon crosshair
+    vec2 ap = p - vec2(-camShift.x * 0.35, horizon + 0.14);
+    float aa = atan(ap.y, ap.x);
+    float hex = cos(floor(0.5 + aa / 1.0472) * 1.0472 - aa) * length(ap);
+    float hRing = smoothstep(0.013, 0.0, abs(hex - 0.28)) + smoothstep(0.009, 0.0, abs(hex - 0.42)) * 0.72;
+    float crossHair = (smoothstep(0.005, 0.0, abs(ap.y)) + smoothstep(0.005, 0.0, abs(ap.x))) * smoothstep(0.58, 0.05, length(ap));
+    col = mix(col, vec3(0.72, 0.29, 0.22), clamp((hRing * 0.78 + crossHair * 0.34) * (0.85 + uAudio * 0.5), 0.0, 0.85));
+  } else if (tid == 9.0) {
+    // Gundam: Orbital colony hangar bay rib arches + RX-78 blue/red perimeter beacons
+    float archR = length(p - vec2(-camShift.x * 0.3, horizon - 0.05));
+    float ribs = smoothstep(0.014, 0.0, abs(fract(archR * 5.2) - 0.5) - 0.02) * step(horizon, p.y);
+    col = mix(col, vec3(0.0, 0.32, 0.64), ribs * 0.24);
+    float sideBeacon = smoothstep(0.60, 0.88, abs(p.x));
+    col += mix(vec3(0.0, 0.38, 0.82), vec3(0.86, 0.10, 0.16), step(0.0, p.x)) * sideBeacon * 0.18;
+  } else if (tid == 10.0) {
+    // Hi-Vis: Crisp industrial hazard chevron horizon strip
+    float strip = step(horizon, p.y) * step(p.y, horizon + 0.065);
+    float chev = step(0.5, fract((p.x + camShift.x * 0.4) * 9.0 + (p.y - horizon) * 14.0));
+    col = mix(col, vec3(0.94, 1.0, 0.0), strip * chev * (0.48 + uLow * 0.35));
+  } else if (tid == 11.0) {
+    // Tuxedo: Art-Deco champagne-gold sunburst fan arches on the horizon
+    vec2 tp = p - vec2(-camShift.x * 0.35, horizon);
+    float tr = length(tp);
+    float tang = atan(max(0.0, tp.y), tp.x);
+    float rays = smoothstep(0.18, 0.0, abs(fract(tang * 5.093) - 0.5)) * smoothstep(0.58, 0.08, tr) * step(horizon, p.y);
+    float arch = smoothstep(0.008, 0.0, abs(tr - 0.26)) * step(horizon, p.y);
+    col += vec3(0.88, 0.72, 0.30) * (rays * 0.26 + arch * 0.42);
+  } else if (tid == 14.0 || tid == 15.0) {
+    // Comic Book / Manga: Classic dynamic radial action focus speedlines!
+    vec2 mp = p - vec2(-camShift.x * 0.4, horizon + 0.14);
+    float mr = length(mp);
+    float mang = atan(mp.y, mp.x);
+    float spokes = smoothstep(0.06, 0.0, abs(fract(mang * 7.639 + sin(floor(mang * 12.0)) * 0.12) - 0.5));
+    float outer = smoothstep(0.26, 0.62, mr);
+    vec3 inkCol = tid == 14.0 ? vec3(0.86, 0.14, 0.26) : vec3(0.08, 0.08, 0.10);
+    col = mix(col, inkCol, spokes * outer * (0.22 + uAudio * 0.24));
+  } else if (tid == 16.0) {
+    // AriZona: Warm sakura rising sun orb + gold rim glow
+    float ar = length(p - vec2(-camShift.x * 0.35, horizon + 0.18));
+    col = mix(col, vec3(0.98, 0.62, 0.76), smoothstep(0.18, 0.14, ar) * 0.62);
+    col += vec3(0.92, 0.76, 0.28) * exp(-ar * 5.0) * 0.24;
+  } else if (tid == 0.0) {
+    // Pistachio: Soft warm sunlit canopy horizon glow
+    float pr = length(p - vec2(-camShift.x * 0.3, horizon + 0.22));
+    col += vec3(1.0, 0.94, 0.68) * exp(-pr * 3.4) * 0.28;
   }
 
   // --- RAY-PROJECTED INFINITE 3D PERSPECTIVE FLOOR ---
@@ -203,6 +249,12 @@ void main() {
       vec2 g = abs(fract(vec2(x, z) * 0.95) - 0.5);
       float line = smoothstep(0.08, 0.02, min(g.x, g.y));
       fl = mix(fl, uGridCol, line * 0.68);
+    } else if (tid == 11.0) {
+      // Tuxedo: Polished Art-Deco marble checkerboard floor with gold inlays
+      float chk = mod(floor(x * 0.75) + floor(z * 0.75), 2.0);
+      fl = mix(vec3(0.07, 0.07, 0.10), vec3(0.32, 0.30, 0.31), chk);
+      vec2 g = abs(fract(vec2(x, z) * 0.75) - 0.5);
+      fl = mix(fl, uGridCol, smoothstep(0.04, 0.0, min(g.x, g.y)) * 0.72);
     } else {
       // Perspective grid / hex / deck lines
       float scale = tid == 1.0 ? 1.15 : 0.95;
@@ -596,6 +648,8 @@ let targetNy = 0.34;
 let gyroActive = false;
 let dirtyFrames = 0;
 let openOverlayCached = false;
+let cachedRandPal = null;
+let contextListenersBound = false;
 
 const reducedMotionMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const forcedColorsMq = typeof matchMedia === 'function' ? matchMedia('(forced-colors: active)') : null;
@@ -663,11 +717,36 @@ function readThemePaletteRgb() {
   };
 }
 
+function bindContextRecovery() {
+  if (contextListenersBound) return;
+  contextListenersBound = true;
+  const attach = (canvas, kind) => {
+    if (!canvas) return;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      stopLoop();
+      if (kind === 'world') { wgl = null; worldProg = null; worldVao = null; }
+      else { bgl = null; beatProg = null; flairProg = null; beatMeshes = {}; instBuf = null; flairVao = null; flairBuf = null; }
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      webglFailed = false;
+      if (depthPct > 0 && !isSuppressed() && initWebGL2()) {
+        structureDirty = true;
+        layoutDirty = true;
+        applyDepthCSS();
+        wake(20);
+      }
+    });
+  };
+  attach(worldCanvas, 'world');
+  attach(beatCanvas, 'beat');
+}
+
 function initWebGL2() {
   if (wgl && bgl) return true;
   if (webglFailed) return false;
   try {
-    // 1. World Backdrop Canvas (z-index: 2)
+    // 1. World Backdrop Canvas (z-index: 1)
     worldCanvas = document.getElementById('theme-3d-stage-canvas');
     if (!worldCanvas) {
       worldCanvas = document.createElement('canvas');
@@ -685,7 +764,7 @@ function initWebGL2() {
       wLoc[u] = wgl.getUniformLocation(worldProg, u);
     }
 
-    // 2. In-Track Instanced 3D Beats & Flair Canvas (z-index: 4, pointer-events: none)
+    // 2. In-Track Instanced 3D Beats & Flair Canvas (z-index: 6, pointer-events: none)
     beatCanvas = document.getElementById('theme-3d-beat-canvas');
     if (!beatCanvas) {
       beatCanvas = document.createElement('canvas');
@@ -754,6 +833,7 @@ function initWebGL2() {
     bgl.vertexAttribDivisor(1, 1);
     bgl.bindVertexArray(null);
 
+    bindContextRecovery();
     resizeCanvases();
     return true;
   } catch (err) {
@@ -795,26 +875,29 @@ function getScrollOffsets() {
   return { sx, sy };
 }
 
-/** Measure DOM beat positions ONLY on layout/structure changes (NEVER inside rAF!) */
-function refreshCachedLayout() {
-  layoutDirty = false;
-  const { sx, sy } = getScrollOffsets();
-
-  // Cache sticky header scissor line
+/** Lightweight check of the 3 sticky top bars ONLY (safe to call on scroll!) */
+function updateClipTop() {
   let clipTop = 0;
   for (const id of ['sticky-mobile-controls', 'sticky-edit-filter-bar', 'mt-workspace-bar']) {
     const el = document.getElementById(id);
     if (!el || el.hidden) continue;
     const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
     if (cs.position === 'fixed' || cs.position === 'sticky') {
       const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.top >= -4 && r.bottom < window.innerHeight * 0.45) {
+      if (r.height > 0 && r.top >= -4 && r.bottom < window.innerHeight * 0.48) {
         clipTop = Math.max(clipTop, Math.ceil(r.bottom));
       }
     }
   }
   cachedClipTop = clipTop;
+}
+
+/** Measure DOM beat positions ONLY on layout/structure changes (NEVER inside rAF!) */
+function refreshCachedLayout() {
+  layoutDirty = false;
+  const { sx, sy } = getScrollOffsets();
+  updateClipTop();
 
   for (let i = 0; i < cachedBeats.length; i++) {
     const b = cachedBeats[i];
@@ -842,6 +925,7 @@ export function sync3DBeatBlocks(force = false) {
 
   const tracks = AppState.getTracks?.() || [];
   const pal = readThemePaletteRgb();
+  cachedRandPal = pal;
   const cycle = [pal.main, pal.accent, pal.alt1, pal.alt2, pal.highlight];
   const anySolo = tracks.some((t) => t.solo);
 
@@ -860,6 +944,7 @@ export function sync3DBeatBlocks(force = false) {
       const rests = new Set(bar.rests || []);
       const velocities = bar.velocities || {};
       const slices = bar.beatSlices || {};
+      const beatSounds = bar.beatSounds || {};
 
       for (const slot of slots) {
         const beatIdx = slot.index;
@@ -870,10 +955,12 @@ export function sync3DBeatBlocks(force = false) {
         const vel = velocities[beatIdx] ?? (slot.mainBeat ? 0.9 : 0.65);
         const isAccent = !isRest && vel >= 0.95;
         const sliceCount = Number(slices[beatIdx]) || 1;
+        const hasCustomSound = !isRest && Boolean(beatSounds[beatIdx]);
 
         let rgb;
         if (effMuted) rgb = [0.34, 0.36, 0.42];
         else if (isRest) rgb = [pal.bg[0] * 0.5 + 0.25, pal.bg[1] * 0.5 + 0.25, pal.bg[2] * 0.5 + 0.28];
+        else if (hasCustomSound) rgb = pal.alt2;
         else if (isAccent) rgb = pal.accent;
         else if (slot.mainBeat) rgb = tCol;
         else rgb = [tCol[0] * 0.58 + pal.highlight[0] * 0.42, tCol[1] * 0.58 + pal.highlight[1] * 0.42, tCol[2] * 0.58 + pal.highlight[2] * 0.42];
@@ -899,8 +986,17 @@ export function sync3DBeatBlocks(force = false) {
 
 function checkOverlayVisible() {
   openOverlayCached = Boolean(
-    document.querySelector('.modal[style*="display: flex"], .modal[style*="display: block"], #theme-menu:not([hidden]), .subdivision-options-container.visible')
+    document.querySelector(
+      '.modal[style*="display: flex"], .modal[style*="display: block"], '
+      + '#theme-menu:not([hidden]), #visualizer-mode-menu:not([hidden]), '
+      + '.subdivision-options-container.visible, '
+      + '#mt-minimap-drawer:not([hidden]), .mt-minimap-drawer.is-open, '
+      + '#su-mini-fx-popover:not([hidden]), #su-bar-tempo-popover:not([hidden]), '
+      + '#ux-slice-picker:not([hidden]), .beat-precision-preview'
+    )
   );
+  // Restore underlying CSS 3D beat faces whenever the WebGL beat overlay yields to an open menu/modal
+  document.body?.classList.toggle('theme-3d-overlay-open', openOverlayCached);
 }
 
 function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
@@ -941,6 +1037,7 @@ function applyDepthCSS() {
   if (norm <= 0) {
     root.style.setProperty('--d3-card-rx', '0deg');
     root.style.setProperty('--d3-card-ry', '0deg');
+    document.body?.classList.remove('theme-3d-overlay-open');
   }
 
   const show = norm > 0 && !webglFailed;
@@ -950,7 +1047,7 @@ function applyDepthCSS() {
   }
   if (beatCanvas) {
     beatCanvas.style.display = show ? 'block' : 'none';
-    beatCanvas.style.opacity = show ? String(Math.min(1, 0.25 + norm * 0.75)) : '0';
+    beatCanvas.style.opacity = show ? '1' : '0';
   }
 }
 
@@ -1012,7 +1109,7 @@ function renderLoop(now) {
   phaseSec += dt * (audio.isPlaying ? (1 + realEnergy * 1.4) : 0.28);
   const prof = getProfile(activeTheme);
   const isRand = activeTheme === 'random';
-  const randPal = isRand ? readThemePaletteRgb() : null;
+  const randPal = isRand ? (cachedRandPal || (cachedRandPal = readThemePaletteRgb())) : null;
 
   // === DRAW CALL #1: Full-Screen Procedural 3D World Backdrop ===
   if (wgl && worldProg) {
@@ -1221,8 +1318,13 @@ function bindGlobalListeners() {
     if (depthPct > 0) wake(12);
   }, { passive: true });
 
-  // Scrolling does ZERO DOM reads — just wakes 1-2 frames for pure O(1) float subtraction!
-  const onScroll = () => { if (depthPct > 0 && !isSuppressed()) wake(6); };
+  // Scrolling updates only the 3 sticky top-bar clip bounds (zero beat layout reads!)
+  const onScroll = () => {
+    if (depthPct > 0 && !isSuppressed()) {
+      updateClipTop();
+      wake(6);
+    }
+  };
   window.addEventListener('scroll', onScroll, { passive: true });
   document.querySelector('.main-container')?.addEventListener('scroll', onScroll, { passive: true });
 
@@ -1258,6 +1360,7 @@ function bindGlobalListeners() {
 
   document.addEventListener('themeapplied', (e) => {
     activeTheme = e.detail?.themeName || AppState.getCurrentTheme?.() || 'default';
+    cachedRandPal = readThemePaletteRgb();
     applyDepthCSS();
     if (depthPct > 0 && !isSuppressed()) {
       structureDirty = true;
@@ -1287,8 +1390,17 @@ function bindGlobalListeners() {
     });
     mo.observe(tracksRoot, { childList: true, subtree: true });
   }
+  if (tracksRoot && typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      if (depthPct > 0 && !isSuppressed()) { layoutDirty = true; wake(8); }
+    });
+    ro.observe(tracksRoot);
+  }
+  document.addEventListener('toggle', () => {
+    if (depthPct > 0 && !isSuppressed()) { layoutDirty = true; wake(10); }
+  }, true);
 
-  document.addEventListener('click', () => {
+  const scheduleOverlaySync = () => {
     if (depthPct > 0) {
       requestAnimationFrame(() => {
         checkOverlayVisible();
@@ -1296,6 +1408,12 @@ function bindGlobalListeners() {
         wake(8);
       });
     }
+  };
+  document.addEventListener('click', scheduleOverlaySync, true);
+  document.addEventListener('pointerup', scheduleOverlaySync, true);
+  document.addEventListener('contextmenu', scheduleOverlaySync, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') scheduleOverlaySync();
   }, true);
 
   visualBus.subscribePointer(() => {
