@@ -547,7 +547,7 @@ function initTrackStatusBar() {
   });
 
   document.addEventListener('click', () => requestAnimationFrame(syncStatusBar));
-  document.addEventListener('editmodechanged', () => requestAnimationFrame(syncStatusBar));
+  document.addEventListener('editmodechanged', syncStatusBar);
   AppState.subscribeMusicalMutations?.(() => requestAnimationFrame(syncStatusBar));
   syncStatusBar();
 }

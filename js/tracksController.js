@@ -1150,6 +1150,7 @@ const TrackController = {
         const soundType = trigger.classList.contains("main-beat-sound-select") ? "mainBeatSound" : "subdivisionSound";
         openSoundPicker(parseInt(trackElement.dataset.containerIndex, 10), soundType);
     } else if (target.matches(".sound-label") || target.closest(".sound-label")) {
+        if (Date.now() < (window.__suSuppressSoundModalUntil || 0)) return;
         const soundLabel = target.closest(".sound-label");
         const isMain = soundLabel.classList.contains("main-sound-label");
         const soundType = isMain ? "mainBeatSound" : "subdivisionSound";
@@ -1312,30 +1313,10 @@ const TrackController = {
   },
 
   /**
-   * Handles mousedown events, specifically for opening the sound settings modal.
-
+   * Sound labels open SoundSettingsModal on click (handleTrackClicks) so desktop & mobile
+   * long-presses on ✎ Main / ✎ Sub cleanly open the inline Quick FX popover without conflict.
    */
-  handleMouseDown: (event) => {
-    if (event.button !== 0) return;
-    if (Date.now() < (window.__suSuppressSoundModalUntil || 0)) return;
-    // Skip synthetic touch mousedown so mobile touch long-press can open Quick FX
-    // cleanly; ordinary touch taps still open SoundSettingsModal via handleTrackClicks.
-    if (event.sourceCapabilities?.firesTouchEvents) return;
-    // Resolve from the nearest label so clicks landing on padding still count.
-    const target = event.target.closest?.(".sound-label");
-    if (target) {
-      const trackElement = target.closest(".track");
-      if (trackElement) {
-        const containerIndex = parseInt(
-          trackElement.dataset.containerIndex,
-          10
-        );
-        const isMainSound = target.classList.contains("main-sound-label");
-        const soundType = isMainSound ? "mainBeatSound" : "subdivisionSound";
-        SoundSettingsModal.show(containerIndex, soundType);
-      }
-    }
-  },
+  handleMouseDown: () => {},
 
   /**
    * Handles mouseup events to clear any long-press timers.

@@ -627,6 +627,8 @@ function initInlineMiniFxPopover() {
   };
   document.addEventListener('click', (e) => {
     if (Date.now() < suppressLabelClickUntil && e.target?.closest?.('.main-sound-label, .sub-sound-label')) {
+      suppressLabelClickUntil = 0;
+      window.__suSuppressSoundModalUntil = 0;
       e.preventDefault();
       e.stopImmediatePropagation();
     }

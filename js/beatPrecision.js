@@ -420,8 +420,13 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     }
     if (p.phase === 'slicepicker') return;
     if (p.phase === 'picker') {
-      const option = BarDisplayController.moveSubdivisionGesture(event.clientX, event.clientY);
-      if (option) p.pickerVisited = true;
+      // Only treat pointer movement as a deliberate hold-and-drag selection once the user
+      // actually moves >= 16px from the hold origin; tiny 1-8px thumb jitter while holding
+      // must NOT auto-commit whichever option popped up underneath a resting thumb on mobile!
+      if (Math.hypot(event.clientX - p.startX, event.clientY - p.startY) >= 16) {
+        const option = BarDisplayController.moveSubdivisionGesture(event.clientX, event.clientY);
+        if (option) p.pickerVisited = true;
+      }
       // A stationary hold owns this entire contact, including source/padding
       // crossed en route to an option. Only release/cancel can leave the picker.
       return;

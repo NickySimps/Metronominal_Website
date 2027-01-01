@@ -6114,11 +6114,10 @@ body.theme-3d-active .volume-controls-container .volume-label {
   contain: style;
 }
 
-.modal[hidden],
-#theme-menu[hidden],
 #rehearsal-tools-panel:not([open]) > :not(summary),
 #personal-monitoring:not([open]) > :not(summary) {
-  content-visibility: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
 }
 
 body.theme-3d-active .track,

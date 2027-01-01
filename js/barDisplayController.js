@@ -670,9 +670,22 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
                 }
             });
 
+            // Require a fresh pointerdown on an option (or keyboard Enter/Space with detail === 0)
+            // so lifting the finger that opened the menu on mobile never triggers a phantom synthetic
+            // click on whichever subdivision option popped up underneath the resting finger!
+            element.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                element.dataset.clickArmed = '1';
+            });
+
             // Handle click for selection (works for tap, mouse click, and keyboard Enter/Space)
             element.addEventListener('click', async (e) => {
                 e.stopPropagation();
+                if (gesture && e.detail !== 0 && element.dataset.clickArmed !== '1') {
+                    e.preventDefault();
+                    return;
+                }
+                delete element.dataset.clickArmed;
                 if (subdivisionSelectionInProgress) return;
                 subdivisionSelectionInProgress = true;
                 await selectSubdivisionOption(element);

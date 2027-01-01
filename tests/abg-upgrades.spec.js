@@ -2025,4 +2025,180 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       }
     }
   });
+
+  test('all beat edit functions and all long-press functions work in 3D mode (desktop & mobile)', async ({ page, browser }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('.beat-square').first()).toBeVisible();
+
+    // Enable 100% 3D mode
+    await page.locator('#theme-menu-toggle').click();
+    await page.evaluate(() => {
+      const s = document.getElementById('theme-3d-depth-slider');
+      if (s) {
+        s.value = '100';
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('body')).toHaveClass(/theme-3d-active/);
+
+    const tapBeat = async (idx) => {
+      const box = await page.locator(`.bar-visual .beat-square[data-beat-index="${idx}"]`).first().boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(65);
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+    };
+
+    // 1. Rest tap + drag-to-paint
+    await page.locator('#sticky-edit-filter-bar .rest-button').click();
+    await tapBeat(1);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="1"]').first()).toHaveClass(/rested/);
+    const rb2 = await page.locator('.bar-visual .beat-square[data-beat-index="2"]').first().boundingBox();
+    const rb3 = await page.locator('.bar-visual .beat-square[data-beat-index="3"]').first().boundingBox();
+    await page.mouse.move(rb2.x + rb2.width / 2, rb2.y + rb2.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(rb3.x + rb3.width / 2, rb3.y + rb3.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="2"]').first()).toHaveClass(/rested/);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="3"]').first()).toHaveClass(/rested/);
+    await page.locator('.track .track-reset-btn').first().click();
+
+    // 2. Accent tap cycle (Normal -> Accent -> Ghost -> Normal) + drag-to-paint
+    await page.locator('#sticky-edit-filter-bar .accent-button').click();
+    await tapBeat(1);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="1"]').first()).toHaveClass(/accent-note/);
+    await tapBeat(1);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="1"]').first()).toHaveClass(/ghost-note/);
+    await tapBeat(1);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="1"]').first()).not.toHaveClass(/accent-note|ghost-note/);
+    const ab2 = await page.locator('.bar-visual .beat-square[data-beat-index="2"]').first().boundingBox();
+    const ab3 = await page.locator('.bar-visual .beat-square[data-beat-index="3"]').first().boundingBox();
+    await page.mouse.move(ab2.x + ab2.width / 2, ab2.y + ab2.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(ab3.x + ab3.width / 2, ab3.y + ab3.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="2"]').first()).toHaveClass(/accent-note/);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="3"]').first()).toHaveClass(/accent-note/);
+
+    // 3. Slice tap cycle + long-press quick-picker
+    await page.locator('#sticky-edit-filter-bar .slice-btn').click();
+    await tapBeat(0);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="0"]').first()).toHaveAttribute('data-slice-count', '2');
+    await tapBeat(0);
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="0"]').first()).toHaveAttribute('data-slice-count', '3');
+    const sb1 = await page.locator('.bar-visual .beat-square[data-beat-index="1"]').first().boundingBox();
+    await page.mouse.move(sb1.x + sb1.width / 2, sb1.y + sb1.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(470);
+    await page.mouse.up();
+    await expect(page.locator('#ux-slice-picker')).toBeVisible();
+    await page.locator('#ux-slice-picker .ux-slice-opt[data-slice-val="8"]').click();
+    await expect(page.locator('.bar-visual .beat-square[data-beat-index="1"]').first()).toHaveAttribute('data-slice-count', '8');
+
+    // 4. Beat Sound Edit tap -> opens sound settings modal
+    await page.locator('#sticky-edit-filter-bar .beat-edit-btn').click();
+    await tapBeat(2);
+    await expect(page.locator('#sound-settings-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('#sticky-edit-filter-bar .beat-edit-btn').click();
+
+    // 5. Measure Bar long-press -> stays open on release & applies subdivision
+    const mb2 = await page.locator('.bar-visual .beat-square[data-beat-index="2"]').first().boundingBox();
+    await page.mouse.move(mb2.x + mb2.width / 2, mb2.y + mb2.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(470);
+    await page.mouse.up();
+    await expect(page.locator('.subdivision-options-container.visible').first()).toBeVisible();
+    await page.locator('.subdivision-option[data-value="2"]').first().click();
+    await expect(page.locator('.bar-beat-indicator').first()).toHaveText('4┃2');
+
+    // 6. ✎ Main long-press opens Mini FX popover without opening Sound Settings modal; short click opens Sound Settings modal
+    const mainBox = await page.locator('.track .main-sound-label').first().boundingBox();
+    await page.mouse.move(mainBox.x + mainBox.width / 2, mainBox.y + mainBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(490);
+    await page.mouse.up();
+    await expect(page.locator('#su-mini-fx-popover')).toBeVisible();
+    await expect(page.locator('#sound-settings-modal')).not.toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('.track .main-sound-label').first().click();
+    await expect(page.locator('#sound-settings-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 7. Slider label long-press resets slider; Visualizer long-press opens mode menu with 0px scroll; Reset long-press opens modal
+    await page.evaluate(() => {
+      const s = document.querySelector('.track .track-pitch-slider');
+      if (s) { s.value = '8'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    const pitchBox = await page.locator('.track .track-slider-label').first().boundingBox();
+    await page.mouse.move(pitchBox.x + pitchBox.width / 2, pitchBox.y + pitchBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(520);
+    await page.mouse.up();
+    await expect(page.locator('.track .track-pitch-slider').first()).toHaveValue('0');
+
+    const y0 = await page.evaluate(() => window.scrollY);
+    const visBox = await page.locator('#visualizer-mode-btn').boundingBox();
+    await page.mouse.move(visBox.x + visBox.width / 2, visBox.y + visBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(540);
+    await page.mouse.up();
+    await expect(page.locator('#visualizer-mode-menu')).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(y0);
+    await page.keyboard.press('Escape');
+
+    const rstBox = await page.locator('.track .track-reset-btn').first().boundingBox();
+    await page.mouse.move(rstBox.x + rstBox.width / 2, rstBox.y + rstBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(560);
+    await page.mouse.up();
+    await expect(page.locator('#track-action-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 8. Mobile 3D touch verification (real CDP touch hold on Measure Bar & ✎ Main)
+    const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const mPage = await mCtx.newPage();
+    const cdp = await mCtx.newCDPSession(mPage);
+    await mPage.goto('/', { waitUntil: 'networkidle' });
+    await mPage.locator('#theme-menu-toggle').click();
+    await mPage.evaluate(() => {
+      const s = document.getElementById('theme-3d-depth-slider');
+      if (s) { s.value = '100'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
+      document.getElementById('theme-menu-toggle')?.click();
+    });
+    await mPage.evaluate(() => document.querySelector('.bar-visual')?.scrollIntoView({ block: 'center' }));
+    await mPage.waitForTimeout(250);
+
+    const touchHold = async (x, y, holdMs = 500) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, radiusX: 12, radiusY: 12, id: 1 }] });
+      await mPage.waitForTimeout(Math.floor(holdMs / 2));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 4, y: y + 3, radiusX: 15, radiusY: 15, id: 1 }] });
+      await mPage.waitForTimeout(Math.ceil(holdMs / 2));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await mPage.waitForTimeout(180);
+    };
+
+    const mb3 = await mPage.locator('.bar-visual .beat-square[data-beat-index="3"]').first().boundingBox();
+    await touchHold(mb3.x + mb3.width / 2, mb3.y + mb3.height / 2, 500);
+    await expect(mPage.locator('.subdivision-options-container.visible').first()).toBeVisible();
+    await mPage.locator('.subdivision-option[data-value="2"]').first().tap();
+    await expect(mPage.locator('.bar-beat-indicator').first()).toHaveText('4┃2');
+
+    await mPage.evaluate(() => document.querySelector('.track .main-sound-label')?.scrollIntoView({ block: 'center' }));
+    await mPage.waitForTimeout(200);
+    const mMain = await mPage.locator('.track .main-sound-label').first().boundingBox();
+    await touchHold(mMain.x + mMain.width / 2, mMain.y + mMain.height / 2, 500);
+    await expect(mPage.locator('#su-mini-fx-popover')).toBeVisible();
+    await expect(mPage.locator('#sound-settings-modal')).not.toBeVisible();
+    await mCtx.close();
+
+    expect(pageErrors).toEqual([]);
+  });
 });
