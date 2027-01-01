@@ -1,27 +1,24 @@
 /**
  * theme3DStage.js
- * Ultra-Fast Raw WebGL2 Instanced 3D World + In-Track 3D Beat Engine (v264):
- *  - ZERO external dependencies (no ~650KB Three.js import — 100% offline, instant startup!).
- *  - Total GPU work: ONLY 2–3 draw calls per frame regardless of track/bar/beat count:
- *      1. Full-screen procedural 3D World fragment shader (18 bespoke theme worlds & lighting rigs).
- *      2. Single gl.drawElementsInstanced() call for ALL in-track 3D beats, sliced multi-blades,
- *         3-layer ice-cream sandwiches, hex pistons, candy cushions, and cel-inked blocks!
- *      3. Single gl.drawArraysInstanced() call for theme flair bursts & 3D playhead scanners (only when active).
- *  - ZERO getBoundingClientRect() during animation frames: page-space beat rects are cached on
- *    layout/structure changes and scrolled via pure O(1) float subtraction (zero forced reflow!).
- *  - ZERO per-frame CSS box-shadow repaints: CSS extrusion walls stay GPU-cached; interactive
- *    deck tilt drives strictly GPU-composited transform properties.
- *  - Zero GPU/CPU overhead at 0% (Off) and zero fake audio bounce when silent.
+ * Zero-Lag Hybrid 3D Scene Engine (v270):
+ *  - Layer 1 (1 draw call, raw WebGL2): Full-screen procedural 3D World Backdrop
+ *    (#theme-3d-stage-canvas at z-index: 1) with 18 bespoke theme worlds, moving spotlights,
+ *    horizon landmarks, perspective floors, and automatic WebGL2 context-loss recovery.
+ *  - Layer 2 (ZERO scroll/tilt lag — 100% Native GPU Compositor preserve-3d):
+ *    True 5-face 3D extruded beat cuboids (.d3-beat-walls: bottom, top, left, right walls,
+ *    cursor-tracked directional specular glaze, and theme-specific 3D hit flair bursts)
+ *    mounted DIRECTLY inside each .beat-square child of .bar-visual!
+ *    Because they share the exact same GPU compositor layer and perspective matrix as .track
+ *    and .bar-visual, they are physically impossible to lag or detach during 120Hz scrolling,
+ *    touch flings, 3D deck tilt, track folding, FLIP drag-reorder, or modal/menu overlays.
+ *  - Zero external dependencies, zero GPU/CPU overhead at 0% (Off), and zero fake audio bounce.
  */
 
 import AppState from './appState.js';
 import visualBus from './visualBus.js';
-import { getVisualBeatSlots } from './beatTiming.js';
 
 const STORAGE_KEY = 'metronominal3DDepth';
 const LOCK_STORAGE_KEY = 'metronominal3DLockTilt';
-const MAX_INSTANCES = 512;
-const MAX_FLAIRS = 32;
 
 const PRESETS = [
   { val: 0, label: 'Off' },
@@ -30,30 +27,30 @@ const PRESETS = [
   { val: 100, label: 'Full 3D' },
 ];
 
-// Theme IDs mapped directly to GPU shader uniform uThemeId + lighting/flair/shape profiles
+// Theme IDs mapped directly to GPU shader uniform uTheme + lighting & flair profiles
 const THEME_PROFILES = {
-  default:      { id: 0,  shape: 0, style: 0, flair: 0, key: [1.00, 0.95, 0.80], fill: [0.13, 0.77, 0.37], rim: [0.96, 0.62, 0.04], skyTop: [0.76, 0.95, 0.82], skyBot: [0.92, 0.99, 0.93], floor: [0.46, 0.34, 0.21], grid: [0.10, 0.62, 0.26], spec: 0.45, rough: 28 },
-  synthwave:    { id: 1,  shape: 0, style: 1, flair: 1, key: [1.00, 0.38, 0.90], fill: [0.00, 0.96, 1.00], rim: [1.00, 0.16, 0.83], skyTop: [0.04, 0.01, 0.12], skyBot: [0.18, 0.03, 0.32], floor: [0.05, 0.01, 0.14], grid: [0.00, 0.96, 1.00], spec: 0.95, rough: 64 },
-  evangelion01: { id: 2,  shape: 1, style: 1, flair: 2, key: [1.00, 0.62, 0.18], fill: [0.55, 1.00, 0.16], rim: [1.00, 0.42, 0.00], skyTop: [0.06, 0.04, 0.13], skyBot: [0.15, 0.08, 0.26], floor: [0.09, 0.07, 0.15], grid: [1.00, 0.54, 0.12], spec: 0.85, rough: 48 },
-  spiderMan:    { id: 3,  shape: 0, style: 4, flair: 3, key: [1.00, 0.88, 0.64], fill: [0.16, 0.48, 1.00], rim: [0.92, 0.12, 0.18], skyTop: [0.03, 0.08, 0.20], skyBot: [0.09, 0.20, 0.42], floor: [0.04, 0.10, 0.22], grid: [0.40, 0.72, 1.00], spec: 1.00, rough: 80 },
-  nierAutomata: { id: 4,  shape: 0, style: 0, flair: 0, key: [1.00, 0.97, 0.90], fill: [0.78, 0.72, 0.54], rim: [0.85, 0.70, 0.32], skyTop: [0.79, 0.76, 0.68], skyBot: [0.88, 0.86, 0.78], floor: [0.72, 0.69, 0.60], grid: [0.34, 0.32, 0.27], spec: 0.40, rough: 26 },
-  iceCream:     { id: 5,  shape: 0, style: 2, flair: 4, key: [1.00, 0.94, 0.84], fill: [1.00, 0.58, 0.78], rim: [0.48, 0.92, 0.82], skyTop: [0.98, 0.89, 0.80], skyBot: [0.96, 0.85, 0.74], floor: [0.88, 0.72, 0.50], grid: [0.68, 0.44, 0.20], spec: 0.38, rough: 22 },
-  helloKitty:   { id: 6,  shape: 2, style: 4, flair: 4, key: [1.00, 0.96, 0.98], fill: [1.00, 0.42, 0.66], rim: [0.45, 0.78, 1.00], skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], spec: 0.82, rough: 56 },
-  beach:        { id: 7,  shape: 0, style: 0, flair: 0, key: [1.00, 0.84, 0.50], fill: [0.06, 0.76, 0.86], rim: [1.00, 0.52, 0.32], skyTop: [0.56, 0.85, 0.98], skyBot: [0.99, 0.88, 0.66], floor: [0.05, 0.58, 0.74], grid: [0.45, 0.92, 0.98], spec: 0.92, rough: 68 },
-  dark:         { id: 8,  shape: 0, style: 1, flair: 4, key: [0.86, 0.94, 1.00], fill: [0.36, 0.66, 1.00], rim: [0.99, 0.88, 0.28], skyTop: [0.02, 0.04, 0.09], skyBot: [0.05, 0.09, 0.20], floor: [0.03, 0.05, 0.11], grid: [0.48, 0.76, 1.00], spec: 0.88, rough: 64 },
-  gundam:       { id: 9,  shape: 0, style: 1, flair: 1, key: [1.00, 1.00, 1.00], fill: [0.00, 0.40, 0.82], rim: [0.92, 0.10, 0.15], skyTop: [0.82, 0.86, 0.91], skyBot: [0.92, 0.94, 0.97], floor: [0.76, 0.80, 0.85], grid: [0.00, 0.36, 0.72], spec: 0.85, rough: 54 },
-  hiVis:        { id: 10, shape: 0, style: 1, flair: 2, key: [0.98, 1.00, 0.42], fill: [0.00, 1.00, 0.40], rim: [0.00, 1.00, 1.00], skyTop: [0.04, 0.05, 0.04], skyBot: [0.09, 0.11, 0.06], floor: [0.05, 0.06, 0.05], grid: [0.94, 1.00, 0.00], spec: 0.85, rough: 52 },
-  tuxedo:       { id: 11, shape: 0, style: 4, flair: 4, key: [1.00, 0.91, 0.68], fill: [0.83, 0.69, 0.22], rim: [0.78, 0.12, 0.15], skyTop: [0.88, 0.86, 0.82], skyBot: [0.95, 0.94, 0.90], floor: [0.14, 0.14, 0.17], grid: [0.83, 0.69, 0.22], spec: 0.95, rough: 76 },
-  pastel:       { id: 12, shape: 2, style: 4, flair: 4, key: [1.00, 0.96, 1.00], fill: [0.76, 0.54, 0.98], rim: [0.24, 0.75, 0.98], skyTop: [0.94, 0.90, 1.00], skyBot: [0.99, 0.94, 0.98], floor: [0.92, 0.88, 0.98], grid: [0.72, 0.52, 0.94], spec: 0.55, rough: 34 },
-  colorblind:   { id: 13, shape: 1, style: 0, flair: 0, key: [1.00, 1.00, 1.00], fill: [0.00, 0.45, 0.70], rim: [0.84, 0.37, 0.00], skyTop: [0.92, 0.95, 0.98], skyBot: [0.97, 0.98, 0.99], floor: [0.86, 0.90, 0.94], grid: [0.00, 0.45, 0.70], spec: 0.45, rough: 28 },
-  comicBook:    { id: 14, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 0.94], fill: [0.88, 0.12, 0.28], rim: [0.14, 0.38, 0.92], skyTop: [1.00, 0.95, 0.80], skyBot: [1.00, 0.98, 0.90], floor: [0.98, 0.91, 0.68], grid: [0.08, 0.08, 0.10], spec: 0.20, rough: 14 },
-  manga:        { id: 15, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 1.00], fill: [0.35, 0.35, 0.40], rim: [0.86, 0.08, 0.24], skyTop: [0.92, 0.92, 0.93], skyBot: [0.98, 0.98, 0.98], floor: [0.88, 0.88, 0.90], grid: [0.08, 0.08, 0.10], spec: 0.25, rough: 16 },
-  arizonaTea:   { id: 16, shape: 2, style: 4, flair: 4, key: [1.00, 0.95, 0.86], fill: [0.08, 0.72, 0.65], rim: [0.95, 0.45, 0.72], skyTop: [0.78, 0.94, 0.92], skyBot: [0.92, 0.98, 0.96], floor: [0.66, 0.88, 0.85], grid: [0.08, 0.56, 0.52], spec: 0.78, rough: 52 },
-  random:       { id: 17, shape: 0, style: 1, flair: 0, key: [1.00, 1.00, 1.00], fill: [0.22, 0.74, 0.97], rim: [0.96, 0.25, 0.37], skyTop: [0.10, 0.10, 0.16], skyBot: [0.18, 0.16, 0.26], floor: [0.12, 0.12, 0.18], grid: [0.40, 0.80, 0.96], spec: 0.75, rough: 44 },
+  default:      { id: 0,  flair: 'ring',    skyTop: [0.76, 0.95, 0.82], skyBot: [0.92, 0.99, 0.93], floor: [0.46, 0.34, 0.21], grid: [0.10, 0.62, 0.26], rim: [0.96, 0.62, 0.04], fill: [0.13, 0.77, 0.37] },
+  synthwave:    { id: 1,  flair: 'laser',   skyTop: [0.04, 0.01, 0.12], skyBot: [0.18, 0.03, 0.32], floor: [0.05, 0.01, 0.14], grid: [0.00, 0.96, 1.00], rim: [1.00, 0.16, 0.83], fill: [0.00, 0.96, 1.00] },
+  evangelion01: { id: 2,  flair: 'octagon', skyTop: [0.20, 0.06, 0.42], skyBot: [0.38, 0.13, 0.64], floor: [0.24, 0.08, 0.48], grid: [1.00, 0.54, 0.12], rim: [1.00, 0.48, 0.04], fill: [0.55, 1.00, 0.18] },
+  spiderMan:    { id: 3,  flair: 'silk',    skyTop: [0.03, 0.08, 0.20], skyBot: [0.09, 0.20, 0.42], floor: [0.04, 0.10, 0.22], grid: [0.40, 0.72, 1.00], rim: [0.92, 0.12, 0.18], fill: [0.16, 0.48, 1.00] },
+  nierAutomata: { id: 4,  flair: 'ring',    skyTop: [0.79, 0.76, 0.68], skyBot: [0.88, 0.86, 0.78], floor: [0.72, 0.69, 0.60], grid: [0.34, 0.32, 0.27], rim: [0.85, 0.70, 0.32], fill: [0.78, 0.72, 0.54] },
+  iceCream:     { id: 5,  flair: 'star',    skyTop: [0.98, 0.89, 0.80], skyBot: [0.96, 0.85, 0.74], floor: [0.88, 0.72, 0.50], grid: [0.68, 0.44, 0.20], rim: [0.48, 0.92, 0.82], fill: [1.00, 0.58, 0.78] },
+  helloKitty:   { id: 6,  flair: 'star',    skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], rim: [0.45, 0.78, 1.00], fill: [1.00, 0.42, 0.66] },
+  beach:        { id: 7,  flair: 'ring',    skyTop: [0.56, 0.85, 0.98], skyBot: [0.99, 0.88, 0.66], floor: [0.05, 0.58, 0.74], grid: [0.45, 0.92, 0.98], rim: [1.00, 0.52, 0.32], fill: [0.06, 0.76, 0.86] },
+  dark:         { id: 8,  flair: 'star',    skyTop: [0.02, 0.04, 0.09], skyBot: [0.05, 0.09, 0.20], floor: [0.03, 0.05, 0.11], grid: [0.48, 0.76, 1.00], rim: [0.99, 0.88, 0.28], fill: [0.36, 0.66, 1.00] },
+  gundam:       { id: 9,  flair: 'laser',   skyTop: [0.82, 0.86, 0.91], skyBot: [0.92, 0.94, 0.97], floor: [0.76, 0.80, 0.85], grid: [0.00, 0.36, 0.72], rim: [0.92, 0.10, 0.15], fill: [0.00, 0.40, 0.82] },
+  hiVis:        { id: 10, flair: 'octagon', skyTop: [0.04, 0.05, 0.04], skyBot: [0.09, 0.11, 0.06], floor: [0.05, 0.06, 0.05], grid: [0.94, 1.00, 0.00], rim: [0.00, 1.00, 1.00], fill: [0.00, 1.00, 0.40] },
+  tuxedo:       { id: 11, flair: 'star',    skyTop: [0.88, 0.86, 0.82], skyBot: [0.95, 0.94, 0.90], floor: [0.14, 0.14, 0.17], grid: [0.83, 0.69, 0.22], rim: [0.78, 0.12, 0.15], fill: [0.83, 0.69, 0.22] },
+  pastel:       { id: 12, flair: 'star',    skyTop: [0.94, 0.90, 1.00], skyBot: [0.99, 0.94, 0.98], floor: [0.92, 0.88, 0.98], grid: [0.72, 0.52, 0.94], rim: [0.24, 0.75, 0.98], fill: [0.76, 0.54, 0.98] },
+  colorblind:   { id: 13, flair: 'ring',    skyTop: [0.92, 0.95, 0.98], skyBot: [0.97, 0.98, 0.99], floor: [0.86, 0.90, 0.94], grid: [0.00, 0.45, 0.70], rim: [0.84, 0.37, 0.00], fill: [0.00, 0.45, 0.70] },
+  comicBook:    { id: 14, flair: 'laser',   skyTop: [1.00, 0.95, 0.80], skyBot: [1.00, 0.98, 0.90], floor: [0.98, 0.91, 0.68], grid: [0.08, 0.08, 0.10], rim: [0.14, 0.38, 0.92], fill: [0.88, 0.12, 0.28] },
+  manga:        { id: 15, flair: 'laser',   skyTop: [0.92, 0.92, 0.93], skyBot: [0.98, 0.98, 0.98], floor: [0.88, 0.88, 0.90], grid: [0.08, 0.08, 0.10], rim: [0.86, 0.08, 0.24], fill: [0.35, 0.35, 0.40] },
+  arizonaTea:   { id: 16, flair: 'star',    skyTop: [0.78, 0.94, 0.92], skyBot: [0.92, 0.98, 0.96], floor: [0.66, 0.88, 0.85], grid: [0.08, 0.56, 0.52], rim: [0.95, 0.45, 0.72], fill: [0.08, 0.72, 0.65] },
+  random:       { id: 17, flair: 'ring',    skyTop: [0.10, 0.10, 0.16], skyBot: [0.18, 0.16, 0.26], floor: [0.12, 0.12, 0.18], grid: [0.40, 0.80, 0.96], rim: [0.96, 0.25, 0.37], fill: [0.22, 0.74, 0.97] },
 };
 
 /* ============================================================================
- * GLSL SHADERS — Draw Call #1: Full-Screen Procedural 3D World Backdrop
+ * GLSL SHADERS — Single Draw Call Full-Screen Procedural 3D World Backdrop
  * ========================================================================== */
 const WORLD_VS = `#version 300 es
 precision highp float;
@@ -90,145 +87,359 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Crisp layered conifer pine silhouette height for Pistachio 3D forest
+float pineCanopy(float x, float freq, float seed) {
+  float id = floor(x * freq);
+  float fx = fract(x * freq) - 0.5;
+  float h = 0.07 + hash21(vec2(id, seed)) * 0.15;
+  float trunkX = (hash21(vec2(id + 13.0, seed)) - 0.5) * 0.25;
+  float dx = abs(fx - trunkX);
+  // Tiered jagged pine boughs
+  float tier = fract(dx * 5.0) * 0.018;
+  return max(0.0, h - dx * 0.42 - tier);
+}
+
 void main() {
-  vec2 uv = vUv;
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / max(1.0, uRes.y);
   float tid = floor(uTheme + 0.5);
 
-  // Camera parallax from unified light/cursor
   vec2 camShift = (uLight - 0.5) * vec2(0.32, 0.18) * uDepth;
   float horizon = 0.06 - camShift.y * 0.55;
 
-  // Base sky gradient
   float skyT = clamp((p.y - horizon) * 1.85 + 0.25, 0.0, 1.0);
   vec3 col = mix(uSkyBot, uSkyTop, skyT);
 
-  // Moving overhead spotlight glow matching the unified light source
   vec2 lightP = (uLight - 0.5) * vec2(uRes.x / max(1.0, uRes.y), 1.0);
   float spot = exp(-length(p - vec2(lightP.x * 0.6, horizon + 0.26)) * 2.4);
-  col += uRimCol * spot * (0.24 + uAudio * 0.28) * uDepth;
+  col += uRimCol * spot * (0.20 + uAudio * 0.26) * uDepth;
 
-  // --- THEME SKY & PERIPHERAL 3D WORLD FLAIR ---
-  if (tid == 1.0) {
-    // Synthwave: Segmented retro Outrun horizon sun + twin sweeping laser beams + wireframe peaks
-    vec2 sp = p - vec2(-camShift.x * 0.5, horizon + 0.20);
+  // Dynamic horizon height offset (used for rolling hills in Ice Cream, mountains, etc.)
+  float localHorizon = horizon;
+  if (tid == 5.0) {
+    // Ice Cream: rolling 3D waffle-cone hill ridge line!
+    float hx = p.x + camShift.x * 0.65;
+    localHorizon = horizon + 0.045 * sin(hx * 3.8 + 0.4) + 0.025 * cos(hx * 7.2 - 0.7);
+  }
+
+  // ========================================================================
+  // 18 BESPOKE 3D THEME SKY & HORIZON WORLDS
+  // ========================================================================
+  if (tid == 0.0) {
+    // PISTACHIO: Sunlit 3D Layered Conifer Forest + Golden Komorebi God-Rays!
+    vec2 sunPos = vec2(0.24 - camShift.x * 0.35, horizon + 0.34);
+    float sr = length(p - sunPos);
+    col += vec3(1.0, 0.96, 0.72) * (smoothstep(0.11, 0.07, sr) * 0.85 + exp(-sr * 3.8) * 0.42);
+    // Diagonal forest sunbeams (komorebi)
+    float rayCoord = (p.x - sunPos.x) * 6.5 - (p.y - sunPos.y) * 3.2;
+    float rays = pow(0.5 + 0.5 * sin(rayCoord * 2.4 + sin(rayCoord * 0.9)), 3.0);
+    col += vec3(1.0, 0.96, 0.74) * rays * smoothstep(0.95, 0.0, sr) * (0.16 + uAudio * 0.14);
+
+    // Layer 1: Far misty pine mountain ridge
+    float farH = horizon + 0.10 + 0.045 * sin((p.x + camShift.x * 0.2) * 3.4) + pineCanopy(p.x + camShift.x * 0.22, 16.0, 1.0) * 0.55;
+    if (p.y < farH && p.y > horizon - 0.05) col = mix(col, vec3(0.32, 0.56, 0.38), 0.65);
+    // Layer 2: Mid-distance rich emerald pine forest
+    float midH = horizon + 0.03 + pineCanopy(p.x + camShift.x * 0.48, 9.5, 4.0) * 0.95;
+    if (p.y < midH && p.y > horizon - 0.05) {
+      float rimLit = smoothstep(midH - 0.02, midH, p.y);
+      col = mix(vec3(0.12, 0.38, 0.19), vec3(0.36, 0.68, 0.34), rimLit * 0.7);
+    }
+    // Layer 3: Flanking foreground forest pine silhouettes framing left & right edges!
+    if (abs(p.x) > 0.36) {
+      float nearH = horizon + 0.06 + pineCanopy(p.x + camShift.x * 0.85, 5.2, 9.0) * 1.45;
+      if (p.y < nearH && p.y > horizon - 0.06) {
+        col = mix(col, vec3(0.07, 0.24, 0.12), smoothstep(0.36, 0.52, abs(p.x)));
+      }
+    }
+    // Floating sunlit forest pollen motes
+    vec2 muv = (p + vec2(camShift.x * 0.4, -uTime * 0.04)) * 18.0;
+    float mrnd = hash21(floor(muv));
+    if (mrnd > 0.90 && p.y > horizon) {
+      col += vec3(1.0, 0.96, 0.62) * smoothstep(0.22, 0.0, length(fract(muv) - 0.5)) * 0.55;
+    }
+
+  } else if (tid == 1.0) {
+    // SYNTHWAVE: Segmented Outrun Sun, Twin Lasers & 3D Wireframe Mountains!
+    vec2 sp = p - vec2(-camShift.x * 0.45, horizon + 0.22);
     float sr = length(sp);
     if (sr < 0.24) {
       float stripes = step(0.18, fract(sp.y * 28.0 - uTime * 0.25));
       float cut = sp.y > 0.02 ? 1.0 : stripes;
-      vec3 sunCol = mix(vec3(1.0, 0.16, 0.65), vec3(1.0, 0.82, 0.22), clamp((sp.y + 0.22) * 2.4, 0.0, 1.0));
-      col = mix(col, sunCol, cut * 0.92);
+      vec3 sunCol = mix(vec3(1.0, 0.16, 0.65), vec3(1.0, 0.84, 0.22), clamp((sp.y + 0.22) * 2.4, 0.0, 1.0));
+      col = mix(col, sunCol, cut * 0.94);
     }
-    col += vec3(1.0, 0.2, 0.72) * exp(-sr * 5.2) * (0.42 + uLow * 0.35);
-
-    // Sweeping twin neon laser beams
+    col += vec3(1.0, 0.18, 0.72) * exp(-sr * 5.0) * (0.44 + uLow * 0.36);
     for (float s = -1.0; s <= 1.0; s += 2.0) {
       float ang = s * 0.42 + sin(uTime * 0.65 + s) * 0.18;
       vec2 bp = p - vec2(s * 0.62 - camShift.x, horizon - 0.04);
       float dBeam = abs(bp.x * cos(ang) - bp.y * sin(ang));
       col += (s < 0.0 ? uFillCol : uRimCol) * exp(-dBeam * 22.0) * (0.22 + uAudio * 0.35);
     }
+    // Wireframe Outrun mountain range flanking the central sun valley
+    float mx = p.x + camShift.x * 0.4;
+    float valley = smoothstep(0.12, 0.46, abs(mx));
+    float mH = horizon + valley * (0.14 + 0.10 * abs(sin(mx * 5.5)) + 0.05 * sin(mx * 13.0));
+    if (p.y < mH && p.y > horizon - 0.02) {
+      vec3 mCol = vec3(0.06, 0.02, 0.16);
+      float ridgeLine = smoothstep(0.012, 0.0, abs(p.y - mH));
+      float wire = smoothstep(0.02, 0.0, abs(fract(mx * 14.0 + p.y * 10.0) - 0.5));
+      col = mCol + uFillCol * (ridgeLine * 0.95 + wire * 0.25);
+    }
+
   } else if (tid == 2.0) {
-    // Robot (Eva-01): Concentric rotating amber octagonal AT-Field rings + green pylon side glow
-    vec2 rp = p - vec2(-camShift.x * 0.45, horizon + 0.10);
-    float a = atan(rp.y, rp.x) + uTime * 0.18;
+    // ROBOT (EVA-01): Vivid Royal-Purple GeoFront Cavern, Launch Pylons & Octagonal AT-Field!
+    // Rich Unit-01 purple atmospheric radial glow
+    col += vec3(0.42, 0.12, 0.72) * exp(-length(p - vec2(0.0, horizon + 0.15)) * 1.6) * 0.38;
+    // Giant rotating amber octagonal AT-Field rings
+    vec2 rp = p - vec2(-camShift.x * 0.42, horizon + 0.14);
+    float a = atan(rp.y, rp.x) + uTime * 0.22;
     float oct = cos(floor(0.5 + a / 0.785398) * 0.785398 - a) * length(rp);
-    float rings = smoothstep(0.012, 0.0, abs(fract(oct * 7.5 - uLow * 0.2) - 0.5) - 0.02);
-    float mask = smoothstep(0.58, 0.12, oct);
-    col += vec3(1.0, 0.54, 0.10) * rings * mask * (0.65 + uLow * 0.55);
-    // Flanking NERV neon green/amber architectural glow pillars
-    float sideEdge = smoothstep(0.52, 0.86, abs(p.x));
-    col += mix(vec3(0.55, 1.0, 0.16), vec3(1.0, 0.54, 0.10), step(0.0, p.x)) * sideEdge * 0.18;
+    float rings = smoothstep(0.014, 0.0, abs(fract(oct * 7.2 - uLow * 0.25) - 0.5) - 0.02);
+    float mask = smoothstep(0.62, 0.10, oct);
+    col += vec3(1.0, 0.56, 0.10) * rings * mask * (0.72 + uLow * 0.58);
+    // Flanking Unit-01 royal-purple armor pylons with neon acid-green & orange vents!
+    float pxAbs = abs(p.x + camShift.x * 0.3);
+    if (pxAbs > 0.52) {
+      float pylon = smoothstep(0.52, 0.58, pxAbs);
+      vec3 armor = vec3(0.28, 0.10, 0.52);
+      float vent = smoothstep(0.012, 0.0, abs(fract(p.y * 11.0) - 0.5) - 0.04) * step(0.58, pxAbs) * step(pxAbs, 0.65);
+      float trim = smoothstep(0.015, 0.0, abs(pxAbs - 0.54));
+      col = mix(col, armor + vec3(0.55, 1.0, 0.18) * vent * 0.85 + vec3(1.0, 0.54, 0.10) * trim * 0.9, pylon * 0.88);
+    }
+
   } else if (tid == 3.0) {
-    // Spider: Illuminated twilight Manhattan skyscrapers + shimmering silk horizon cables
-    float bx = floor((p.x + camShift.x * 0.4) * 9.0);
-    float bh = horizon + 0.08 + hash21(vec2(bx, 7.0)) * 0.36;
-    if (p.y < bh && p.y > horizon - 0.04 && abs(p.x) > 0.22) {
-      vec3 bCol = vec3(0.05, 0.12, 0.26);
-      vec2 wuv = fract(vec2((p.x + camShift.x * 0.4) * 45.0, p.y * 36.0));
-      float winOn = step(0.55, hash21(vec2(floor((p.x + camShift.x * 0.4) * 45.0), floor(p.y * 36.0))));
+    // SPIDER: Multi-Depth 3D Manhattan Twilight Skyline + Shimmering Silk Web-Cables!
+    // Far skyline silhouette
+    float bxFar = floor((p.x + camShift.x * 0.25) * 14.0);
+    float bhFar = horizon + 0.06 + hash21(vec2(bxFar, 3.0)) * 0.26;
+    if (p.y < bhFar && p.y > horizon - 0.04) col = vec3(0.04, 0.09, 0.22);
+    // Foreground Manhattan glass towers with lit golden office windows & red rooftop beacons
+    float bx = floor((p.x + camShift.x * 0.52) * 8.5);
+    float bh = horizon + 0.10 + hash21(vec2(bx, 7.0)) * 0.38;
+    if (p.y < bh && p.y > horizon - 0.04 && abs(p.x) > 0.20) {
+      vec3 bCol = vec3(0.05, 0.13, 0.28);
+      vec2 wuv = fract(vec2((p.x + camShift.x * 0.52) * 42.0, p.y * 34.0));
+      float winOn = step(0.52, hash21(vec2(floor((p.x + camShift.x * 0.52) * 42.0), floor(p.y * 34.0))));
       float winBox = step(0.22, wuv.x) * step(wuv.x, 0.78) * step(0.25, wuv.y) * step(wuv.y, 0.75);
-      col = bCol + vec3(1.0, 0.86, 0.55) * winOn * winBox * 0.62;
+      col = bCol + vec3(1.0, 0.86, 0.55) * winOn * winBox * 0.68;
     }
-    // Catenary silk strand shimmer
-    float cat = abs(p.y - (horizon + 0.26 - 0.18 * (1.0 - p.x * p.x)));
-    col += vec3(0.88, 0.95, 1.0) * smoothstep(0.005, 0.0, cat) * 0.42;
-  } else if (tid == 8.0) {
-    // Dark: 3D parallax starfield + armillary halo rings
-    vec2 suv = (p + camShift * 0.35) * 28.0;
-    vec2 id = floor(suv);
-    vec2 f = fract(suv) - 0.5;
-    float rnd = hash21(id);
-    if (rnd > 0.84) {
-      float twinkle = 0.6 + 0.4 * sin(uTime * 2.5 + rnd * 40.0);
-      col += mix(vec3(0.62, 0.84, 1.0), vec3(1.0, 0.92, 0.55), fract(rnd * 17.0)) * smoothstep(0.16, 0.0, length(f)) * twinkle;
+    // Blinking red aviation beacon on tall roofs
+    float beaconX = (bx + 0.5) / 8.5 - camShift.x * 0.52;
+    if (abs(p.x) > 0.22 && bh > horizon + 0.34) {
+      float bDist = length(p - vec2(beaconX, bh + 0.015));
+      col += vec3(1.0, 0.15, 0.20) * exp(-bDist * 60.0) * (0.6 + 0.4 * sin(uTime * 3.5 + bx));
     }
-    float ar = length(p - vec2(-camShift.x * 0.3, horizon + 0.12));
-    col += vec3(0.52, 0.80, 1.0) * smoothstep(0.006, 0.0, abs(ar - 0.34)) * 0.42;
-  } else if (tid == 7.0) {
-    // Beach: Golden sunset orb
-    float sr = length(p - vec2(0.32 - camShift.x * 0.3, horizon + 0.22));
-    col += vec3(1.0, 0.82, 0.42) * (smoothstep(0.16, 0.12, sr) * 0.85 + exp(-sr * 4.5) * 0.4);
-  } else if (tid == 5.0 || tid == 6.0 || tid == 12.0) {
-    // Ice Cream / Hello Kitty / Pastel: Soft dreamy floating bokeh spheres
-    for (float i = 0.0; i < 6.0; i += 1.0) {
-      float sx = (mod(i, 2.0) < 0.5 ? -1.0 : 1.0) * (0.48 + 0.12 * i * 0.4);
-      float sy = horizon + 0.08 + sin(uTime * 0.5 + i * 1.7) * 0.06 + mod(i, 3.0) * 0.09;
-      float d = length(p - vec2(sx - camShift.x * 0.5, sy));
-      vec3 bCol = mod(i, 2.0) < 0.5 ? uFillCol : uRimCol;
-      col = mix(col, bCol, smoothstep(0.15, 0.04, d) * 0.28);
-    }
+    // Twin catenary silk web strands arching across the Manhattan canyon
+    float cat1 = abs(p.y - (horizon + 0.28 - 0.18 * (1.0 - p.x * p.x)));
+    float cat2 = abs(p.y - (horizon + 0.19 - 0.12 * (1.0 - (p.x + 0.12) * (p.x + 0.12))));
+    col += vec3(0.90, 0.96, 1.0) * (smoothstep(0.0045, 0.0, cat1) * 0.52 + smoothstep(0.0035, 0.0, cat2) * 0.34);
+
   } else if (tid == 4.0) {
-    // Automata (YoRHa): Bunker hexagonal horizon rings + tactical horizon crosshair
-    vec2 ap = p - vec2(-camShift.x * 0.35, horizon + 0.14);
+    // AUTOMATA (YoRHa): Ruined Concrete Megacity Skyline + Tactical Bunker Hex Reticle!
+    float rx = p.x + camShift.x * 0.3;
+    float rid = floor(rx * 11.0);
+    float rh = horizon + 0.06 + hash21(vec2(rid, 19.0)) * 0.24 * step(0.25, abs(rx));
+    if (p.y < rh && p.y > horizon - 0.04) {
+      float ruinCut = step(0.18, fract(rx * 11.0)) * step(fract(rx * 11.0), 0.88);
+      if (ruinCut > 0.5) col = mix(col, vec3(0.56, 0.53, 0.45), 0.72);
+    }
+    vec2 ap = p - vec2(-camShift.x * 0.35, horizon + 0.16);
     float aa = atan(ap.y, ap.x);
     float hex = cos(floor(0.5 + aa / 1.0472) * 1.0472 - aa) * length(ap);
-    float hRing = smoothstep(0.013, 0.0, abs(hex - 0.28)) + smoothstep(0.009, 0.0, abs(hex - 0.42)) * 0.72;
-    float crossHair = (smoothstep(0.005, 0.0, abs(ap.y)) + smoothstep(0.005, 0.0, abs(ap.x))) * smoothstep(0.58, 0.05, length(ap));
-    col = mix(col, vec3(0.72, 0.29, 0.22), clamp((hRing * 0.78 + crossHair * 0.34) * (0.85 + uAudio * 0.5), 0.0, 0.85));
+    float hRing = smoothstep(0.012, 0.0, abs(hex - 0.26)) + smoothstep(0.008, 0.0, abs(hex - 0.40)) * 0.72;
+    float crossHair = (smoothstep(0.0045, 0.0, abs(ap.y)) + smoothstep(0.0045, 0.0, abs(ap.x))) * smoothstep(0.58, 0.05, length(ap));
+    col = mix(col, vec3(0.72, 0.29, 0.22), clamp((hRing * 0.8 + crossHair * 0.34) * (0.85 + uAudio * 0.5), 0.0, 0.85));
+
+  } else if (tid == 5.0) {
+    // ICE CREAM: Dreamy Sherbet Clouds, Giant Pastel Scoops & Rolling Golden Waffle-Cone Hills!
+    // Soft pastel clouds in upper sky
+    float cl = vnoise((p + vec2(camShift.x * 0.15, 0.0)) * vec2(4.5, 6.5));
+    col = mix(col, vec3(1.0, 0.97, 0.98), smoothstep(0.52, 0.78, cl) * step(horizon + 0.10, p.y) * 0.55);
+
+    // Distant rolling waffle-cone hill #1 (lighter golden toasted cone)
+    float h1x = p.x + camShift.x * 0.28;
+    float hill1 = horizon + 0.15 + 0.065 * sin(h1x * 3.1 + 1.2) + 0.03 * cos(h1x * 6.4);
+    // Giant pastel strawberry & mint ice-cream scoops perched on hill peaks!
+    vec2 sc1 = vec2(-0.42 - camShift.x * 0.3, horizon + 0.23);
+    vec2 sc2 = vec2( 0.46 - camShift.x * 0.3, horizon + 0.21);
+    float dSc1 = length(p - sc1);
+    float dSc2 = length(p - sc2);
+    if (dSc1 < 0.14 && p.y > horizon + 0.11) {
+      float sh = clamp(dot(normalize(vec3(p - sc1, 0.12)), normalize(vec3(-0.4, 0.6, 0.7))), 0.0, 1.0);
+      col = mix(vec3(0.96, 0.48, 0.68), vec3(1.0, 0.82, 0.90), sh);
+    }
+    if (dSc2 < 0.12 && p.y > horizon + 0.10) {
+      float sh = clamp(dot(normalize(vec3(p - sc2, 0.12)), normalize(vec3(-0.4, 0.6, 0.7))), 0.0, 1.0);
+      col = mix(vec3(0.42, 0.86, 0.74), vec3(0.84, 1.0, 0.94), sh);
+    }
+    if (p.y < hill1 && p.y > localHorizon - 0.02) {
+      // Crisp 45-degree diamond waffle grid across the distant golden hill!
+      vec2 wRot = vec2(h1x + p.y, h1x - p.y) * 18.0;
+      vec2 wg = abs(fract(wRot) - 0.5);
+      float wLine = smoothstep(0.11, 0.03, min(wg.x, wg.y));
+      float hillShade = clamp((p.y - localHorizon) * 4.5, 0.0, 1.0);
+      vec3 coneBase = mix(vec3(0.84, 0.62, 0.36), vec3(0.94, 0.76, 0.48), hillShade);
+      col = mix(coneBase, vec3(0.64, 0.40, 0.18), wLine * 0.52);
+    }
+
+  } else if (tid == 6.0) {
+    // HELLO KITTY: Dreamy Kawaii Sky with Floating Pastel Clouds, Sparkles & Hearts!
+    float cl = vnoise((p + vec2(camShift.x * 0.2, 0.0)) * vec2(4.2, 6.0));
+    col = mix(col, vec3(1.0, 0.98, 1.0), smoothstep(0.48, 0.76, cl) * step(horizon, p.y) * 0.62);
+    for (float i = 0.0; i < 6.0; i += 1.0) {
+      float sx = (mod(i, 2.0) < 0.5 ? -1.0 : 1.0) * (0.44 + 0.10 * i * 0.5);
+      float sy = horizon + 0.10 + sin(uTime * 0.7 + i * 1.9) * 0.05 + mod(i, 3.0) * 0.08;
+      vec2 dp = p - vec2(sx - camShift.x * 0.45, sy);
+      // 4-point kawaii star sparkle
+      float star = max(exp(-abs(dp.x) * 48.0) * exp(-abs(dp.y) * 14.0), exp(-abs(dp.y) * 48.0) * exp(-abs(dp.x) * 14.0));
+      vec3 sCol = mod(i, 2.0) < 0.5 ? vec3(1.0, 0.32, 0.62) : vec3(0.42, 0.80, 1.0);
+      col = mix(col, sCol, clamp(star * 0.85, 0.0, 0.85));
+    }
+
+  } else if (tid == 7.0) {
+    // BEACH: Tropical Sunset Orb, Soft Ocean Clouds & Distant Palm Headland!
+    vec2 sunPos = vec2(0.32 - camShift.x * 0.3, horizon + 0.22);
+    float sr = length(p - sunPos);
+    col += vec3(1.0, 0.84, 0.44) * (smoothstep(0.15, 0.11, sr) * 0.90 + exp(-sr * 4.2) * 0.45);
+    float cl = vnoise((p + vec2(camShift.x * 0.18, 0.0)) * vec2(3.8, 7.2));
+    col = mix(col, vec3(1.0, 0.94, 0.84), smoothstep(0.54, 0.80, cl) * step(horizon + 0.06, p.y) * 0.45);
+    // Distant tropical headland on left horizon
+    float cape = horizon + 0.075 * smoothstep(-0.18, -0.78, p.x + camShift.x * 0.3) * (0.7 + 0.3 * sin(p.x * 9.0));
+    if (p.y < cape && p.y > horizon - 0.02) col = vec3(0.16, 0.46, 0.42);
+
+  } else if (tid == 8.0) {
+    // DARK: Deep Cosmic Observatory, Milky Way Rift & Armillary Astrolabe Rings!
+    float mw = exp(-pow((p.y - p.x * 0.45 - 0.18) * 3.8, 2.0));
+    float neb = vnoise((p + camShift * 0.2) * 5.2);
+    col += mix(vec3(0.14, 0.28, 0.65), vec3(0.52, 0.24, 0.72), neb) * mw * neb * 0.42;
+    vec2 suv = (p + camShift * 0.35) * 28.0;
+    float rnd = hash21(floor(suv));
+    if (rnd > 0.82) {
+      float tw = 0.6 + 0.4 * sin(uTime * 2.5 + rnd * 40.0);
+      col += mix(vec3(0.62, 0.84, 1.0), vec3(1.0, 0.92, 0.55), fract(rnd * 17.0)) * smoothstep(0.17, 0.0, length(fract(suv) - 0.5)) * tw;
+    }
+    vec2 ap = p - vec2(-camShift.x * 0.3, horizon + 0.14);
+    float ar = length(ap);
+    col += vec3(0.52, 0.80, 1.0) * (smoothstep(0.006, 0.0, abs(ar - 0.34)) * 0.48 + smoothstep(0.005, 0.0, abs(length(vec2(ap.x * 1.4, ap.y)) - 0.28)) * 0.34);
+
   } else if (tid == 9.0) {
-    // Gundam: Orbital colony hangar bay rib arches + RX-78 blue/red perimeter beacons
+    // GUNDAM: Orbital Colony Hangar Ribs, Starry Space Viewport & RX-78 Beacons!
     float archR = length(p - vec2(-camShift.x * 0.3, horizon - 0.05));
-    float ribs = smoothstep(0.014, 0.0, abs(fract(archR * 5.2) - 0.5) - 0.02) * step(horizon, p.y);
-    col = mix(col, vec3(0.0, 0.32, 0.64), ribs * 0.24);
-    float sideBeacon = smoothstep(0.60, 0.88, abs(p.x));
-    col += mix(vec3(0.0, 0.38, 0.82), vec3(0.86, 0.10, 0.16), step(0.0, p.x)) * sideBeacon * 0.18;
+    float ribs = smoothstep(0.016, 0.0, abs(fract(archR * 5.0) - 0.5) - 0.025) * step(horizon, p.y);
+    col = mix(col, vec3(0.0, 0.34, 0.68), ribs * 0.32);
+    float sideBeacon = smoothstep(0.58, 0.86, abs(p.x));
+    col += mix(vec3(0.0, 0.38, 0.82), vec3(0.88, 0.10, 0.16), step(0.0, p.x)) * sideBeacon * 0.24;
+
   } else if (tid == 10.0) {
-    // Hi-Vis: Crisp industrial hazard chevron horizon strip
-    float strip = step(horizon, p.y) * step(p.y, horizon + 0.065);
+    // HI-VIS: Industrial Hazard Chevron Gantry & Radar Sweep Beams!
+    float strip = step(horizon, p.y) * step(p.y, horizon + 0.075);
     float chev = step(0.5, fract((p.x + camShift.x * 0.4) * 9.0 + (p.y - horizon) * 14.0));
-    col = mix(col, vec3(0.94, 1.0, 0.0), strip * chev * (0.48 + uLow * 0.35));
+    col = mix(col, vec3(0.94, 1.0, 0.0), strip * chev * (0.58 + uLow * 0.35));
+    float sweepAng = sin(uTime * 0.9) * 0.65;
+    vec2 sp = p - vec2(-camShift.x * 0.3, horizon);
+    float dSweep = abs(sp.x * cos(sweepAng) - sp.y * sin(sweepAng));
+    col += vec3(0.0, 1.0, 0.45) * exp(-dSweep * 18.0) * step(horizon, p.y) * 0.25;
+
   } else if (tid == 11.0) {
-    // Tuxedo: Art-Deco champagne-gold sunburst fan arches on the horizon
+    // TUXEDO: Grand Art-Deco Champagne-Gold Sunburst Fan Arches & Fluted Columns!
     vec2 tp = p - vec2(-camShift.x * 0.35, horizon);
     float tr = length(tp);
     float tang = atan(max(0.0, tp.y), tp.x);
-    float rays = smoothstep(0.18, 0.0, abs(fract(tang * 5.093) - 0.5)) * smoothstep(0.58, 0.08, tr) * step(horizon, p.y);
-    float arch = smoothstep(0.008, 0.0, abs(tr - 0.26)) * step(horizon, p.y);
-    col += vec3(0.88, 0.72, 0.30) * (rays * 0.26 + arch * 0.42);
-  } else if (tid == 14.0 || tid == 15.0) {
-    // Comic Book / Manga: Classic dynamic radial action focus speedlines!
+    float rays = smoothstep(0.16, 0.0, abs(fract(tang * 5.093) - 0.5)) * smoothstep(0.62, 0.06, tr) * step(horizon, p.y);
+    float arch = (smoothstep(0.009, 0.0, abs(tr - 0.26)) + smoothstep(0.007, 0.0, abs(tr - 0.42)) * 0.7) * step(horizon, p.y);
+    col += vec3(0.88, 0.72, 0.30) * (rays * 0.30 + arch * 0.48);
+
+  } else if (tid == 12.0) {
+    // PASTEL: Translucent Watercolor Rainbow Arc + Billowing Cotton-Candy Cloud Banks!
+    vec2 rp = p - vec2(-camShift.x * 0.3, horizon - 0.05);
+    float rr = length(rp);
+    if (p.y > horizon && rr > 0.26 && rr < 0.44) {
+      float rt = (rr - 0.26) / 0.18;
+      vec3 rb = mix(mix(vec3(0.64, 0.88, 1.0), vec3(0.84, 0.72, 1.0), smoothstep(0.0, 0.5, rt)),
+                    vec3(1.0, 0.76, 0.88), smoothstep(0.5, 1.0, rt));
+      float rEnv = sin(rt * 3.14159);
+      col = mix(col, rb, rEnv * 0.48);
+    }
+    float cl = vnoise((p + vec2(camShift.x * 0.22, 0.0)) * vec2(4.0, 5.5));
+    col = mix(col, vec3(1.0, 0.96, 1.0), smoothstep(0.45, 0.74, cl) * step(horizon - 0.02, p.y) * 0.58);
+
+  } else if (tid == 13.0) {
+    // COLORBLIND: Okabe-Ito Architectural Blueprint Mesas & Precision Compass Arcs!
+    float bx = p.x + camShift.x * 0.35;
+    float stepH = horizon + 0.04 + 0.06 * floor(fract(sin(floor(bx * 6.0) * 12.9) * 43758.5) * 3.0);
+    if (p.y < stepH && p.y > horizon - 0.02) col = mix(col, vec3(0.00, 0.45, 0.70), 0.26);
+    float cr = length(p - vec2(-camShift.x * 0.3, horizon + 0.10));
+    col = mix(col, vec3(0.84, 0.37, 0.00), smoothstep(0.007, 0.0, abs(cr - 0.32)) * 0.48);
+
+  } else if (tid == 14.0) {
+    // COMIC BOOK: Ben-Day Halftone Sky, Pop-Art Inked Metropolis & Action Speedlines!
+    vec2 hd = fract((p + camShift * 0.15) * 34.0) - 0.5;
+    float dots = smoothstep(0.26, 0.16, length(hd)) * smoothstep(horizon, horizon + 0.48, p.y);
+    col = mix(col, vec3(0.96, 0.76, 0.16), dots * 0.32);
     vec2 mp = p - vec2(-camShift.x * 0.4, horizon + 0.14);
-    float mr = length(mp);
     float mang = atan(mp.y, mp.x);
     float spokes = smoothstep(0.06, 0.0, abs(fract(mang * 7.639 + sin(floor(mang * 12.0)) * 0.12) - 0.5));
-    float outer = smoothstep(0.26, 0.62, mr);
-    vec3 inkCol = tid == 14.0 ? vec3(0.86, 0.14, 0.26) : vec3(0.08, 0.08, 0.10);
-    col = mix(col, inkCol, spokes * outer * (0.22 + uAudio * 0.24));
+    col = mix(col, vec3(0.88, 0.14, 0.26), spokes * smoothstep(0.24, 0.62, length(mp)) * (0.24 + uAudio * 0.22));
+    // Pop-art skyline
+    float cx = p.x + camShift.x * 0.38;
+    float ch = horizon + 0.06 + hash21(vec2(floor(cx * 10.0), 4.0)) * 0.16;
+    if (p.y < ch && p.y > horizon - 0.02) {
+      float inkEdge = smoothstep(0.01, 0.0, abs(p.y - ch));
+      col = mix(vec3(0.14, 0.38, 0.90), vec3(0.06, 0.06, 0.08), inkEdge);
+    }
+
+  } else if (tid == 15.0) {
+    // MANGA: Crimson Full Moon, Sumi-e Ink Mountain Peaks & Action Speedlines!
+    vec2 moonP = p - vec2(0.28 - camShift.x * 0.3, horizon + 0.24);
+    col = mix(col, vec3(0.84, 0.09, 0.24), smoothstep(0.14, 0.132, length(moonP)) * 0.88);
+    vec2 mp = p - vec2(-camShift.x * 0.4, horizon + 0.14);
+    float mang = atan(mp.y, mp.x);
+    float spokes = smoothstep(0.055, 0.0, abs(fract(mang * 8.2 + sin(floor(mang * 11.0)) * 0.14) - 0.5));
+    col = mix(col, vec3(0.08, 0.08, 0.10), spokes * smoothstep(0.26, 0.64, length(mp)) * (0.22 + uAudio * 0.24));
+    // Sumi-e ink mountain silhouette
+    float mx = p.x + camShift.x * 0.32;
+    float mh = horizon + 0.05 + 0.11 * abs(sin(mx * 3.8)) + 0.04 * sin(mx * 11.5);
+    if (p.y < mh && p.y > horizon - 0.02) {
+      col = mix(vec3(0.16, 0.16, 0.19), vec3(0.06, 0.06, 0.08), smoothstep(mh - 0.02, mh, p.y));
+    }
+
   } else if (tid == 16.0) {
-    // AriZona: Warm sakura rising sun orb + gold rim glow
-    float ar = length(p - vec2(-camShift.x * 0.35, horizon + 0.18));
-    col = mix(col, vec3(0.98, 0.62, 0.76), smoothstep(0.18, 0.14, ar) * 0.62);
-    col += vec3(0.92, 0.76, 0.28) * exp(-ar * 5.0) * 0.24;
-  } else if (tid == 0.0) {
-    // Pistachio: Soft warm sunlit canopy horizon glow
-    float pr = length(p - vec2(-camShift.x * 0.3, horizon + 0.22));
-    col += vec3(1.0, 0.94, 0.68) * exp(-pr * 3.4) * 0.28;
+    // ARIZONA: Sakura Rising Sun, Silhouetted Cherry-Blossom Branches & Misty Pagoda Hills!
+    float ar = length(p - vec2(-camShift.x * 0.32, horizon + 0.20));
+    col = mix(col, vec3(0.98, 0.62, 0.76), smoothstep(0.18, 0.14, ar) * 0.68);
+    col += vec3(0.92, 0.76, 0.28) * exp(-ar * 4.8) * 0.28;
+    // Misty turquoise pagoda hills
+    float th = horizon + 0.05 + 0.055 * sin((p.x + camShift.x * 0.25) * 4.2);
+    if (p.y < th && p.y > horizon - 0.02) col = mix(col, vec3(0.12, 0.54, 0.52), 0.55);
+    // Flanking cherry-blossom clusters near upper left/right corners
+    for (float s = -1.0; s <= 1.0; s += 2.0) {
+      vec2 bp = p - vec2(s * 0.66 - camShift.x * 0.4, horizon + 0.28);
+      float bl = length(bp);
+      col = mix(col, vec3(1.0, 0.64, 0.80), smoothstep(0.22, 0.06, bl) * (0.45 + 0.35 * vnoise(bp * 24.0)));
+    }
+
+  } else {
+    // RANDOM: Dynamic Palette-Driven Bauhaus Geometric Horizon Monument!
+    vec2 rp = p - vec2(-camShift.x * 0.35, horizon + 0.14);
+    float ring = smoothstep(0.01, 0.0, abs(length(rp) - 0.26));
+    col = mix(col, uRimCol, ring * 0.65);
   }
 
-  // --- RAY-PROJECTED INFINITE 3D PERSPECTIVE FLOOR ---
-  if (p.y < horizon) {
-    float dy = max(0.012, horizon - p.y);
+  // ========================================================================
+  // 18 BESPOKE 3D RAY-PROJECTED PERSPECTIVE FLOORS / LANDSCAPES
+  // ========================================================================
+  if (p.y < localHorizon) {
+    float dy = max(0.012, localHorizon - p.y);
     float z = 0.85 / dy;
     float x = (p.x + camShift.x * 1.15) * z;
     float zScroll = z - uTime * (0.25 + uAudio * 0.9);
@@ -236,334 +447,127 @@ void main() {
 
     vec3 fl = uFloorCol;
 
-    if (tid == 7.0) {
-      // Beach: Animated sunlit 3D ocean waves + golden specular glitter path!
+    if (tid == 0.0) {
+      // PISTACHIO: Sunlit mossy forest floor + winding wood-bark trail + dappled canopy sunlight!
+      float pathCurve = sin(z * 0.35) * 1.1;
+      float onPath = smoothstep(1.35, 0.45, abs(x - pathCurve));
+      float moss = vnoise(vec2(x * 1.4, z * 1.4));
+      vec3 forestGround = mix(vec3(0.14, 0.38, 0.18), vec3(0.24, 0.54, 0.25), moss);
+      vec3 trailCol = mix(vec3(0.56, 0.42, 0.26), vec3(0.72, 0.56, 0.36), vnoise(vec2(x * 3.2, z * 1.8)));
+      fl = mix(forestGround, trailCol, onPath * 0.85);
+      // Dappled golden canopy light pools across the forest floor
+      float dapple = smoothstep(0.52, 0.82, vnoise(vec2(x * 0.85 + sin(uTime * 0.25) * 0.2, z * 0.85)));
+      fl += vec3(0.95, 0.92, 0.54) * dapple * 0.24;
+
+    } else if (tid == 5.0) {
+      // ICE CREAM: Rolling 3D golden waffle-cone hills & valleys with 45-degree diamond waffle ribs!
+      float hillWave = sin(x * 0.65 + 0.5) * cos(z * 0.55) + 0.45 * sin(x * 1.25 - z * 0.9);
+      float zDisplaced = z + hillWave * 0.28;
+      // 45-degree diamond waffle grid mapped onto the rolling hills
+      vec2 wRot = vec2(x + zDisplaced, x - zDisplaced) * 1.15;
+      vec2 wg = abs(fract(wRot) - 0.5);
+      float rib = smoothstep(0.12, 0.03, min(wg.x, wg.y));
+      float slopeShade = clamp(hillWave * 0.38 + 0.58, 0.25, 1.0);
+      vec3 bakedGold = mix(vec3(0.78, 0.54, 0.28), vec3(0.97, 0.81, 0.54), slopeShade);
+      fl = mix(bakedGold, vec3(0.58, 0.34, 0.14), rib * 0.65);
+      // Melted pastel cream ribbons gently pooling in the lowest waffle valleys!
+      float valleyPool = smoothstep(-0.55, -0.95, hillWave);
+      fl = mix(fl, vec3(1.0, 0.72, 0.84), valleyPool * 0.36);
+
+    } else if (tid == 6.0) {
+      // HELLO KITTY: Sweeping 3D Puffy Diamond-Tufted Pink Plush Quilt with Pearl Tuft Buttons!
+      vec2 qRot = vec2(x + z, x - z) * 0.72;
+      vec2 qf = fract(qRot);
+      // Real 3D pillow dome puff height inside each diamond quilt square!
+      float puff = pow(max(0.0, sin(qf.x * 3.14159) * sin(qf.y * 3.14159)), 0.65);
+      // Directional light gradient across each puffy cushion
+      float nx = cos(qf.x * 3.14159) * sin(qf.y * 3.14159);
+      float ny = sin(qf.x * 3.14159) * cos(qf.y * 3.14159);
+      float domeLit = clamp(0.65 + (nx * -0.45 + ny * 0.55) * 0.42 + puff * 0.24, 0.0, 1.15);
+      float chk = mod(floor(qRot.x) + floor(qRot.y), 2.0);
+      vec3 plushCol = mix(vec3(1.0, 0.78, 0.88), vec3(1.0, 0.90, 0.95), chk);
+      fl = plushCol * domeLit;
+      // Stitched diagonal quilt seams
+      vec2 seam = abs(qf - 0.5);
+      float seamLine = smoothstep(0.45, 0.495, max(seam.x, seam.y));
+      fl = mix(fl, vec3(0.92, 0.34, 0.60), seamLine * 0.62);
+      // Glossy pearl tuft button at every diamond corner intersection
+      vec2 corner = min(qf, 1.0 - qf);
+      float btn = smoothstep(0.11, 0.05, length(corner));
+      fl = mix(fl, vec3(1.0, 0.98, 1.0), btn * 0.85);
+
+    } else if (tid == 7.0) {
+      // BEACH: Golden Wind-Rippled 3D Sand + Curving Lacy White Sea-Foam + Animated Turquoise Ocean!
+      float shoreLine = -0.35 + sin(z * 0.45 + 0.6) * 1.05 + sin(uTime * 1.15 + z * 0.25) * 0.28;
+      float sandToSea = smoothstep(shoreLine - 0.42, shoreLine + 0.42, x);
+      // Golden sunlit rippled sand (left side)
+      float ripple = sin(x * 4.5 + z * 2.2) * 0.5 + 0.5;
+      float grain = vnoise(vec2(x * 6.0, z * 6.0));
+      vec3 drySand = mix(vec3(0.91, 0.78, 0.54), vec3(0.98, 0.88, 0.66), ripple * 0.65 + grain * 0.35);
+      float wetZone = smoothstep(shoreLine - 1.3, shoreLine, x) * (1.0 - sandToSea);
+      vec3 sandCol = mix(drySand, vec3(0.74, 0.58, 0.36), wetZone * 0.65);
+      // Animated sunlit turquoise ocean waves (right side)
       float w1 = sin(x * 1.8 + uTime * 1.7) * cos(z * 1.4 - uTime * 1.2);
       float w2 = sin(x * 3.1 - z * 2.2 + uTime * 2.1) * 0.5;
-      float wave = (w1 + w2) * (0.5 + uLow * 0.6);
-      fl = mix(vec3(0.03, 0.44, 0.64), vec3(0.12, 0.78, 0.88), clamp(wave * 0.5 + 0.5, 0.0, 1.0));
-      float glitter = pow(max(0.0, wave), 4.0) * exp(-abs(p.x - 0.32) * 3.8);
-      fl += vec3(1.0, 0.92, 0.64) * glitter * 1.3;
-    } else if (tid == 5.0) {
-      // Ice Cream: Golden 3D waffle-cone grid
+      float wave = (w1 + w2) * (0.5 + uLow * 0.55);
+      vec3 seaCol = mix(vec3(0.03, 0.46, 0.66), vec3(0.14, 0.82, 0.90), clamp(wave * 0.5 + 0.5, 0.0, 1.0));
+      float glitter = pow(max(0.0, wave), 4.0) * exp(-abs(p.x - 0.32) * 3.6);
+      seaCol += vec3(1.0, 0.92, 0.64) * glitter * 1.35;
+      fl = mix(sandCol, seaCol, sandToSea);
+      // Lacy white surging sea-foam band right along the shoreline!
+      float foamBand = exp(-pow((x - shoreLine) * 3.6, 2.0));
+      float lace = smoothstep(0.32, 0.75, vnoise(vec2(x * 4.5, z * 4.5 - uTime * 0.8)));
+      fl = mix(fl, vec3(0.98, 0.99, 1.0), foamBand * (0.55 + 0.45 * lace));
+
+    } else if (tid == 2.0) {
+      // ROBOT (EVA-01): Rich Royal-Purple Armored Hex-Panel GeoFront Launch Deck!
       vec2 g = abs(fract(vec2(x, z) * 0.95) - 0.5);
-      float line = smoothstep(0.08, 0.02, min(g.x, g.y));
-      fl = mix(fl, uGridCol, line * 0.68);
+      float line = smoothstep(0.045 + 0.004 * z, 0.0, min(g.x, g.y));
+      fl = mix(vec3(0.22, 0.07, 0.44), vec3(0.32, 0.11, 0.58), step(0.5, fract(z * 0.45)));
+      fl = mix(fl, uGridCol, line * (0.85 + uLow * 0.5));
+      // Twin neon acid-green catapult guide rails down the center
+      float rail = smoothstep(0.12, 0.02, abs(abs(x) - 1.35));
+      fl += vec3(0.55, 1.0, 0.18) * rail * (0.65 + uAudio * 0.45);
+
     } else if (tid == 11.0) {
-      // Tuxedo: Polished Art-Deco marble checkerboard floor with gold inlays
+      // TUXEDO: Polished Black & Ivory Art-Deco Checkerboard Marble Ballroom Floor!
       float chk = mod(floor(x * 0.75) + floor(z * 0.75), 2.0);
-      fl = mix(vec3(0.07, 0.07, 0.10), vec3(0.32, 0.30, 0.31), chk);
+      fl = mix(vec3(0.07, 0.07, 0.10), vec3(0.36, 0.34, 0.33), chk);
       vec2 g = abs(fract(vec2(x, z) * 0.75) - 0.5);
-      fl = mix(fl, uGridCol, smoothstep(0.04, 0.0, min(g.x, g.y)) * 0.72);
+      fl = mix(fl, uGridCol, smoothstep(0.04, 0.0, min(g.x, g.y)) * 0.75);
+
+    } else if (tid == 12.0) {
+      // PASTEL: Dreamy Iridescent Pearl-Mist Cloud Sea with Soft Pastel Ripples!
+      float m1 = vnoise(vec2(x * 0.65, z * 0.65 - uTime * 0.18));
+      float m2 = sin(x * 1.4 + z * 1.1 + uTime * 0.6) * 0.5 + 0.5;
+      fl = mix(vec3(0.92, 0.86, 1.0), vec3(1.0, 0.88, 0.96), m1);
+      fl = mix(fl, vec3(0.82, 0.94, 1.0), m2 * 0.35);
+
+    } else if (tid == 16.0) {
+      // ARIZONA: Shimmering Chilled Turquoise Pond Floor with Golden Concentric Ripples!
+      float rip = sin(length(vec2(x * 0.8, z - 4.0)) * 3.8 - uTime * 1.6) * 0.5 + 0.5;
+      fl = mix(vec3(0.56, 0.84, 0.80), vec3(0.78, 0.95, 0.92), rip * 0.6);
+      float goldRing = smoothstep(0.90, 0.98, rip);
+      fl = mix(fl, vec3(0.94, 0.78, 0.30), goldRing * 0.45);
+
     } else {
-      // Perspective grid / hex / deck lines
+      // Perspective grid / catapult / avenue / comic-ink / blueprint floor
       float scale = tid == 1.0 ? 1.15 : 0.95;
       vec2 g = abs(fract(vec2(x, tid == 1.0 ? zScroll : z) * scale) - 0.5);
       float lw = 0.035 + 0.004 * z;
       float line = smoothstep(lw, 0.0, min(g.x, g.y));
-      float glow = tid == 1.0 || tid == 2.0 || tid == 10.0 ? (0.85 + uLow * 0.55) : 0.45;
+      float glow = tid == 1.0 || tid == 10.0 ? (0.85 + uLow * 0.55) : 0.48;
       fl = mix(fl, uGridCol, line * glow);
     }
 
-    // Dynamic floor light pool directly under pointer/light
     float floorSpot = exp(-length(vec2(x * 0.14 - (uLight.x - 0.5) * 1.4, (z - 4.0) * 0.18)) * 1.4);
-    fl += mix(uFillCol, uRimCol, 0.5) * floorSpot * (0.28 + uAudio * 0.35);
+    fl += mix(uFillCol, uRimCol, 0.5) * floorSpot * (0.24 + uAudio * 0.32);
 
     col = mix(uSkyBot, fl, fog);
   }
 
   fragColor = vec4(col, clamp(0.32 + uDepth * 0.68, 0.0, 1.0));
 }`;
-
-/* ============================================================================
- * GLSL SHADERS — Draw Call #2: Single Instanced In-Track 3D Beat Sculptures
- * ========================================================================== */
-const BEAT_VS = `#version 300 es
-precision highp float;
-
-layout(location = 0) in vec3 aPos;
-layout(location = 1) in vec3 aNorm;
-layout(location = 2) in vec2 aUv;
-
-// Per-instance attributes (12 floats = 3 vec4s per beat, packed in 1 Float32Array!)
-layout(location = 3) in vec4 iRect;    // cx (px), cy (px), w (px), h (px)
-layout(location = 4) in vec4 iMotion;  // depthZ (px), popZ (px), pulse (0..1), flags (rest/accent/hover)
-layout(location = 5) in vec4 iColor;   // r, g, b, emissiveBoost
-
-uniform vec2 uRes;
-uniform float uDepth;
-uniform vec2 uCamTilt; // parallax camera offset in px
-uniform vec2 uDeckRot; // base 3D beat rotation (rx, ry) in radians
-
-out vec3 vNorm;
-out vec3 vWorldPos;
-out vec3 vLocalPos;
-out vec2 vUv;
-out vec3 vBaseCol;
-out float vEmissive;
-out float vRest;
-out float vAccent;
-
-mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1,0,0, 0,c,-s, 0,s,c); }
-mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c,0,s, 0,1,0, -s,0,c); }
-
-void main() {
-  float cx = iRect.x;
-  float cy = iRect.y;
-  float w  = iRect.z;
-  float h  = iRect.w;
-  float dz = iMotion.x;
-  float pz = iMotion.y;
-  float pulse = iMotion.z;
-  float flags = iMotion.w;
-
-  // Unpack flags: bit0=rest(1), bit1=accent(2), hover stored in frac
-  float isRest = step(0.5, mod(floor(flags), 2.0));
-  float isAccent = step(1.5, mod(floor(flags), 4.0));
-
-  // Local 3D beat coordinates (back face strictly anchored at z=0, extruding toward +Z!)
-  vec3 scaled = vec3(aPos.x * w, aPos.y * h, (aPos.z + 0.5) * dz);
-  mat3 R = rotY(uDeckRot.y + pulse * 0.14 * uDepth) * rotX(uDeckRot.x - pulse * 0.20 * uDepth);
-  vec3 rotP = R * scaled;
-
-  // Centered straight-on perspective camera so z=0 projects 100% pixel-for-pixel onto .beat-square!
-  float fovRad = 0.6283185; // 36 deg
-  float t = 1.0 / tan(fovRad * 0.5);
-  float camDist = (uRes.y * 0.5) * t;
-
-  // Interactive parallax leans ONLY the extruded front face (z > 0), keeping the base glued to .bar-visual!
-  float zExt = max(0.0, rotP.z + pz);
-  vec2 zShear = uCamTilt * (zExt / max(240.0, camDist)) * 0.42;
-  vec3 worldP = vec3(cx + rotP.x + zShear.x, cy + rotP.y + zShear.y, pz + rotP.z);
-
-  vNorm = normalize(R * aNorm);
-  vWorldPos = worldP;
-  vLocalPos = aPos;
-  vUv = aUv;
-  vBaseCol = iColor.rgb;
-  vEmissive = iColor.a + pulse * 0.95;
-  vRest = isRest;
-  vAccent = isAccent;
-
-  vec3 viewP = vec3(worldP.x, worldP.y, worldP.z - camDist);
-  float aspect = max(0.1, uRes.x / max(1.0, uRes.y));
-  float near = 10.0;
-  float far = 5000.0;
-
-  gl_Position = vec4(
-    viewP.x * (t / aspect),
-    viewP.y * t,
-    viewP.z * (-(far + near) / (far - near)) + (-2.0 * far * near / (far - near)),
-    -viewP.z
-  );
-}`;
-
-const BEAT_FS = `#version 300 es
-precision highp float;
-
-in vec3 vNorm;
-in vec3 vWorldPos;
-in vec3 vLocalPos;
-in vec2 vUv;
-in vec3 vBaseCol;
-in float vEmissive;
-in float vRest;
-in float vAccent;
-
-uniform vec3 uKeyCol;
-uniform vec3 uFillCol;
-uniform vec3 uRimCol;
-uniform vec3 uLightPos;
-uniform float uStyle;   // 0=standard, 1=neon-edge, 2=ice-cream-sandwich, 3=comic-cel, 4=glossy
-uniform float uSpecStr;
-uniform float uRough;
-uniform float uAudio;
-
-out vec4 fragColor;
-
-void main() {
-  vec3 N = normalize(vNorm);
-  vec3 V = normalize(vec3(0.0, 0.0, 900.0) - vWorldPos);
-  vec3 L1 = normalize(uLightPos - vWorldPos);
-  vec3 L2 = normalize(vec3(-600.0, 260.0, 520.0) - vWorldPos);
-  vec3 L3 = normalize(vec3(540.0, -280.0, 460.0) - vWorldPos);
-
-  vec3 base = vBaseCol;
-
-  // Ice Cream Theme (style 2): True 3-layer chocolate wafer + pastel cream sandwich!
-  if (uStyle > 1.5 && uStyle < 2.5 && vRest < 0.5) {
-    float ay = abs(vLocalPos.y);
-    if (ay > 0.24) {
-      // Dark chocolate wafer with waffle dimple texture
-      float dimple = sin(vLocalPos.x * 26.0) * sin(vLocalPos.z * 26.0) * 0.06;
-      base = vec3(0.28, 0.14, 0.07) + dimple;
-    } else {
-      // Thick pastel cream filling!
-      base = mix(vBaseCol, vec3(1.0, 0.96, 0.92), 0.22);
-    }
-  }
-
-  // Diffuse lighting (Key + Fill + Rim + Hemisphere)
-  float diff1 = max(dot(N, L1), 0.0);
-  float diff2 = max(dot(N, L2), 0.0);
-  float diff3 = max(dot(N, L3), 0.0);
-
-  // Comic / Manga (style 3): Quantized cel-shading!
-  if (uStyle > 2.5 && uStyle < 3.5) {
-    diff1 = diff1 > 0.6 ? 1.0 : diff1 > 0.25 ? 0.62 : 0.34;
-    diff2 *= 0.45;
-  }
-
-  // Blinn-Phong specular highlight
-  vec3 H = normalize(L1 + V);
-  float spec = pow(max(dot(N, H), 0.0), uRough) * uSpecStr;
-  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.6);
-
-  vec3 lit = base * (0.38 + diff1 * 0.72 * uKeyCol + diff2 * 0.34 * uFillCol + diff3 * 0.26 * uRimCol)
-           + uKeyCol * spec
-           + uRimCol * fresnel * (0.36 + vEmissive * 0.45)
-           + base * (vEmissive * 0.52 + uAudio * 0.12);
-
-  // Analytical bevel / neon / ink edge detection (ZERO extra wireframe draw calls!)
-  vec2 edgeDist = abs(vUv - 0.5);
-  float border = smoothstep(0.42, 0.495, max(edgeDist.x, edgeDist.y));
-  if (uStyle > 0.5 && uStyle < 1.5) {
-    // Synthwave / Robot / Gundam / Dark / Hi-Vis: Crisp glowing neon bevel rims!
-    vec3 edgeCol = vAccent > 0.5 ? uRimCol : mix(uFillCol, uRimCol, 0.45);
-    lit = mix(lit, edgeCol * (1.25 + vEmissive * 0.5), border * (vRest > 0.5 ? 0.35 : 0.85));
-  } else if (uStyle > 2.5 && uStyle < 3.5) {
-    // Comic Book / Manga: Bold black inked 3D comic outlines!
-    lit = mix(lit, vec3(0.06, 0.06, 0.08), border * 0.92);
-  } else if (vAccent > 0.5) {
-    lit = mix(lit, uRimCol * 1.15, border * 0.55);
-  } else {
-    lit += vec3(0.14) * border * (1.0 - vRest);
-  }
-
-  float alpha = vRest > 0.5 ? 0.42 : 0.99;
-  fragColor = vec4(lit, alpha);
-}`;
-
-/* ============================================================================
- * GLSL SHADERS — Draw Call #3: Instanced Theme Flair Bursts & Playhead Scanners
- * ========================================================================== */
-const FLAIR_VS = `#version 300 es
-precision highp float;
-const vec2 QUAD[4] = vec2[4](vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(-1.0,1.0), vec2(1.0,1.0));
-layout(location = 0) in vec4 iData;  // cx, cy, size, life
-layout(location = 1) in vec4 iColor; // r, g, b, flairType (0=ring,1=laserX,2=octagon,3=silk6,4=star4,5=scannerBar)
-uniform vec2 uRes;
-out vec2 vLocal;
-out vec3 vCol;
-out float vLife;
-out float vType;
-void main() {
-  vec2 q = QUAD[gl_VertexID];
-  vLocal = q;
-  vCol = iColor.rgb;
-  vLife = iData.w;
-  vType = iColor.a;
-  vec2 aspectScale = vType > 4.5 ? vec2(4.0, iData.z) : vec2(iData.z, iData.z);
-  vec2 px = iData.xy + q * aspectScale;
-  vec2 ndc = (px / uRes) * 2.0;
-  gl_Position = vec4(ndc.x, ndc.y, 0.0, 1.0);
-}`;
-
-const FLAIR_FS = `#version 300 es
-precision highp float;
-in vec2 vLocal;
-in vec3 vCol;
-in float vLife;
-in float vType;
-out vec4 fragColor;
-void main() {
-  float r = length(vLocal);
-  float a = 0.0;
-  if (vType > 4.5) {
-    // Glowing 3D playhead laser scanner bar
-    a = (1.0 - abs(vLocal.x)) * (1.0 - pow(abs(vLocal.y), 4.0)) * 0.88;
-  } else if (vType > 3.5) {
-    // 4-point star sparkle (Hello Kitty / Dark / Ice Cream / Tuxedo / AriZona)
-    float s = max(exp(-abs(vLocal.x) * 9.0) * exp(-abs(vLocal.y) * 2.2),
-                  exp(-abs(vLocal.y) * 9.0) * exp(-abs(vLocal.x) * 2.2));
-    a = s * vLife;
-  } else if (vType > 2.5) {
-    // 6-spoke spider silk glint
-    float ang = atan(vLocal.y, vLocal.x);
-    float hex = cos(floor(0.5 + ang / 1.0472) * 1.0472 - ang) * r;
-    a = smoothstep(0.08, 0.0, abs(hex - 0.72)) * vLife;
-  } else if (vType > 1.5) {
-    // Robot AT-Field octagon ring!
-    float ang = atan(vLocal.y, vLocal.x) + (1.0 - vLife) * 0.8;
-    float oct = cos(floor(0.5 + ang / 0.785398) * 0.785398 - ang) * r;
-    a = smoothstep(0.11, 0.0, abs(oct - 0.76)) * vLife;
-  } else if (vType > 0.5) {
-    // Synthwave / Comic / Manga sharp X-laser flare
-    float d1 = abs(vLocal.x + vLocal.y) * 0.707;
-    float d2 = abs(vLocal.x - vLocal.y) * 0.707;
-    a = max(exp(-d1 * 12.0), exp(-d2 * 12.0)) * smoothstep(1.0, 0.15, r) * vLife;
-  } else {
-    // Clean expanding halo ring
-    a = smoothstep(0.12, 0.0, abs(r - 0.76)) * vLife;
-  }
-  if (a < 0.01) discard;
-  fragColor = vec4(vCol * (1.2 + (1.0 - vLife) * 0.4), clamp(a, 0.0, 0.95));
-}`;
-
-/* ============================================================================
- * Procedural Indexed 3D Mesh Builders (Box, Hex-Piston, Rounded Cylinder)
- * ========================================================================== */
-function buildBoxMesh() {
-  const pos = [], norm = [], uv = [], idx = [];
-  const faces = [
-    [[0,0,1],  [[-0.5,-0.5,0.5],[0.5,-0.5,0.5],[0.5,0.5,0.5],[-0.5,0.5,0.5]]],
-    [[0,0,-1], [[0.5,-0.5,-0.5],[-0.5,-0.5,-0.5],[-0.5,0.5,-0.5],[0.5,0.5,-0.5]]],
-    [[0,1,0],  [[-0.5,0.5,0.5],[0.5,0.5,0.5],[0.5,0.5,-0.5],[-0.5,0.5,-0.5]]],
-    [[0,-1,0], [[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0.5,-0.5,0.5],[-0.5,-0.5,0.5]]],
-    [[1,0,0],  [[0.5,-0.5,0.5],[0.5,-0.5,-0.5],[0.5,0.5,-0.5],[0.5,0.5,0.5]]],
-    [[-1,0,0], [[-0.5,-0.5,-0.5],[-0.5,-0.5,0.5],[-0.5,0.5,0.5],[-0.5,0.5,-0.5]]],
-  ];
-  const fuv = [[0,0],[1,0],[1,1],[0,1]];
-  let v = 0;
-  for (const [n, corners] of faces) {
-    for (let i = 0; i < 4; i++) {
-      pos.push(...corners[i]); norm.push(...n); uv.push(...fuv[i]);
-    }
-    idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    v += 4;
-  }
-  return { pos: new Float32Array(pos), norm: new Float32Array(norm), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
-}
-
-function buildPrismMesh(sides = 6) {
-  const pos = [], norm = [], uv = [], idx = [];
-  const rad = 0.49;
-  // Front cap (+Z)
-  const frontCenter = 0;
-  pos.push(0, 0, 0.5); norm.push(0, 0, 1); uv.push(0.5, 0.5);
-  for (let i = 0; i <= sides; i++) {
-    const a = (i / sides) * Math.PI * 2 + (sides === 6 ? Math.PI / 6 : 0);
-    const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
-    pos.push(x, y, 0.5); norm.push(0, 0, 1); uv.push(x + 0.5, y + 0.5);
-  }
-  for (let i = 0; i < sides; i++) idx.push(frontCenter, frontCenter + 1 + i, frontCenter + 2 + i);
-
-  // Side walls (extruded along Z from -0.5 to +0.5)
-  let base = pos.length / 3;
-  for (let i = 0; i < sides; i++) {
-    const a0 = (i / sides) * Math.PI * 2 + (sides === 6 ? Math.PI / 6 : 0);
-    const a1 = ((i + 1) / sides) * Math.PI * 2 + (sides === 6 ? Math.PI / 6 : 0);
-    const x0 = Math.cos(a0) * rad, y0 = Math.sin(a0) * rad;
-    const x1 = Math.cos(a1) * rad, y1 = Math.sin(a1) * rad;
-    const nx = Math.cos((a0 + a1) * 0.5), ny = Math.sin((a0 + a1) * 0.5);
-    pos.push(x0, y0, -0.5, x1, y1, -0.5, x1, y1, 0.5, x0, y0, 0.5);
-    norm.push(nx, ny, 0, nx, ny, 0, nx, ny, 0, nx, ny, 0);
-    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    base += 4;
-  }
-  return { pos: new Float32Array(pos), norm: new Float32Array(norm), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
-}
 
 function compileProgram(gl, vsSrc, fsSrc) {
   const compile = (type, src) => {
@@ -594,46 +598,21 @@ function compileProgram(gl, vsSrc, fsSrc) {
 }
 
 /* ============================================================================
- * Runtime State (Zero Per-Frame Allocations!)
+ * Runtime State
  * ========================================================================== */
 let depthPct = 0;
 let tiltLocked = false;
 let activeTheme = 'default';
 let webglFailed = false;
 let listenersBound = false;
+let contextListenersBound = false;
 let controlsApi = null;
 
-// Layer 1: World WebGL2 context
 let worldCanvas = null;
 let wgl = null;
 let worldProg = null;
 let worldVao = null;
 let wLoc = {};
-
-// Layer 2: Beat & Flair Instanced WebGL2 context
-let beatCanvas = null;
-let bgl = null;
-let beatProg = null;
-let flairProg = null;
-let beatMeshes = {}; // 0: box, 1: hex, 2: cyl16
-let bLoc = {};
-let fLoc = {};
-let instBuf = null;
-let flairVao = null;
-let flairBuf = null;
-const instData = new Float32Array(MAX_INSTANCES * 12);
-const flairData = new Float32Array(MAX_FLAIRS * 8);
-
-// Cached Beat Layout (ZERO getBoundingClientRect() during rAF!)
-let cachedBeats = []; // { key, t, b, idx, el, docX, docY, w, h, isRest, isAccent, sliceCount, r, g, bCol, pulse, hover, press }
-const beatByKey = new Map();
-const activeScanners = new Map(); // "t:b" -> { beatKey }
-const flairPool = [];
-let cachedClipTop = 0;
-let layoutDirty = true;
-let structureDirty = true;
-let hoveredKey = null;
-let pressedKey = null;
 
 let rafId = null;
 let lastFrameMs = 0;
@@ -644,9 +623,13 @@ let targetNx = 0.5;
 let targetNy = 0.34;
 let gyroActive = false;
 let dirtyFrames = 0;
-let openOverlayCached = false;
 let cachedRandPal = null;
-let contextListenersBound = false;
+let lastTiltRx = '';
+let lastTiltRy = '';
+let lastLightAng = '';
+let beatSyncQueued = false;
+
+const hitTimers = new WeakMap();
 
 const reducedMotionMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const forcedColorsMq = typeof matchMedia === 'function' ? matchMedia('(forced-colors: active)') : null;
@@ -708,42 +691,35 @@ function readThemePaletteRgb() {
     bg: pick('--Background', [0.1, 0.1, 0.14]),
     main: pick('--Main', [0.0, 0.71, 0.19]),
     accent: pick('--Accent', [1.0, 0.6, 0.0]),
-    highlight: pick('--Highlight', [0.5, 0.88, 0.63]),
-    alt1: pick('--Alt1', [0.27, 0.51, 0.71]),
-    alt2: pick('--Alt2', [0.86, 0.08, 0.24]),
   };
 }
 
 function bindContextRecovery() {
-  if (contextListenersBound) return;
+  if (contextListenersBound || !worldCanvas) return;
   contextListenersBound = true;
-  const attach = (canvas, kind) => {
-    if (!canvas) return;
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      stopLoop();
-      if (kind === 'world') { wgl = null; worldProg = null; worldVao = null; }
-      else { bgl = null; beatProg = null; flairProg = null; beatMeshes = {}; instBuf = null; flairVao = null; flairBuf = null; }
-    });
-    canvas.addEventListener('webglcontextrestored', () => {
-      webglFailed = false;
-      if (depthPct > 0 && !isSuppressed() && initWebGL2()) {
-        structureDirty = true;
-        layoutDirty = true;
-        applyDepthCSS();
-        wake(20);
-      }
-    });
-  };
-  attach(worldCanvas, 'world');
-  attach(beatCanvas, 'beat');
+  worldCanvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    stopLoop();
+    wgl = null;
+    worldProg = null;
+    worldVao = null;
+  });
+  worldCanvas.addEventListener('webglcontextrestored', () => {
+    webglFailed = false;
+    if (depthPct > 0 && !isSuppressed() && initWorldGL()) {
+      applyDepthCSS();
+      wake(20);
+    }
+  });
 }
 
-function initWebGL2() {
-  if (wgl && bgl) return true;
+function initWorldGL() {
+  if (wgl && worldProg) return true;
   if (webglFailed) return false;
   try {
-    // 1. World Backdrop Canvas (z-index: 1)
+    // Clean up any legacy beat overlay canvas if ever present
+    document.getElementById('theme-3d-beat-canvas')?.remove();
+
     worldCanvas = document.getElementById('theme-3d-stage-canvas');
     if (!worldCanvas) {
       worldCanvas = document.createElement('canvas');
@@ -760,315 +736,155 @@ function initWebGL2() {
     for (const u of ['uRes','uTime','uDepth','uTheme','uAudio','uLow','uLight','uSkyTop','uSkyBot','uFloorCol','uGridCol','uRimCol','uFillCol']) {
       wLoc[u] = wgl.getUniformLocation(worldProg, u);
     }
-
-    // 2. In-Track Instanced 3D Beats & Flair Canvas (z-index: 6, pointer-events: none)
-    beatCanvas = document.getElementById('theme-3d-beat-canvas');
-    if (!beatCanvas) {
-      beatCanvas = document.createElement('canvas');
-      beatCanvas.id = 'theme-3d-beat-canvas';
-      beatCanvas.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(beatCanvas);
-    }
-    bgl = beatCanvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' });
-    if (!bgl) throw new Error('WebGL2 beat context unavailable');
-    beatProg = compileProgram(bgl, BEAT_VS, BEAT_FS);
-    flairProg = compileProgram(bgl, FLAIR_VS, FLAIR_FS);
-
-    for (const u of ['uRes','uDepth','uCamTilt','uDeckRot','uKeyCol','uFillCol','uRimCol','uLightPos','uStyle','uSpecStr','uRough','uAudio']) {
-      bLoc[u] = bgl.getUniformLocation(beatProg, u);
-    }
-    fLoc.uRes = bgl.getUniformLocation(flairProg, 'uRes');
-
-    instBuf = bgl.createBuffer();
-    bgl.bindBuffer(bgl.ARRAY_BUFFER, instBuf);
-    bgl.bufferData(bgl.ARRAY_BUFFER, instData.byteLength, bgl.DYNAMIC_DRAW);
-
-    const makeShapeVao = (mesh) => {
-      const vao = bgl.createVertexArray();
-      bgl.bindVertexArray(vao);
-      const bindStatic = (loc, arr, size) => {
-        const buf = bgl.createBuffer();
-        bgl.bindBuffer(bgl.ARRAY_BUFFER, buf);
-        bgl.bufferData(bgl.ARRAY_BUFFER, arr, bgl.STATIC_DRAW);
-        bgl.enableVertexAttribArray(loc);
-        bgl.vertexAttribPointer(loc, size, bgl.FLOAT, false, 0, 0);
-      };
-      bindStatic(0, mesh.pos, 3);
-      bindStatic(1, mesh.norm, 3);
-      bindStatic(2, mesh.uv, 2);
-
-      const ebo = bgl.createBuffer();
-      bgl.bindBuffer(bgl.ELEMENT_ARRAY_BUFFER, ebo);
-      bgl.bufferData(bgl.ELEMENT_ARRAY_BUFFER, mesh.idx, bgl.STATIC_DRAW);
-
-      // Shared instanced attribute buffer (stride = 12 floats = 48 bytes)
-      bgl.bindBuffer(bgl.ARRAY_BUFFER, instBuf);
-      for (let k = 0; k < 3; k++) {
-        bgl.enableVertexAttribArray(3 + k);
-        bgl.vertexAttribPointer(3 + k, 4, bgl.FLOAT, false, 48, k * 16);
-        bgl.vertexAttribDivisor(3 + k, 1);
-      }
-      bgl.bindVertexArray(null);
-      return { vao, count: mesh.idx.length };
-    };
-
-    beatMeshes[0] = makeShapeVao(buildBoxMesh());
-    beatMeshes[1] = makeShapeVao(buildPrismMesh(6));
-    beatMeshes[2] = makeShapeVao(buildPrismMesh(16));
-
-    // Flair instanced quad VAO (stride = 8 floats = 32 bytes)
-    flairVao = bgl.createVertexArray();
-    bgl.bindVertexArray(flairVao);
-    flairBuf = bgl.createBuffer();
-    bgl.bindBuffer(bgl.ARRAY_BUFFER, flairBuf);
-    bgl.bufferData(bgl.ARRAY_BUFFER, flairData.byteLength, bgl.DYNAMIC_DRAW);
-    bgl.enableVertexAttribArray(0);
-    bgl.vertexAttribPointer(0, 4, bgl.FLOAT, false, 32, 0);
-    bgl.vertexAttribDivisor(0, 1);
-    bgl.enableVertexAttribArray(1);
-    bgl.vertexAttribPointer(1, 4, bgl.FLOAT, false, 32, 16);
-    bgl.vertexAttribDivisor(1, 1);
-    bgl.bindVertexArray(null);
-
     bindContextRecovery();
-    resizeCanvases();
+    resizeWorldCanvas();
     return true;
   } catch (err) {
-    console.warn('Theme3DStage: WebGL2 unavailable, falling back to CSS 3D depth.', err);
+    console.warn('Theme3DStage: WebGL2 world unavailable, using native CSS 3D depth.', err);
     webglFailed = true;
     return false;
   }
 }
 
-function getEffectiveDpr(isWorld = false) {
-  const raw = window.devicePixelRatio || 1;
-  const isMobile = window.innerWidth <= 767;
-  if (isWorld) return Math.min(isMobile ? 1.0 : 1.25, Math.max(1, raw));
-  return Math.min(isMobile ? 1.25 : 1.5, Math.max(1, raw));
-}
-
-function resizeCanvases() {
+function resizeWorldCanvas() {
+  if (!worldCanvas || !wgl) return;
   const w = Math.max(1, window.innerWidth);
   const h = Math.max(1, window.innerHeight);
-  if (worldCanvas && wgl) {
-    const dpr = getEffectiveDpr(true);
-    worldCanvas.width = Math.round(w * dpr);
-    worldCanvas.height = Math.round(h * dpr);
-    wgl.viewport(0, 0, worldCanvas.width, worldCanvas.height);
-  }
-  if (beatCanvas && bgl) {
-    const dpr = getEffectiveDpr(false);
-    beatCanvas.width = Math.round(w * dpr);
-    beatCanvas.height = Math.round(h * dpr);
-    bgl.viewport(0, 0, beatCanvas.width, beatCanvas.height);
-  }
-  layoutDirty = true;
+  const isMobile = w <= 767;
+  const dpr = Math.min(isMobile ? 1.0 : 1.25, Math.max(1, window.devicePixelRatio || 1));
+  worldCanvas.width = Math.round(w * dpr);
+  worldCanvas.height = Math.round(h * dpr);
+  wgl.viewport(0, 0, worldCanvas.width, worldCanvas.height);
 }
 
-function getScrollOffsets() {
-  const mc = document.querySelector('.main-container');
-  const sx = window.scrollX || 0;
-  const sy = (window.scrollY || 0) + (mc ? mc.scrollTop : 0);
-  return { sx, sy };
+/**
+ * Mounts lightweight 5-face native preserve-3d extrusion walls directly inside every
+ * .beat-square child of .bar-visual (ZERO scroll lag, ZERO tilt drift, ZERO overlay bugs!).
+ */
+function buildBeatWallRig() {
+  const rig = document.createElement('span');
+  rig.className = 'd3-beat-walls';
+  rig.setAttribute('aria-hidden', 'true');
+  rig.innerHTML =
+    '<i class="d3-w d3-w-b"></i>'
+    + '<i class="d3-w d3-w-t"></i>'
+    + '<i class="d3-w d3-w-l"></i>'
+    + '<i class="d3-w d3-w-r"></i>'
+    + '<i class="d3-w-glint"></i>'
+    + '<i class="d3-w-flair"></i>';
+  return rig;
 }
 
-/** Lightweight check of the 3 sticky top bars ONLY (safe to call on scroll!) */
-function updateClipTop() {
-  let clipTop = 0;
-  for (const id of ['sticky-mobile-controls', 'sticky-edit-filter-bar', 'mt-workspace-bar']) {
-    const el = document.getElementById(id);
-    if (!el || el.hidden) continue;
-    const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
-    if (cs.position === 'fixed' || cs.position === 'sticky') {
-      const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.top >= -4 && r.bottom < window.innerHeight * 0.48) {
-        clipTop = Math.max(clipTop, Math.ceil(r.bottom));
-      }
+export function sync3DBeatBlocks() {
+  const root = document.getElementById('all-tracks-wrapper');
+  if (!root) return;
+  const active = depthPct > 0 && !isSuppressed();
+  if (!active) {
+    root.querySelectorAll('.d3-beat-walls').forEach((el) => el.remove());
+    return;
+  }
+  const squares = root.querySelectorAll('.bar-visual .beat-square[data-beat-index]');
+  for (let i = 0; i < squares.length; i++) {
+    const sq = squares[i];
+    if (!sq.querySelector(':scope > .d3-beat-walls')) {
+      sq.appendChild(buildBeatWallRig());
     }
   }
-  cachedClipTop = clipTop;
 }
 
-let lastTiltRx = '';
-let lastTiltRy = '';
-let inRenderFrame = false;
-
-/** Live batched read of every beat square's exact current viewport rect (zero interleaved DOM writes!) */
-function readLiveBeatRects() {
-  layoutDirty = false;
-  updateClipTop();
-  for (let i = 0; i < cachedBeats.length; i++) {
-    const b = cachedBeats[i];
-    if (!b.el?.isConnected) { b.w = 0; b.h = 0; continue; }
-    const r = b.el.getBoundingClientRect();
-    b.screenX = r.left + r.width * 0.5;
-    b.screenY = r.top + r.height * 0.5;
-    b.w = r.width;
-    b.h = r.height;
-  }
-}
-
-function refreshCachedLayout() {
-  readLiveBeatRects();
-}
-
-/** Rebuild cached beat metadata ONLY when musical structure changes */
-export function sync3DBeatBlocks(force = false) {
-  if (!force && !structureDirty) return;
-  structureDirty = false;
-
-  const prevPulses = new Map();
-  for (const b of cachedBeats) {
-    if (b.pulse > 0.01) prevPulses.set(b.key, b.pulse);
-  }
-
-  cachedBeats = [];
-  beatByKey.clear();
-
-  const tracks = AppState.getTracks?.() || [];
-  const pal = readThemePaletteRgb();
-  cachedRandPal = pal;
-  const cycle = [pal.main, pal.accent, pal.alt1, pal.alt2, pal.highlight];
-  const anySolo = tracks.some((t) => t.solo);
-
-  for (let tIdx = 0; tIdx < tracks.length; tIdx++) {
-    const track = tracks[tIdx];
-    const bars = track.barSettings || [];
-    const effMuted = Boolean(track.muted) || (anySolo && !track.solo);
-    const tCol = cycle[tIdx % cycle.length];
-
-    for (let bIdx = 0; bIdx < bars.length; bIdx++) {
-      const bar = bars[bIdx];
-      const barEl = document.querySelector(`.bar-visual[data-container-index="${tIdx}"][data-bar-index="${bIdx}"]`);
-      if (!barEl) continue;
-
-      const slots = getVisualBeatSlots(bar);
-      const rests = new Set(bar.rests || []);
-      const velocities = bar.velocities || {};
-      const slices = bar.beatSlices || {};
-      const beatSounds = bar.beatSounds || {};
-
-      for (const slot of slots) {
-        const beatIdx = slot.index;
-        const beatEl = barEl.querySelector(`.beat-square[data-beat-index="${beatIdx}"]`);
-        if (!beatEl) continue;
-
-        const isRest = rests.has(beatIdx);
-        const vel = velocities[beatIdx] ?? (slot.mainBeat ? 0.9 : 0.65);
-        const isAccent = !isRest && vel >= 0.95;
-        const sliceCount = Number(slices[beatIdx]) || 1;
-        const hasCustomSound = !isRest && Boolean(beatSounds[beatIdx]);
-
-        let rgb;
-        if (effMuted) rgb = [0.34, 0.36, 0.42];
-        else if (isRest) rgb = [pal.bg[0] * 0.5 + 0.25, pal.bg[1] * 0.5 + 0.25, pal.bg[2] * 0.5 + 0.28];
-        else if (hasCustomSound) rgb = pal.alt2;
-        else if (isAccent) rgb = pal.accent;
-        else if (slot.mainBeat) rgb = tCol;
-        else rgb = [tCol[0] * 0.58 + pal.highlight[0] * 0.42, tCol[1] * 0.58 + pal.highlight[1] * 0.42, tCol[2] * 0.58 + pal.highlight[2] * 0.42];
-
-        const key = `${tIdx}:${bIdx}:${beatIdx}`;
-        const entry = {
-          key, t: tIdx, b: bIdx, idx: beatIdx, el: beatEl,
-          screenX: 0, screenY: 0, w: 0, h: 0,
-          isRest, isAccent, sliceCount,
-          r: rgb[0], g: rgb[1], bCol: rgb[2],
-          pulse: prevPulses.get(key) || 0,
-          hover: 0, press: 0,
-        };
-        cachedBeats.push(entry);
-        beatByKey.set(key, entry);
-      }
-    }
-  }
-  layoutDirty = true;
-  refreshCachedLayout();
-  wake(20);
-}
-
-function checkOverlayVisible() {
-  openOverlayCached = Boolean(
-    document.querySelector(
-      '.modal[style*="display: flex"], .modal[style*="display: block"], '
-      + '#theme-menu:not([hidden]), #visualizer-mode-menu:not([hidden]), '
-      + '.subdivision-options-container.visible, '
-      + '#mt-minimap-drawer:not([hidden]), .mt-minimap-drawer.is-open, '
-      + '#su-mini-fx-popover:not([hidden]), #su-bar-tempo-popover:not([hidden]), '
-      + '#ux-slice-picker:not([hidden]), .beat-precision-preview'
-    )
-  );
-  // Restore underlying CSS 3D beat faces whenever the WebGL beat overlay yields to an open menu/modal
-  document.body?.classList.toggle('theme-3d-overlay-open', openOverlayCached);
+function scheduleBeatSync() {
+  if (beatSyncQueued) return;
+  beatSyncQueued = true;
+  requestAnimationFrame(() => {
+    beatSyncQueued = false;
+    sync3DBeatBlocks();
+  });
 }
 
 function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
   if (depthPct <= 0 || isSuppressed()) return;
-  const key = `${trackIndex}:${barIndex}:${beatIndex}`;
-  activeScanners.set(`${trackIndex}:${barIndex}`, key);
-  const entry = beatByKey.get(key);
-  if (entry && !entry.isRest) {
-    entry.pulse = 1.0;
-    const prof = getProfile(activeTheme);
-    if (flairPool.length >= MAX_FLAIRS - 6) flairPool.shift();
-    flairPool.push({
-      beatKey: key,
-      screenX: entry.screenX, screenY: entry.screenY,
-      size: Math.max(entry.w, entry.h) * 0.65,
-      life: 1.0,
-      r: prof.rim[0], g: prof.rim[1], b: prof.rim[2],
-      type: prof.flair,
-    });
+  const sq = document.querySelector(
+    `.bar-visual[data-container-index="${trackIndex}"][data-bar-index="${barIndex}"] .beat-square[data-beat-index="${beatIndex}"]`
+  );
+  if (!sq || sq.classList.contains('rested')) return;
+  const prevTimer = hitTimers.get(sq);
+  if (prevTimer) clearTimeout(prevTimer);
+
+  sq.classList.remove('d3-beat-hit');
+  // Trigger clean CSS keyframe restart on the flair burst without forcing whole-page reflow
+  const flair = sq.querySelector(':scope > .d3-beat-walls > .d3-w-flair');
+  if (flair) {
+    flair.classList.remove('is-burst');
+    void flair.offsetWidth;
+    flair.classList.add('is-burst');
   }
-  wake(40);
+  sq.classList.add('d3-beat-hit');
+  const timer = setTimeout(() => {
+    sq.classList.remove('d3-beat-hit');
+    flair?.classList.remove('is-burst');
+    hitTimers.delete(sq);
+  }, 240);
+  hitTimers.set(sq, timer);
+  wake(18);
 }
 
 function clear3DPlayheads() {
-  activeScanners.clear();
-  wake(10);
+  document.querySelectorAll('.beat-square.d3-beat-hit').forEach((sq) => {
+    sq.classList.remove('d3-beat-hit');
+    sq.querySelector(':scope > .d3-beat-walls > .d3-w-flair')?.classList.remove('is-burst');
+  });
 }
 
 function applyDepthCSS() {
   const norm = isSuppressed() ? 0 : depthPct / 100;
   const root = document.documentElement;
+  const prof = getProfile(activeTheme);
   root.style.setProperty('--theme-3d-depth', norm.toFixed(3));
   root.style.setProperty('--theme-3d-tilt-lock', tiltLocked ? '0' : '1');
   document.body?.classList.toggle('theme-3d-active', norm > 0);
-  document.body?.classList.toggle('theme-3d-beats-gl', norm > 0 && !webglFailed);
+  document.body?.classList.remove('theme-3d-beats-gl', 'theme-3d-overlay-open');
   document.body?.classList.toggle('theme-3d-tilt-locked', tiltLocked);
   document.body.dataset.theme3dDepth = String(Math.round(norm * 100));
+  document.body.dataset.theme3dFlair = prof.flair;
 
   if (norm <= 0) {
+    lastTiltRx = '';
+    lastTiltRy = '';
+    lastLightAng = '';
     root.style.setProperty('--d3-card-rx', '0deg');
     root.style.setProperty('--d3-card-ry', '0deg');
-    document.body?.classList.remove('theme-3d-overlay-open');
+    root.style.setProperty('--d3-light-ang', '145deg');
   }
 
-  const show = norm > 0 && !webglFailed;
+  const showWorld = norm > 0 && !webglFailed;
   if (worldCanvas) {
-    worldCanvas.style.display = show ? 'block' : 'none';
-    worldCanvas.style.opacity = show ? String(Math.min(1, 0.35 + norm * 0.65)) : '0';
-  }
-  if (beatCanvas) {
-    beatCanvas.style.display = show ? 'block' : 'none';
-    beatCanvas.style.opacity = show ? '1' : '0';
+    worldCanvas.style.display = showWorld ? 'block' : 'none';
+    worldCanvas.style.opacity = showWorld ? String(Math.min(1, 0.35 + norm * 0.65)) : '0';
   }
 }
 
-/** Update ONLY GPU-composited transform tilt vars (skips redundant writes!) */
+/** Update ONLY GPU-composited deck tilt & directional light angle CSS variables */
 function updateCompositorTilt(norm) {
-  const tiltMul = tiltLocked ? 0 : 1;
-  const cardRx = (((4.0 * norm) + (0.5 - smoothNy) * 9.5 * norm) * tiltMul).toFixed(2) + 'deg';
-  const cardRy = (((smoothNx - 0.5) * 11 * norm) * tiltMul).toFixed(2) + 'deg';
-  if (cardRx === lastTiltRx && cardRy === lastTiltRy) return;
+  const cardRx = tiltLocked
+    ? `${(5.5 * norm).toFixed(2)}deg`
+    : `${((5.5 * norm) + (0.5 - smoothNy) * 10.0 * norm).toFixed(2)}deg`;
+  const cardRy = tiltLocked
+    ? '0deg'
+    : `${((smoothNx - 0.5) * 12.0 * norm).toFixed(2)}deg`;
+  const lightAng = `${Math.round(135 + (smoothNx - 0.5) * 70 + (smoothNy - 0.5) * 35)}deg`;
+
+  if (cardRx === lastTiltRx && cardRy === lastTiltRy && lightAng === lastLightAng) return;
   lastTiltRx = cardRx;
   lastTiltRy = cardRy;
+  lastLightAng = lightAng;
+
   const root = document.documentElement;
   root.style.setProperty('--d3-card-rx', cardRx);
   root.style.setProperty('--d3-card-ry', cardRy);
+  root.style.setProperty('--d3-light-ang', lightAng);
 }
 
-function wake(frames = 24) {
+function wake(frames = 20) {
   dirtyFrames = Math.max(dirtyFrames, frames);
   if (rafId === null && depthPct > 0 && !isSuppressed() && !document.hidden) {
     lastFrameMs = performance.now();
@@ -1083,16 +899,13 @@ function stopLoop() {
   }
 }
 
-function renderLoop(now, fromScroll = false) {
-  if (!fromScroll) rafId = null;
-  if (inRenderFrame || depthPct <= 0 || isSuppressed() || document.hidden) return;
-  inRenderFrame = true;
+function renderLoop(now) {
+  rafId = null;
+  if (depthPct <= 0 || isSuppressed() || document.hidden) return;
 
-  const dt = fromScroll ? 0.001 : Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000));
-  if (!fromScroll) lastFrameMs = now;
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000));
+  lastFrameMs = now;
   const norm = depthPct / 100;
-
-  if (structureDirty) sync3DBeatBlocks(true);
 
   // Strictly real audio energy (0 when silent — zero fake equalizer motion!)
   const audio = visualBus.audio;
@@ -1111,17 +924,14 @@ function renderLoop(now, fromScroll = false) {
   }
   smoothNx += (targetNx - smoothNx) * Math.min(1, dt * 7);
   smoothNy += (targetNy - smoothNy) * Math.min(1, dt * 7);
-
-  // Apply CSS deck tilt FIRST, then read exact frame-live beat rects in one tight batched pass!
   updateCompositorTilt(norm);
-  if (!openOverlayCached) readLiveBeatRects();
 
   phaseSec += dt * (audio.isPlaying ? (1 + realEnergy * 1.4) : 0.28);
   const prof = getProfile(activeTheme);
   const isRand = activeTheme === 'random';
   const randPal = isRand ? (cachedRandPal || (cachedRandPal = readThemePaletteRgb())) : null;
 
-  // === DRAW CALL #1: Full-Screen Procedural 3D World Backdrop ===
+  // === SINGLE DRAW CALL: Full-Screen Procedural 3D World Backdrop ===
   if (wgl && worldProg) {
     wgl.useProgram(worldProg);
     wgl.bindVertexArray(worldVao);
@@ -1141,189 +951,12 @@ function renderLoop(now, fromScroll = false) {
     wgl.drawArrays(wgl.TRIANGLE_STRIP, 0, 4);
   }
 
-  // === DRAW CALL #2 & #3: Single Instanced In-Track 3D Beats + Flair Overlay ===
-  let anyMoving = false;
-  if (bgl && beatProg) {
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
-    const dpr = beatCanvas.width / w;
-
-    bgl.disable(bgl.SCISSOR_TEST);
-    bgl.clearColor(0, 0, 0, 0);
-    bgl.clear(bgl.COLOR_BUFFER_BIT | bgl.DEPTH_BUFFER_BIT);
-
-    if (!openOverlayCached) {
-      const extrudeBaseZ = 12 + norm * 28;
-      let instCount = 0;
-
-      for (let i = 0; i < cachedBeats.length && instCount < MAX_INSTANCES; i++) {
-        const st = cachedBeats[i];
-        if (st.w < 3 || st.h < 3) continue;
-
-        const screenX = st.screenX;
-        const screenY = st.screenY;
-        if (screenY + st.h < cachedClipTop || screenY - st.h > h || screenX + st.w < 0 || screenX - st.w > w) continue;
-
-        // Smooth launch spring & hover/press mechanical physics
-        if (st.pulse > 0.004) {
-          st.pulse *= Math.pow(0.032, dt);
-          anyMoving = true;
-        } else st.pulse = 0;
-
-        const hTarget = hoveredKey === st.key ? 1 : 0;
-        const pTarget = pressedKey === st.key ? 1 : 0;
-        if (Math.abs(hTarget - st.hover) > 0.01) { st.hover += (hTarget - st.hover) * Math.min(1, dt * 14); anyMoving = true; }
-        else st.hover = hTarget;
-        if (Math.abs(pTarget - st.press) > 0.01) { st.press += (pTarget - st.press) * Math.min(1, dt * 20); anyMoving = true; }
-        else st.press = pTarget;
-
-        const cx = screenX - w * 0.5;
-        const cy = h * 0.5 - screenY;
-        const restMul = st.isRest ? 0.24 : st.isAccent ? 1.28 : 1.0;
-        const dz = Math.max(4, extrudeBaseZ * restMul * (1 - st.press * 0.55) + st.hover * 9 * norm + st.pulse * (28 + norm * 34));
-        const pz = (st.isRest ? -4 : st.isAccent ? 6 : 0) * norm + st.hover * 7 * norm - st.press * 9 * norm + st.pulse * (22 + norm * 28);
-        const flags = (st.isRest ? 1 : 0) + (st.isAccent ? 2 : 0);
-        const em = (st.isAccent ? 0.34 : 0.14) + st.hover * 0.22;
-
-        if (st.sliceCount > 1 && !st.isRest) {
-          // Multi-blade sliced 3D sub-pillars packed into the SAME single instanced draw call!
-          const blades = Math.min(6, st.sliceCount);
-          const gap = Math.min(3, st.w * 0.07);
-          const bw = Math.max(3, (st.w - gap * (blades - 1)) / blades);
-          for (let s = 0; s < blades && instCount < MAX_INSTANCES; s++) {
-            const bx = cx - st.w * 0.5 + bw * 0.5 + s * (bw + gap);
-            const o = instCount * 12;
-            instData[o]     = bx;
-            instData[o + 1] = cy;
-            instData[o + 2] = bw;
-            instData[o + 3] = st.h * 0.92;
-            instData[o + 4] = dz * (0.88 + (s % 2) * 0.26);
-            instData[o + 5] = pz;
-            instData[o + 6] = st.pulse;
-            instData[o + 7] = flags | 2;
-            instData[o + 8] = prof.rim[0];
-            instData[o + 9] = prof.rim[1];
-            instData[o + 10] = prof.rim[2];
-            instData[o + 11] = em + 0.2;
-            instCount++;
-          }
-        } else {
-          const o = instCount * 12;
-          instData[o]     = cx;
-          instData[o + 1] = cy;
-          instData[o + 2] = st.w * (1 + st.pulse * 0.07 - st.press * 0.04);
-          instData[o + 3] = st.h * (1 + st.pulse * 0.09 - st.press * 0.04);
-          instData[o + 4] = dz;
-          instData[o + 5] = pz;
-          instData[o + 6] = st.pulse;
-          instData[o + 7] = flags;
-          instData[o + 8] = st.r;
-          instData[o + 9] = st.g;
-          instData[o + 10] = st.bCol;
-          instData[o + 11] = em;
-          instCount++;
-        }
-      }
-
-      // Scissor-clip strictly below sticky top bars!
-      const visH = Math.max(0, Math.round((h - cachedClipTop) * dpr));
-      bgl.enable(bgl.SCISSOR_TEST);
-      bgl.scissor(0, 0, beatCanvas.width, visH);
-
-      if (instCount > 0) {
-        bgl.enable(bgl.DEPTH_TEST);
-        bgl.enable(bgl.BLEND);
-        bgl.blendFunc(bgl.SRC_ALPHA, bgl.ONE_MINUS_SRC_ALPHA);
-
-        bgl.useProgram(beatProg);
-        bgl.bindBuffer(bgl.ARRAY_BUFFER, instBuf);
-        bgl.bufferSubData(bgl.ARRAY_BUFFER, 0, instData.subarray(0, instCount * 12));
-
-        const tiltMul = tiltLocked ? 0 : 1;
-        bgl.uniform2f(bLoc.uRes, w, h);
-        bgl.uniform1f(bLoc.uDepth, norm);
-        bgl.uniform2f(bLoc.uCamTilt, (smoothNx - 0.5) * 145 * norm * tiltMul, (0.5 - smoothNy) * 115 * norm * tiltMul);
-        bgl.uniform2f(bLoc.uDeckRot, (0.08 + (0.5 - smoothNy) * 0.16) * norm * tiltMul, ((smoothNx - 0.5) * 0.19) * norm * tiltMul);
-        bgl.uniform3fv(bLoc.uKeyCol, prof.key);
-        bgl.uniform3fv(bLoc.uFillCol, isRand ? randPal.main : prof.fill);
-        bgl.uniform3fv(bLoc.uRimCol, isRand ? randPal.accent : prof.rim);
-        bgl.uniform3f(bLoc.uLightPos, (smoothNx - 0.5) * 900, 320 + (0.5 - smoothNy) * 350, 680);
-        bgl.uniform1f(bLoc.uStyle, prof.style);
-        bgl.uniform1f(bLoc.uSpecStr, prof.spec);
-        bgl.uniform1f(bLoc.uRough, prof.rough);
-        bgl.uniform1f(bLoc.uAudio, realEnergy);
-
-        const shape = beatMeshes[prof.shape] || beatMeshes[0];
-        bgl.bindVertexArray(shape.vao);
-        bgl.drawElementsInstanced(bgl.TRIANGLES, shape.count, bgl.UNSIGNED_SHORT, 0, instCount);
-      }
-
-      // === DRAW CALL #3: Theme Flair Bursts & Per-Bar Playhead Laser Scanners (ONLY when active!) ===
-      let fCount = 0;
-      for (const beatKey of activeScanners.values()) {
-        if (fCount >= MAX_FLAIRS) break;
-        const st = beatByKey.get(beatKey);
-        if (!st || st.w < 3) continue;
-        const cx = st.screenX - w * 0.5;
-        const cy = h * 0.5 - st.screenY;
-        const o = fCount * 8;
-        flairData[o] = cx; flairData[o + 1] = cy; flairData[o + 2] = st.h * 0.65; flairData[o + 3] = 1.0;
-        flairData[o + 4] = prof.rim[0]; flairData[o + 5] = prof.rim[1]; flairData[o + 6] = prof.rim[2]; flairData[o + 7] = 5.0;
-        fCount++;
-      }
-      for (let i = flairPool.length - 1; i >= 0; i--) {
-        const fl = flairPool[i];
-        fl.life -= dt * 2.5;
-        if (fl.life <= 0) {
-          flairPool.splice(i, 1);
-        } else if (fCount < MAX_FLAIRS) {
-          anyMoving = true;
-          const liveBeat = fl.beatKey ? beatByKey.get(fl.beatKey) : null;
-          if (liveBeat && liveBeat.w >= 3) {
-            fl.screenX = liveBeat.screenX;
-            fl.screenY = liveBeat.screenY;
-          }
-          const t = 1 - fl.life;
-          const o = fCount * 8;
-          flairData[o] = fl.screenX - w * 0.5;
-          flairData[o + 1] = h * 0.5 - fl.screenY;
-          flairData[o + 2] = fl.size * (0.7 + t * 2.2);
-          flairData[o + 3] = fl.life;
-          flairData[o + 4] = fl.r; flairData[o + 5] = fl.g; flairData[o + 6] = fl.b; flairData[o + 7] = fl.type;
-          fCount++;
-        }
-      }
-
-      if (fCount > 0) {
-        bgl.disable(bgl.DEPTH_TEST);
-        bgl.blendFunc(bgl.SRC_ALPHA, bgl.ONE);
-        bgl.useProgram(flairProg);
-        bgl.uniform2f(fLoc.uRes, w, h);
-        bgl.bindVertexArray(flairVao);
-        bgl.bindBuffer(bgl.ARRAY_BUFFER, flairBuf);
-        bgl.bufferSubData(bgl.ARRAY_BUFFER, 0, flairData.subarray(0, fCount * 8));
-        bgl.drawArraysInstanced(bgl.TRIANGLE_STRIP, 0, 4, fCount);
-      }
-      bgl.disable(bgl.SCISSOR_TEST);
-    }
-  }
-
-  inRenderFrame = false;
-  if (fromScroll) return;
-
   const settling = Math.abs(targetNx - smoothNx) > 0.003 || Math.abs(targetNy - smoothNy) > 0.003;
   if (dirtyFrames > 0) dirtyFrames--;
   const isAnimatedTheme = prof.id === 1 || prof.id === 2 || prof.id === 7 || prof.id === 8;
-  if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || (isAnimatedTheme && norm > 0 && ptr.active > 0.01)) {
+  if (audio.isPlaying || settling || dirtyFrames > 0 || (isAnimatedTheme && norm > 0 && ptr.active > 0.01)) {
     rafId = requestAnimationFrame(renderLoop);
   }
-}
-
-function resolveBeatKeyFromTarget(target) {
-  const sq = target?.closest?.('.beat-square[data-beat-index]');
-  const bar = sq?.closest?.('.bar-visual');
-  if (!sq || !bar) return null;
-  return `${bar.dataset.containerIndex}:${bar.dataset.barIndex}:${sq.dataset.beatIndex}`;
 }
 
 function bindGlobalListeners() {
@@ -1331,45 +964,9 @@ function bindGlobalListeners() {
   listenersBound = true;
 
   window.addEventListener('resize', () => {
-    resizeCanvases();
-    if (depthPct > 0) wake(12);
+    resizeWorldCanvas();
+    if (depthPct > 0) wake(10);
   }, { passive: true });
-
-  // Capture-phase scroll catches window, .main-container, AND horizontal .bar-display-container scroll
-  // and immediately paints the updated live rects on the exact same browser frame!
-  const onScroll = () => {
-    if (depthPct > 0 && !isSuppressed()) {
-      renderLoop(performance.now(), true);
-      wake(10);
-    }
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-
-  // Track CSS transitions & FLIP animations inside tracks at 60fps so 3D beats never lag behind!
-  const tracksAnimRoot = document.getElementById('all-tracks-wrapper');
-  if (tracksAnimRoot) {
-    const onAnim = () => { if (depthPct > 0 && !isSuppressed()) wake(24); };
-    tracksAnimRoot.addEventListener('transitionrun', onAnim, true);
-    tracksAnimRoot.addEventListener('transitionstart', onAnim, true);
-    tracksAnimRoot.addEventListener('animationstart', onAnim, true);
-  }
-
-  document.addEventListener('pointerover', (e) => {
-    if (depthPct <= 0) return;
-    const k = resolveBeatKeyFromTarget(e.target);
-    if (k !== hoveredKey) { hoveredKey = k; wake(16); }
-  }, true);
-  document.addEventListener('pointerdown', (e) => {
-    if (depthPct <= 0) return;
-    const k = resolveBeatKeyFromTarget(e.target);
-    if (k) { pressedKey = k; wake(16); }
-  }, true);
-  ['pointerup', 'pointercancel'].forEach((ev) => {
-    document.addEventListener(ev, () => {
-      if (pressedKey) { pressedKey = null; wake(16); }
-    }, true);
-  });
 
   window.addEventListener('deviceorientation', (e) => {
     if (depthPct <= 0 || tiltLocked || isSuppressed()) return;
@@ -1390,8 +987,8 @@ function bindGlobalListeners() {
     cachedRandPal = readThemePaletteRgb();
     applyDepthCSS();
     if (depthPct > 0 && !isSuppressed()) {
-      structureDirty = true;
-      wake(18);
+      scheduleBeatSync();
+      wake(16);
     }
   });
 
@@ -1403,52 +1000,35 @@ function bindGlobalListeners() {
 
   for (const ev of ['trackselectionchanged', 'barstructurechanged', 'historyapplied', 'appstatechange', 'editmodechanged']) {
     document.addEventListener(ev, () => {
-      if (depthPct > 0) { structureDirty = true; layoutDirty = true; wake(12); }
+      if (depthPct > 0 && !isSuppressed()) scheduleBeatSync();
     });
   }
   AppState.subscribeMusicalMutations?.(() => {
-    if (depthPct > 0) { structureDirty = true; wake(12); }
+    if (depthPct > 0 && !isSuppressed()) scheduleBeatSync();
   });
 
   const tracksRoot = document.getElementById('all-tracks-wrapper');
   if (tracksRoot && typeof MutationObserver !== 'undefined') {
-    const mo = new MutationObserver(() => {
-      if (depthPct > 0) { structureDirty = true; layoutDirty = true; wake(12); }
+    const mo = new MutationObserver((mutations) => {
+      if (depthPct <= 0 || isSuppressed()) return;
+      for (const m of mutations) {
+        for (const n of m.addedNodes) {
+          if (n.nodeType === 1 && !n.classList?.contains('d3-beat-walls')) {
+            scheduleBeatSync();
+            return;
+          }
+        }
+      }
     });
     mo.observe(tracksRoot, { childList: true, subtree: true });
   }
-  if (tracksRoot && typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => {
-      if (depthPct > 0 && !isSuppressed()) { layoutDirty = true; wake(8); }
-    });
-    ro.observe(tracksRoot);
-  }
-  document.addEventListener('toggle', () => {
-    if (depthPct > 0 && !isSuppressed()) { layoutDirty = true; wake(10); }
-  }, true);
-
-  const scheduleOverlaySync = () => {
-    if (depthPct > 0) {
-      requestAnimationFrame(() => {
-        checkOverlayVisible();
-        layoutDirty = true;
-        wake(8);
-      });
-    }
-  };
-  document.addEventListener('click', scheduleOverlaySync, true);
-  document.addEventListener('pointerup', scheduleOverlaySync, true);
-  document.addEventListener('contextmenu', scheduleOverlaySync, true);
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') scheduleOverlaySync();
-  }, true);
 
   visualBus.subscribePointer(() => {
     gyroActive = false;
-    if (depthPct > 0 && !isSuppressed()) wake(18);
+    if (depthPct > 0 && !isSuppressed()) wake(16);
   });
   visualBus.subscribeBeat(() => {
-    if (depthPct > 0 && !isSuppressed()) wake(24);
+    if (depthPct > 0 && !isSuppressed()) wake(18);
   });
 }
 
@@ -1461,21 +1041,16 @@ export function set3DDepth(nextPct, { persist = true } = {}) {
 
   if (depthPct <= 0 || isSuppressed()) {
     stopLoop();
+    clear3DPlayheads();
+    sync3DBeatBlocks();
     return depthPct;
   }
 
   updateCompositorTilt(depthPct / 100);
-  if (!initWebGL2()) {
-    applyDepthCSS();
-    return depthPct;
-  }
-
-  checkOverlayVisible();
-  structureDirty = true;
-  layoutDirty = true;
+  initWorldGL();
   applyDepthCSS();
-  sync3DBeatBlocks(true);
-  wake(24);
+  sync3DBeatBlocks();
+  wake(20);
   return depthPct;
 }
 
@@ -1486,7 +1061,7 @@ export function set3DTiltLocked(locked) {
   controlsApi?.sync(depthPct);
   if (depthPct > 0) {
     updateCompositorTilt(depthPct / 100);
-    wake(14);
+    wake(12);
   }
 }
 
@@ -1604,22 +1179,17 @@ if (typeof window !== 'undefined') {
     get3DDepth,
     sync3DBeatBlocks,
     getStats: () => {
-      let maxDriftPx = 0;
-      for (const b of cachedBeats) {
-        if (!b.el?.isConnected || b.w < 3) continue;
-        const r = b.el.getBoundingClientRect();
-        const dx = Math.abs(b.screenX - (r.left + r.width * 0.5));
-        const dy = Math.abs(b.screenY - (r.top + r.height * 0.5));
-        if (dx > maxDriftPx) maxDriftPx = dx;
-        if (dy > maxDriftPx) maxDriftPx = dy;
-      }
+      const root = document.getElementById('all-tracks-wrapper');
+      const tracks = root ? root.querySelectorAll('.track').length : 0;
+      const bars = root ? root.querySelectorAll('.bar-visual').length : 0;
+      const beats = root ? root.querySelectorAll('.bar-visual .beat-square[data-beat-index] > .d3-beat-walls').length : 0;
       return {
-        engine: 'webgl2-instanced',
-        tracks: new Set(cachedBeats.map((v) => v.t)).size,
-        bars: new Set(cachedBeats.map((v) => `${v.t}:${v.b}`)).size,
-        beats: cachedBeats.length,
+        engine: 'webgl2-world+native-3d-beats',
+        tracks,
+        bars,
+        beats,
         flair: getProfile(activeTheme).flair,
-        maxDriftPx,
+        zeroLagNative: true,
       };
     },
   };

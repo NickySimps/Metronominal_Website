@@ -290,16 +290,16 @@ const themes = {
         '--font-family': '"Roboto Mono", "Inter", monospace',
         '--text-shadow': 'none'
     },
-    evangelion01: { // Robot — NERV HQ Industrial Orange Controls on Unit-01 Violet Hex Armor
+    evangelion01: { // Robot — NERV HQ Industrial Orange Controls on Vivid Unit-01 Royal Purple Hex Armor
         '--Main': '#e87214',
-        '--Background': '#171224',
+        '--Background': '#32165c',
         '--Accent': '#7dff3b',
         '--Highlight': '#f5952a',
         '--Alt1': '#c84b0c',
         '--Alt2': '#c92e1a',
         '--TextOnMain': '#120b1c',
-        '--TextPrimary': '#f5f0ff',
-        '--TextSecondary': '#d4c8eb',
+        '--TextPrimary': '#f7f2ff',
+        '--TextSecondary': '#dfceff',
         '--SubdivisionBeatColor': '#7dff3b',
         '--HighlightedBeatColor': '#ffb347',
         '--ActiveBarBackground': 'rgba(255, 140, 26, 0.22)',
