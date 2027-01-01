@@ -5815,8 +5815,23 @@ body.synthwave-theme #rehearsal-tools-panel[open]::before {
 }
 
 /* ===========================================================================
- * 15. Hybrid Three.js 3D Theme Stage & Bottom-of-Theme-Drawer 3D Depth Slider
+ * 15. Full-Depth Hybrid Three.js 3D Stage & 5-Tier UI Extrusion Engine (v261)
  * =========================================================================== */
+:root {
+  --theme-3d-depth: 0;
+  --d3-card-rx: 0deg;
+  --d3-card-ry: 0deg;
+  --d3-sx: 0;
+  --d3-sy: 1;
+  --d3-lx: 50%;
+  --d3-ly: 18%;
+  --d3-edge-1: color-mix(in srgb, var(--Main, #444) 55%, #000 45%);
+  --d3-edge-2: color-mix(in srgb, var(--Main, #333) 32%, #000 68%);
+  --d3-edge-3: color-mix(in srgb, var(--Main, #222) 15%, #000 85%);
+  --d3-rim: rgba(255, 255, 255, 0.45);
+  --d3-spec: rgba(255, 255, 255, 0.22);
+}
+
 #theme-3d-stage-canvas {
   position: fixed;
   inset: 0;
@@ -5838,25 +5853,362 @@ body.theme-3d-active #abgAmbientCanvas {
 }
 
 body.theme-3d-active #surface-texture {
-  opacity: calc(0.78 * (1 - var(--theme-3d-depth, 0) * 0.58)) !important;
+  opacity: calc(0.76 * (1 - var(--theme-3d-depth, 0) * 0.62)) !important;
 }
 
+/* Theme-specific 3D extruded wall materials */
+body.theme-3d-active[data-plate="synthwave"] {
+  --d3-edge-1: #ff2ad4;
+  --d3-edge-2: #5b1099;
+  --d3-edge-3: #00d9ff;
+  --d3-rim: rgba(0, 245, 255, 0.72);
+  --d3-spec: rgba(255, 42, 212, 0.28);
+}
+
+body.theme-3d-active[data-plate="evangelion01"] {
+  --d3-edge-1: #ff8a1e;
+  --d3-edge-2: #2f3542;
+  --d3-edge-3: #14171f;
+  --d3-rim: rgba(141, 255, 42, 0.58);
+  --d3-spec: rgba(255, 168, 60, 0.26);
+}
+
+body.theme-3d-active[data-plate="spiderMan"] {
+  --d3-edge-1: #c41624;
+  --d3-edge-2: #123678;
+  --d3-edge-3: #071430;
+  --d3-rim: rgba(168, 216, 255, 0.62);
+  --d3-spec: rgba(220, 240, 255, 0.32);
+}
+
+body.theme-3d-active[data-plate="gundam"] {
+  --d3-edge-1: #0050a0;
+  --d3-edge-2: #64748b;
+  --d3-edge-3: #cc0000;
+  --d3-rim: rgba(255, 255, 255, 0.72);
+  --d3-spec: rgba(255, 232, 160, 0.28);
+}
+
+body.theme-3d-active[data-plate="iceCream"] {
+  /* Ice-cream sandwich layered wafer + cream filling extruded wall! */
+  --d3-edge-1: #4a2816;
+  --d3-edge-2: #fff6e6;
+  --d3-edge-3: #3b1e0e;
+  --d3-rim: rgba(255, 246, 230, 0.85);
+  --d3-spec: rgba(255, 210, 230, 0.3);
+}
+
+body.theme-3d-active[data-plate="helloKitty"] {
+  --d3-edge-1: #ff85b3;
+  --d3-edge-2: #e04d86;
+  --d3-edge-3: #b82c64;
+  --d3-rim: rgba(255, 255, 255, 0.85);
+  --d3-spec: rgba(255, 240, 248, 0.36);
+}
+
+body.theme-3d-active[data-plate="default"],
+body.theme-3d-active[data-plate="beach"] {
+  --d3-edge-1: #6e4f2e;
+  --d3-edge-2: #4b331b;
+  --d3-edge-3: #2c1d0e;
+  --d3-rim: rgba(255, 248, 224, 0.65);
+  --d3-spec: rgba(255, 244, 200, 0.26);
+}
+
+body.theme-3d-active[data-plate="comicBook"],
+body.theme-3d-active[data-plate="manga"] {
+  --d3-edge-1: #111115;
+  --d3-edge-2: #111115;
+  --d3-edge-3: #111115;
+  --d3-rim: rgba(255, 255, 255, 0.7);
+  --d3-spec: rgba(255, 255, 255, 0.14);
+}
+
+body.theme-3d-active[data-plate="tuxedo"] {
+  --d3-edge-1: #b89438;
+  --d3-edge-2: #222228;
+  --d3-edge-3: #0c0c10;
+  --d3-rim: rgba(255, 232, 168, 0.65);
+  --d3-spec: rgba(255, 240, 196, 0.26);
+}
+
+body.theme-3d-active[data-plate="nierAutomata"] {
+  --d3-edge-1: #6f6a58;
+  --d3-edge-2: #454136;
+  --d3-edge-3: #24221c;
+  --d3-rim: rgba(246, 242, 224, 0.62);
+  --d3-spec: rgba(255, 250, 230, 0.22);
+}
+
+/* Tier 1: 3D Tilting & Extruded Hardware Chassis Decks */
 body.theme-3d-active .track,
 body.theme-3d-active .global-app-controls,
+body.theme-3d-active #personal-monitoring,
+body.theme-3d-active #rehearsal-tools-panel,
+body.theme-3d-active .song-mode-panel {
+  transform-style: preserve-3d;
+  overflow: visible !important;
+  transform: perspective(1150px) rotateX(var(--d3-card-rx, 0deg)) rotateY(var(--d3-card-ry, 0deg));
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    inset 0 -2px 0 color-mix(in srgb, var(--d3-edge-1) 60%, transparent),
+    calc(var(--d3-sx) * 1.5px * var(--theme-3d-depth)) calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    calc(var(--d3-sx) * 3px * var(--theme-3d-depth)) calc(5.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    calc(var(--d3-sx) * 4.5px * var(--theme-3d-depth)) calc(8.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    calc(var(--d3-sx) * 6px * var(--theme-3d-depth)) calc(12px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 16px * var(--theme-3d-depth)) calc((14px + var(--d3-sy) * 16px) * var(--theme-3d-depth)) calc(24px + 26px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.24 + 0.34 * var(--theme-3d-depth))) !important;
+  transition: transform 90ms ease-out, box-shadow 140ms ease-out;
+  will-change: transform;
+}
+
+/* Comic Book & Manga: Crisp hard-offset inked 3D comic panel blocks! */
+body.theme-3d-active:is([data-plate="comicBook"], [data-plate="manga"]) :is(.track, .global-app-controls, #personal-monitoring, #rehearsal-tools-panel, .song-mode-panel) {
+  box-shadow:
+    calc(var(--d3-sx) * 3px * var(--theme-3d-depth)) calc(4px * var(--theme-3d-depth)) 0 #111115,
+    calc(var(--d3-sx) * 6px * var(--theme-3d-depth)) calc(8px * var(--theme-3d-depth)) 0 #111115,
+    calc(var(--d3-sx) * 9px * var(--theme-3d-depth)) calc(12px * var(--theme-3d-depth)) 0 #111115,
+    calc(var(--d3-sx) * 12px * var(--theme-3d-depth)) calc(16px * var(--theme-3d-depth)) 0 rgba(17, 17, 21, 0.38) !important;
+}
+
+/* Dynamic moving specular light sweep across track & global chassis decks */
+body.theme-3d-active:not(.synthwave-theme) .track::before,
+body.theme-3d-active:not(.synthwave-theme) .global-app-controls::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    circle 340px at var(--d3-lx, 50%) var(--d3-ly, 18%),
+    var(--d3-spec) 0%,
+    rgba(255, 255, 255, 0) 68%
+  );
+  opacity: calc(var(--theme-3d-depth, 0) * 0.95);
+}
+
+/* Sticky bars get solid 3D extruded slab edges & shadows without breaking sticky docking */
+body.theme-3d-active .top-controls-area,
+body.theme-3d-active #sticky-edit-filter-bar,
+body.theme-3d-active #mt-workspace-bar,
+body.theme-3d-active #sticky-mobile-controls {
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(8px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    0 calc(12px * var(--theme-3d-depth)) calc(22px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.26 + 0.22 * var(--theme-3d-depth))) !important;
+}
+
+/* Tier 2: Nested 3D Layers (Measure Bars, Control Groups, Track Rows, BPM Plinth) */
+body.theme-3d-active .global-app-controls {
+  margin-top: calc(8px * var(--theme-3d-depth, 0)) !important;
+}
+
+body.theme-3d-active .tempo-settings {
+  margin-top: calc(10px * var(--theme-3d-depth, 0)) !important;
+}
+
+body.theme-3d-active .bpm-display {
+  transform-style: preserve-3d;
+  transform: translateZ(calc(18px * var(--theme-3d-depth, 0)));
+  padding: 4px 12px !important;
+  border-radius: min(var(--BorderRadius, 12px), 16px);
+  background-color: color-mix(in srgb, var(--Background, #181822) 92%, var(--Highlight, #fff) 8%);
+  border: 1.5px solid var(--d3-edge-1);
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(4.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(7px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 6px * var(--theme-3d-depth)) calc(10px * var(--theme-3d-depth)) calc(16px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.24 + 0.22 * var(--theme-3d-depth)));
+}
+
+body.theme-3d-active details.keyboard-shortcuts {
+  position: relative;
+  z-index: 6;
+  margin-bottom: calc(4px * var(--theme-3d-depth, 0));
+}
+
+body.theme-3d-active :is(.track, #sticky-edit-filter-bar) button:disabled {
+  opacity: 0.62 !important;
+}
+
 body.theme-3d-active .control-card-group,
-body.theme-3d-active .bar-display-container {
-  box-shadow:
-    0 calc(6px + var(--theme-3d-depth, 0) * 16px) calc(16px + var(--theme-3d-depth, 0) * 28px) rgba(0, 0, 0, calc(0.16 + var(--theme-3d-depth, 0) * 0.26)),
-    inset 0 1px 0 rgba(255, 255, 255, calc(0.12 + var(--theme-3d-depth, 0) * 0.22));
-  transition: box-shadow 220ms ease, transform 220ms ease;
+body.theme-3d-active .bar-display-container,
+body.theme-3d-active .track-header,
+body.theme-3d-active .track-controls,
+body.theme-3d-active .track-sound-controls,
+body.theme-3d-active .track-sliders,
+body.theme-3d-active .measures-container,
+body.theme-3d-active .tempo-settings,
+body.theme-3d-active .volume-controls-container {
+  transform-style: preserve-3d;
 }
 
+body.theme-3d-active .control-card-group,
+body.theme-3d-active .tempo-settings,
+body.theme-3d-active .volume-controls-container {
+  transform: translateZ(calc(12px * var(--theme-3d-depth, 0)));
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(4.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    calc(var(--d3-sx) * 6px * var(--theme-3d-depth)) calc(8px * var(--theme-3d-depth)) calc(14px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.2 + 0.18 * var(--theme-3d-depth)));
+}
+
+body.theme-3d-active .bar-visual {
+  transform-style: preserve-3d;
+  overflow: visible !important;
+  transform: translateZ(calc(16px * var(--theme-3d-depth, 0)));
+  box-shadow:
+    inset 0 calc(2px * var(--theme-3d-depth)) calc(6px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.32 * var(--theme-3d-depth))),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(4.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    calc(var(--d3-sx) * 5px * var(--theme-3d-depth)) calc(9px * var(--theme-3d-depth)) calc(15px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.22 + 0.2 * var(--theme-3d-depth))) !important;
+}
+
+/* Tier 3: Mechanical 3D Extruded Keycaps (Beats, Buttons, Dropdowns, Sound Labels) */
 body.theme-3d-active .beat-square {
+  transform: translateZ(calc(24px * var(--theme-3d-depth, 0)));
   box-shadow:
-    0 calc(2px + var(--theme-3d-depth, 0) * 5px) calc(5px + var(--theme-3d-depth, 0) * 10px) rgba(0, 0, 0, calc(0.18 + var(--theme-3d-depth, 0) * 0.22)),
-    inset 0 1px 0 rgba(255, 255, 255, calc(0.18 + var(--theme-3d-depth, 0) * 0.24));
+    inset 0 1px 0 var(--d3-rim),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    calc(var(--d3-sx) * 1px * var(--theme-3d-depth)) calc(2.2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    calc(var(--d3-sx) * 2px * var(--theme-3d-depth)) calc(4.6px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    calc(var(--d3-sx) * 3px * var(--theme-3d-depth)) calc(6.8px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 6px * var(--theme-3d-depth)) calc(11px * var(--theme-3d-depth)) calc(14px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.24 + 0.26 * var(--theme-3d-depth))) !important;
+  transition: transform 95ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 95ms ease-out;
 }
 
+body.theme-3d-active .beat-square.rested {
+  /* Rested pads physically sit recessed into the sequencer trough! */
+  transform: translateZ(calc(6px * var(--theme-3d-depth, 0))) translateY(calc(2.5px * var(--theme-3d-depth, 0)));
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.45),
+    0 calc(1px * var(--theme-3d-depth)) 0 var(--d3-edge-2) !important;
+}
+
+body.theme-3d-active .beat-square.accent-note {
+  /* Accented pads stand proud & taller like physical drum pads! */
+  transform: translateZ(calc(30px * var(--theme-3d-depth, 0))) translateY(calc(-1.5px * var(--theme-3d-depth, 0)));
+}
+
+/* 3D Beat Launch during REAL playback */
+body.theme-3d-active .beat-square.highlighted {
+  transform: translateZ(calc(44px * var(--theme-3d-depth, 0))) translateY(calc(-4.5px * var(--theme-3d-depth, 0))) scale(1.045) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 calc(4px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(8px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(16px * var(--theme-3d-depth)) calc(24px * var(--theme-3d-depth)) rgba(0, 0, 0, 0.48),
+    0 0 calc(22px * var(--theme-3d-depth)) var(--Accent, var(--Main)) !important;
+}
+
+/* All Interactive Buttons, Sound Labels, Selectors & Meter Pills become Tactile 3D Keys */
+body.theme-3d-active :is(
+  .track button,
+  .track .sound-label,
+  .track .sound-selector-trigger,
+  .top-controls-area button,
+  .global-app-controls button,
+  .global-app-controls select,
+  .tempo-settings button,
+  #sticky-edit-filter-bar button,
+  #mt-workspace-bar button,
+  #add-track-btn,
+  .bar-beat-indicator,
+  .ux-meter-btn,
+  .ux-mini-pill,
+  #theme-menu-toggle,
+  #mt-minimap-toggle
+) {
+  transform: translateZ(calc(20px * var(--theme-3d-depth, 0)));
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    calc(var(--d3-sx) * 0.8px * var(--theme-3d-depth)) calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    calc(var(--d3-sx) * 1.6px * var(--theme-3d-depth)) calc(4.2px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    calc(var(--d3-sx) * 2.2px * var(--theme-3d-depth)) calc(6px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 5px * var(--theme-3d-depth)) calc(9px * var(--theme-3d-depth)) calc(12px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.22 + 0.24 * var(--theme-3d-depth))) !important;
+  transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 85ms ease-out;
+}
+
+/* Hero Play/Stop Button extrudes extra-tall! */
+body.theme-3d-active #start-stop-btn {
+  transform: translateZ(calc(34px * var(--theme-3d-depth, 0)));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    calc(var(--d3-sx) * 1px * var(--theme-3d-depth)) calc(3px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    calc(var(--d3-sx) * 2px * var(--theme-3d-depth)) calc(6px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    calc(var(--d3-sx) * 3px * var(--theme-3d-depth)) calc(9px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 8px * var(--theme-3d-depth)) calc(14px * var(--theme-3d-depth)) calc(22px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.32 + 0.28 * var(--theme-3d-depth))) !important;
+}
+
+/* Tactile 3D Mechanical Keycap Depress Physics on Press! */
+body.theme-3d-active :is(
+  .beat-square,
+  .track button,
+  .track .sound-label,
+  .track .sound-selector-trigger,
+  .top-controls-area button,
+  .global-app-controls button,
+  .tempo-settings button,
+  #sticky-edit-filter-bar button,
+  #mt-workspace-bar button,
+  #add-track-btn,
+  #start-stop-btn,
+  .bar-beat-indicator,
+  .ux-meter-btn
+):active {
+  transform: translateZ(calc(5px * var(--theme-3d-depth, 0))) translateY(calc(4px * var(--theme-3d-depth, 0))) scale(0.985) !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.35),
+    0 calc(1px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(2px * var(--theme-3d-depth)) calc(4px * var(--theme-3d-depth)) rgba(0, 0, 0, 0.35) !important;
+}
+
+/* 3D Machined Slider Fader Caps & Recessed Slider Channels */
+body.theme-3d-active input[type="range"] {
+  box-shadow:
+    inset 0 calc(2px * var(--theme-3d-depth)) calc(4px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.45 * var(--theme-3d-depth))),
+    0 1px 0 rgba(255, 255, 255, calc(0.28 * var(--theme-3d-depth)));
+}
+
+body.theme-3d-active input[type="range"]::-webkit-slider-thumb {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(5px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 4px * var(--theme-3d-depth)) calc(8px * var(--theme-3d-depth)) calc(12px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.35 + 0.25 * var(--theme-3d-depth))) !important;
+}
+
+body.theme-3d-active input[type="range"]::-moz-range-thumb {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(5px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 4px * var(--theme-3d-depth)) calc(8px * var(--theme-3d-depth)) calc(12px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.35 + 0.25 * var(--theme-3d-depth))) !important;
+}
+
+/* Tier 4: Floating Popovers, Subdivision Menus & Modals Hover High in Foreground Parallax */
+body.theme-3d-active :is(
+  .modal-content,
+  .subdivision-options-container,
+  #su-mini-fx-popover,
+  #su-bar-tempo-popover,
+  #ux-slice-picker,
+  #mt-minimap-drawer,
+  #theme-menu
+) {
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    0 calc(3px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(6.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(10px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    calc(var(--d3-sx) * 14px * var(--theme-3d-depth)) calc(22px * var(--theme-3d-depth)) calc(38px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.36 + 0.26 * var(--theme-3d-depth))) !important;
+}
+
+/* Bottom-of-theme-drawer 3D Scene Controls */
 .theme-3d-controls {
   grid-column: 1 / -1;
   display: grid;
@@ -5872,7 +6224,13 @@ body.theme-3d-active .beat-square {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+}
+
+.theme-3d-head-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .theme-3d-label {
@@ -5880,6 +6238,30 @@ body.theme-3d-active .beat-square {
   color: var(--ReadableOnBackground);
   text-shadow: none;
   white-space: nowrap;
+}
+
+.theme-3d-lock-btn {
+  min-height: 22px !important;
+  padding: 1px 7px !important;
+  margin: 0 !important;
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  border-radius: 999px !important;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 26%, transparent) !important;
+  background-color: var(--Highlight) !important;
+  color: var(--ReadableOnHighlight, var(--TextPrimary)) !important;
+  cursor: pointer;
+  white-space: nowrap;
+  text-shadow: none !important;
+}
+
+.theme-3d-lock-btn[aria-pressed="true"] {
+  background-color: var(--Accent, var(--Main)) !important;
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff)) !important;
+}
+
+.theme-3d-lock-btn[hidden] {
+  display: none !important;
 }
 
 .theme-3d-readout {
@@ -5933,5 +6315,8 @@ body.theme-3d-active .beat-square {
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   #theme-3d-stage-canvas {
     display: none !important;
+  }
+  body.theme-3d-active * {
+    transform: none !important;
   }
 }

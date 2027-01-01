@@ -1858,21 +1858,34 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       await expect(page.locator('body')).toHaveClass(/theme-3d-active/);
     }
 
-    // Scrub slider to 100% (Full 3D) and verify canvas layering (if WebGL available) & zero overlap with UI clicks
+    // Scrub slider to 100% (Full 3D) and verify 5-tier preserve-3d extrusion, Lock Tilt, and canvas layering
     await page.locator('#theme-3d-depth-slider').fill('100');
     await page.locator('#theme-3d-depth-slider').dispatchEvent('input');
     await expect(page.locator('.theme-3d-readout')).toHaveText('100%');
-    const canvasInfo = await page.evaluate(() => {
+    const depthCheck = await page.evaluate(() => {
+      const track = document.querySelector('#all-tracks-wrapper .track');
+      const beat = document.querySelector('.beat-square');
       const c = document.getElementById('theme-3d-stage-canvas');
-      if (!c) return null;
-      const cs = getComputedStyle(c);
-      return { zIndex: cs.zIndex, pointerEvents: cs.pointerEvents, display: cs.display };
+      return {
+        trackPreserve3D: track ? getComputedStyle(track).transformStyle : null,
+        beatTransform: beat ? getComputedStyle(beat).transform : null,
+        canvas: c ? { zIndex: getComputedStyle(c).zIndex, pointerEvents: getComputedStyle(c).pointerEvents, display: getComputedStyle(c).display } : null,
+      };
     });
-    if (canvasInfo) {
-      expect(canvasInfo.zIndex).toBe('2');
-      expect(canvasInfo.pointerEvents).toBe('none');
-      expect(canvasInfo.display).toBe('block');
+    expect(depthCheck.trackPreserve3D).toBe('preserve-3d');
+    expect(depthCheck.beatTransform).not.toBe('none');
+    if (depthCheck.canvas) {
+      expect(depthCheck.canvas.zIndex).toBe('2');
+      expect(depthCheck.canvas.pointerEvents).toBe('none');
+      expect(depthCheck.canvas.display).toBe('block');
     }
+
+    // Lock Tilt toggle freezes card tilt cleanly while keeping 3D extrusion active
+    await page.locator('#theme-3d-lock-btn').click();
+    await expect(page.locator('#theme-3d-lock-btn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('body')).toHaveClass(/theme-3d-tilt-locked/);
+    await page.locator('#theme-3d-lock-btn').click();
+    await expect(page.locator('#theme-3d-lock-btn')).toHaveAttribute('aria-pressed', 'false');
 
     // Turn back to Off (0%) -> disables 3D mode cleanly
     await page.locator('.theme-3d-preset-btn[data-depth-preset="0"]').click();
