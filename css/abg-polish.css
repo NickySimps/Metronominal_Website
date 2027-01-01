@@ -6131,204 +6131,44 @@ body.theme-3d-active .bar-visual {
     0 calc(9px * var(--theme-3d-depth)) calc(15px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.26 + 0.2 * var(--theme-3d-depth))) !important;
 }
 
-/* Tier 3: True 5-Face Native GPU preserve-3d Beat Cuboids (0ms Scroll Lag, 0px Tilt Drift!) */
-body.theme-3d-active .beat-square {
-  --d3-bh: calc(22px * var(--theme-3d-depth, 0));
-  isolation: auto !important;
-  transform-style: preserve-3d !important;
-  overflow: visible !important;
-  transform: translateZ(var(--d3-bh));
+/* Per-Bar Child WebGL2 3D Beat Canvas (lives directly INSIDE .bar-visual -> 0ms scroll lag!) */
+.d3-bar-gl-canvas {
+  position: absolute;
+  left: -12px;
+  top: -26px;
+  width: calc(100% + 24px);
+  height: calc(100% + 52px);
+  pointer-events: none;
+  z-index: 4;
+  display: block;
+}
+
+/* When per-bar WebGL2 renders live lit 3D beat sculptures inside .bar-visual,
+ * turn underlying .beat-square shells into clean flush hit-targets! */
+body.theme-3d-active.theme-3d-beats-gl .beat-square {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+body.theme-3d-active.theme-3d-beats-gl .beat-square::before,
+body.theme-3d-active.theme-3d-beats-gl .beat-square::after {
+  opacity: 0 !important;
+}
+
+/* Tier 3: CSS 3D fallback beats (when WebGL2 is unavailable) */
+body.theme-3d-active:not(.theme-3d-beats-gl) .beat-square {
+  transform: translateZ(calc(22px * var(--theme-3d-depth, 0)));
   box-shadow:
     inset 0 1.5px 0 var(--d3-rim),
-    inset 0 -1.5px 0 rgba(0, 0, 0, 0.32),
-    inset 1px 0 0 rgba(255, 255, 255, 0.22),
-    inset -1px 0 0 rgba(0, 0, 0, 0.22) !important;
-  transition: transform 95ms cubic-bezier(0.22, 1, 0.36, 1), filter 95ms ease;
-}
-
-body.theme-3d-active .beat-square:hover {
-  --d3-bh: calc(29px * var(--theme-3d-depth, 0));
-}
-
-body.theme-3d-active .beat-square.rested {
-  --d3-bh: calc(6px * var(--theme-3d-depth, 0));
-  transform: translateZ(var(--d3-bh));
-}
-
-body.theme-3d-active .beat-square.accent-note {
-  --d3-bh: calc(32px * var(--theme-3d-depth, 0));
-  transform: translateZ(var(--d3-bh));
-}
-
-/* Live 3D Beat Launch during REAL playback (all tracks, all bars!) */
-body.theme-3d-active .beat-square.highlighted,
-body.theme-3d-active .beat-square.d3-beat-hit {
-  --d3-bh: calc(44px * var(--theme-3d-depth, 0));
-  transform: translateZ(var(--d3-bh)) scale(1.035) !important;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.9),
-    0 0 calc(20px * var(--theme-3d-depth)) var(--Accent, var(--Main)) !important;
-}
-
-body.theme-3d-active .beat-square:active {
-  --d3-bh: calc(7px * var(--theme-3d-depth, 0));
-  transform: translateZ(var(--d3-bh)) scale(0.985) !important;
-}
-
-/* Native 3D Extruded Side Walls anchored directly inside every .beat-square */
-.d3-beat-walls {
-  display: none;
-  pointer-events: none;
-}
-
-body.theme-3d-active .beat-square > .d3-beat-walls {
-  display: block;
-  position: absolute;
-  inset: -1px;
-  transform-style: preserve-3d;
-  pointer-events: none;
-  border-radius: inherit;
-}
-
-body.theme-3d-active .d3-w {
-  position: absolute;
-  display: block;
-  pointer-events: none;
-  backface-visibility: visible;
-  box-sizing: border-box;
-  border: 0.5px solid color-mix(in srgb, var(--d3-rim) 35%, transparent);
-}
-
-/* 4 True Perpendicular Extruded 3D Side Walls (extending strictly backward from cap to .bar-visual floor!) */
-body.theme-3d-active .d3-w-b {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--d3-bh);
-  transform-origin: bottom center;
-  transform: rotateX(90deg);
-  background: linear-gradient(180deg, var(--d3-edge-3) 0%, var(--d3-edge-2) 55%, var(--d3-edge-1) 100%);
-}
-
-body.theme-3d-active .d3-w-t {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: var(--d3-bh);
-  transform-origin: top center;
-  transform: rotateX(-90deg);
-  background: linear-gradient(0deg, var(--d3-edge-2) 0%, var(--d3-edge-1) 60%, color-mix(in srgb, var(--d3-edge-1) 65%, #fff 35%) 100%);
-}
-
-body.theme-3d-active .d3-w-l {
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: var(--d3-bh);
-  transform-origin: left center;
-  transform: rotateY(90deg);
-  background: linear-gradient(270deg, var(--d3-edge-3) 0%, var(--d3-edge-1) 100%);
-}
-
-body.theme-3d-active .d3-w-r {
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: var(--d3-bh);
-  transform-origin: right center;
-  transform: rotateY(-90deg);
-  background: linear-gradient(90deg, var(--d3-edge-3) 0%, var(--d3-edge-2) 50%, var(--d3-edge-1) 100%);
-}
-
-/* Cursor-tracked directional specular bevel sheen across the front 3D cap */
-body.theme-3d-active .d3-w-glint {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  transform: translateZ(0.6px);
-  background: linear-gradient(
-    var(--d3-light-ang, 145deg),
-    rgba(255, 255, 255, 0.36) 0%,
-    rgba(255, 255, 255, 0.08) 38%,
-    rgba(0, 0, 0, 0.04) 68%,
-    rgba(0, 0, 0, 0.22) 100%
-  );
-}
-
-/* Ice Cream Theme: True 3-layer chocolate wafer + thick pastel cream sandwich 3D side walls! */
-body.theme-3d-active[data-plate="iceCream"] .beat-square:not(.rested) .d3-w-b,
-body.theme-3d-active[data-plate="iceCream"] .beat-square:not(.rested) .d3-w-t {
-  background: linear-gradient(180deg, #3b1e0e 0% 24%, #fff6e6 25% 75%, #4a2816 76% 100%);
-}
-body.theme-3d-active[data-plate="iceCream"] .beat-square:not(.rested) .d3-w-l,
-body.theme-3d-active[data-plate="iceCream"] .beat-square:not(.rested) .d3-w-r {
-  background: linear-gradient(90deg, #3b1e0e 0% 24%, #fff6e6 25% 75%, #4a2816 76% 100%);
-}
-
-/* Synthwave / Robot / Gundam / Dark / Hi-Vis: Crisp glowing neon bevel edges on 3D beat caps */
-body.theme-3d-active:is([data-plate="synthwave"], [data-plate="evangelion01"], [data-plate="gundam"], [data-plate="dark"], [data-plate="hiVis"]) .beat-square:not(.rested) > .d3-beat-walls > .d3-w-glint {
-  box-shadow: inset 0 0 0 1.5px var(--d3-rim);
-}
-
-/* Comic Book / Manga: Bold black inked 3D cel outlines on all 4 side walls! */
-body.theme-3d-active:is([data-plate="comicBook"], [data-plate="manga"]) .d3-w {
-  background: #141418 !important;
-  border: 1.5px solid #050508;
-}
-body.theme-3d-active:is([data-plate="comicBook"], [data-plate="manga"]) .beat-square > .d3-beat-walls > .d3-w-glint {
-  box-shadow: inset 0 0 0 2px #141418;
-}
-
-/* Anchored 3D Beat Hit Flair Burst (zero drift — lives directly on the beat square!) */
-@keyframes d3FlairBurst {
-  0% { opacity: 0.95; transform: translate(-50%, -50%) translateZ(2px) scale(0.55) rotate(0deg); }
-  100% { opacity: 0; transform: translate(-50%, -50%) translateZ(18px) scale(1.85) rotate(24deg); }
-}
-
-body.theme-3d-active .d3-w-flair {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 34px;
-  height: 34px;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, -50%) translateZ(2px) scale(0.5);
-  border: 2.5px solid var(--d3-rim, var(--Accent, #fff));
-  border-radius: 50%;
-  box-shadow: 0 0 12px var(--Accent, var(--Main));
-}
-
-body.theme-3d-active[data-theme3d-flair="octagon"] .d3-w-flair {
-  border-radius: 0;
-  border: none;
-  background: var(--Accent, #ff8c1a);
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
-}
-
-body.theme-3d-active[data-theme3d-flair="star"] .d3-w-flair {
-  border-radius: 0;
-  border: none;
-  background: var(--d3-rim, #fff);
-  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
-}
-
-body.theme-3d-active[data-theme3d-flair="laser"] .d3-w-flair {
-  border-radius: 2px;
-  border: none;
-  background: var(--d3-rim, #00f5ff);
-  clip-path: polygon(0% 14%, 14% 0%, 50% 36%, 86% 0%, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0% 86%, 36% 50%);
-}
-
-body.theme-3d-active[data-theme3d-flair="silk"] .d3-w-flair {
-  border-radius: 0;
-  border: 2px solid #e8f2ff;
-  clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
-}
-
-body.theme-3d-active .d3-w-flair.is-burst {
-  animation: d3FlairBurst 230ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    0 calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(8px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    0 calc(12px * var(--theme-3d-depth)) calc(15px * var(--theme-3d-depth)) rgba(0, 0, 0, 0.34) !important;
+  transition: transform 95ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* All Interactive Buttons, Sound Labels, Selectors & Meter Pills become Tactile 3D Keys */
@@ -6540,7 +6380,7 @@ body.theme-3d-active :is(
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   #theme-3d-stage-canvas,
-  .d3-beat-walls {
+  .d3-bar-gl-canvas {
     display: none !important;
   }
   body.theme-3d-active * {

@@ -1881,10 +1881,8 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
 
     const depthCheck = await page.evaluate(() => {
       const track = document.querySelector('#all-tracks-wrapper .track');
-      const barCont = document.querySelector('#all-tracks-wrapper .bar-display-container');
       const bar = document.querySelector('.bar-visual');
-      const beat = document.querySelector('.beat-square');
-      const walls = document.querySelectorAll('#all-tracks-wrapper .beat-square > .d3-beat-walls').length;
+      const barCanvases = [...document.querySelectorAll('#all-tracks-wrapper .bar-visual > .d3-bar-gl-canvas')];
       const worldC = document.getElementById('theme-3d-stage-canvas');
       const starC = document.getElementById('abgStarfieldGL');
       const ambC = document.getElementById('abgAmbientCanvas');
@@ -1892,11 +1890,10 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       const stats = window.__metro3DStage?.getStats?.() || null;
       return {
         trackPreserve3D: track ? getComputedStyle(track).transformStyle : null,
-        barContPreserve3D: barCont ? getComputedStyle(barCont).transformStyle : null,
-        barPreserve3D: bar ? getComputedStyle(bar).transformStyle : null,
-        beatPreserve3D: beat ? getComputedStyle(beat).transformStyle : null,
-        beatTransform: beat ? getComputedStyle(beat).transform : null,
-        walls,
+        barTransform: bar ? getComputedStyle(bar).transform : null,
+        barCanvasCount: barCanvases.length,
+        barCanvasPtr: barCanvases[0] ? getComputedStyle(barCanvases[0]).pointerEvents : null,
+        barCanvasSized: barCanvases.every((c) => c.width > 0 && c.height > 0),
         worldZ: worldC ? Number(getComputedStyle(worldC).zIndex) : null,
         starZ: starC ? Number(getComputedStyle(starC).zIndex) : null,
         ambZ: ambC ? Number(getComputedStyle(ambC).zIndex) : null,
@@ -1905,22 +1902,23 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       };
     });
     expect(depthCheck.trackPreserve3D).toBe('preserve-3d');
-    expect(depthCheck.barContPreserve3D).toBe('preserve-3d');
-    expect(depthCheck.barPreserve3D).toBe('preserve-3d');
-    expect(depthCheck.beatPreserve3D).toBe('preserve-3d');
-    expect(depthCheck.beatTransform).not.toBe('none');
-    expect(depthCheck.walls).toBeGreaterThanOrEqual(12);
+    expect(depthCheck.barTransform).not.toBe('none');
     if (depthCheck.worldZ !== null) {
       expect(depthCheck.worldZ).toBe(1);
       if (depthCheck.starZ !== null) expect(depthCheck.starZ).toBeGreaterThan(depthCheck.worldZ);
       if (depthCheck.ambZ !== null) expect(depthCheck.ambZ).toBeGreaterThan(depthCheck.worldZ);
       if (depthCheck.oscZ !== null) expect(depthCheck.oscZ).toBeGreaterThan(depthCheck.ambZ || depthCheck.worldZ);
     }
-    expect(depthCheck.stats?.engine).toBe('webgl2-world+native-3d-beats');
-    expect(depthCheck.stats?.zeroLagNative).toBe(true);
-    expect(depthCheck.stats?.tracks).toBe(2);
-    expect(depthCheck.stats?.bars).toBe(3);
-    expect(depthCheck.stats?.beats).toBeGreaterThanOrEqual(12);
+    if (depthCheck.barCanvasCount > 0) {
+      expect(depthCheck.barCanvasCount).toBe(3);
+      expect(depthCheck.barCanvasPtr).toBe('none');
+      expect(depthCheck.barCanvasSized).toBe(true);
+      expect(depthCheck.stats?.engine).toBe('webgl2-per-bar-instanced');
+      expect(depthCheck.stats?.zeroLagChildCanvas).toBe(true);
+      expect(depthCheck.stats?.tracks).toBe(2);
+      expect(depthCheck.stats?.bars).toBe(3);
+      expect(depthCheck.stats?.beats).toBeGreaterThanOrEqual(12);
+    }
 
     // Re-open theme menu and verify Lock Tilt + Off teardown
     await page.locator('#theme-menu-toggle').click();
@@ -1931,11 +1929,11 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.locator('#theme-3d-lock-btn').click();
     await expect(page.locator('#theme-3d-lock-btn')).toHaveAttribute('aria-pressed', 'false');
 
-    // Turn back to Off (0%) -> removes native 3D walls cleanly and disables 3D mode
+    // Turn back to Off (0%) -> removes per-bar 3D canvases cleanly and disables 3D mode
     await page.locator('.theme-3d-preset-btn[data-depth-preset="0"]').click();
     await expect(page.locator('.theme-3d-readout')).toHaveText('Off');
     await expect(page.locator('body')).not.toHaveClass(/theme-3d-active/);
-    await expect(page.locator('#all-tracks-wrapper .d3-beat-walls')).toHaveCount(0);
+    await expect(page.locator('#all-tracks-wrapper .d3-bar-gl-canvas')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('metronominal3DDepth'))).toBe('0');
 
     expect(pageErrors).toEqual([]);
@@ -1993,6 +1991,8 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       };
       const stagePairs = [
         { name: 'WORLD', vs: grabConst(stageCode, 'WORLD_VS'), fs: grabConst(stageCode, 'WORLD_FS') },
+        { name: 'BEAT', vs: grabConst(stageCode, 'BEAT_VS'), fs: grabConst(stageCode, 'BEAT_FS') },
+        { name: 'FLAIR', vs: grabConst(stageCode, 'FLAIR_VS'), fs: grabConst(stageCode, 'FLAIR_FS') },
       ];
 
       return {
@@ -2009,7 +2009,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       expect(r.linkOk, `WebGL1 ${r.name} link: ${r.linkLog}`).toBe(true);
     }
     if (report.webgl2.supported) {
-      expect(report.webgl2.results).toHaveLength(1);
+      expect(report.webgl2.results).toHaveLength(3);
       for (const r of report.webgl2.results) {
         expect(r.vsOk, `WebGL2 ${r.name} VS: ${r.vsLog}`).toBe(true);
         expect(r.fsOk, `WebGL2 ${r.name} FS: ${r.fsLog}`).toBe(true);
