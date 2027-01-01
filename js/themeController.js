@@ -17,6 +17,7 @@ import {
     initMagneticFocus,
     mountInteractionFxControls,
 } from './interactionFx.js';
+import { mount3DStageControls } from './theme3DStage.js';
 
 const themes = {
     default: { // Pistachio Theme (unlabeled)
@@ -678,6 +679,7 @@ const ThemeController = {
             getThemeName: () => AppState.getCurrentTheme() || 'default',
         });
         mountInteractionFxControls(themeMenu);
+        mount3DStageControls(themeMenu);
 
         let focusBeforeMenu = null;
         const toggleThemeMenu = (open) => {
@@ -697,7 +699,7 @@ const ThemeController = {
         themeMenuToggle?.addEventListener('click', () => toggleThemeMenu());
         themeMenu?.addEventListener('keydown', (event) => {
             if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-            if (event.target instanceof HTMLSelectElement) return;
+            if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
             const focusables = [...themeMenu.querySelectorAll('button')];
             const idx = focusables.indexOf(document.activeElement);
             if (!focusables.length) return;

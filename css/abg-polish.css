@@ -5813,3 +5813,125 @@ body.synthwave-theme #rehearsal-tools-panel[open]::before {
   -webkit-touch-callout: none;
   touch-action: manipulation;
 }
+
+/* ===========================================================================
+ * 15. Hybrid Three.js 3D Theme Stage & Bottom-of-Theme-Drawer 3D Depth Slider
+ * =========================================================================== */
+#theme-3d-stage-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  display: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+body.theme-3d-active #abgStarfieldGL {
+  opacity: calc(1 - var(--theme-3d-depth, 0) * 0.85) !important;
+}
+
+body.theme-3d-active #abgAmbientCanvas {
+  z-index: 2;
+}
+
+body.theme-3d-active #surface-texture {
+  opacity: calc(0.78 * (1 - var(--theme-3d-depth, 0) * 0.58)) !important;
+}
+
+body.theme-3d-active .track,
+body.theme-3d-active .global-app-controls,
+body.theme-3d-active .control-card-group,
+body.theme-3d-active .bar-display-container {
+  box-shadow:
+    0 calc(6px + var(--theme-3d-depth, 0) * 16px) calc(16px + var(--theme-3d-depth, 0) * 28px) rgba(0, 0, 0, calc(0.16 + var(--theme-3d-depth, 0) * 0.26)),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.12 + var(--theme-3d-depth, 0) * 0.22));
+  transition: box-shadow 220ms ease, transform 220ms ease;
+}
+
+body.theme-3d-active .beat-square {
+  box-shadow:
+    0 calc(2px + var(--theme-3d-depth, 0) * 5px) calc(5px + var(--theme-3d-depth, 0) * 10px) rgba(0, 0, 0, calc(0.18 + var(--theme-3d-depth, 0) * 0.22)),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.18 + var(--theme-3d-depth, 0) * 0.24));
+}
+
+.theme-3d-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 5px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+  font-family: var(--ui-sans);
+  font-size: 0.74rem;
+}
+
+.theme-3d-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.theme-3d-label {
+  font-weight: 700;
+  color: var(--ReadableOnBackground);
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.theme-3d-readout {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ReadableOnBackground);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--Highlight, #888) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  text-shadow: none;
+}
+
+.theme-3d-slider {
+  width: 100% !important;
+  min-width: 0;
+  margin: 2px 0;
+  cursor: pointer;
+}
+
+.theme-3d-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.theme-3d-preset-btn {
+  min-height: 26px !important;
+  padding: 3px 4px !important;
+  margin: 0 !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  border-radius: min(var(--BorderRadius, 8px), 10px) !important;
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 28%, transparent) !important;
+  background-color: var(--Highlight) !important;
+  color: var(--ReadableOnHighlight, var(--TextPrimary)) !important;
+  text-shadow: none !important;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.theme-3d-preset-btn[aria-pressed="true"] {
+  background-color: var(--Main) !important;
+  color: var(--ReadableOnMain, var(--TextOnMain, #fff)) !important;
+  border-color: var(--Accent, var(--Main)) !important;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  #theme-3d-stage-canvas {
+    display: none !important;
+  }
+}

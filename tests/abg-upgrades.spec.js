@@ -1819,4 +1819,67 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       await context.close();
     }
   });
+
+  test('3D Scene depth slider at bottom of theme drawer transforms any theme into a Three.js 3D stage and cleanly turns off at 0%', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (e) => pageErrors.push(e.message));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.track .beat-square');
+
+    // Open theme drawer and verify 3D slider sits at the very bottom
+    await page.locator('#theme-menu-toggle').click();
+    await expect(page.locator('#theme-menu')).toBeVisible();
+    const controls = page.locator('#theme-menu .theme-3d-controls');
+    await expect(controls).toBeVisible();
+    const isLastChild = await page.evaluate(() => {
+      const menu = document.getElementById('theme-menu');
+      return menu?.lastElementChild?.classList.contains('theme-3d-controls');
+    });
+    expect(isLastChild).toBe(true);
+
+    // Default is 0% (Off) with zero WebGL canvas overhead
+    await expect(page.locator('.theme-3d-readout')).toHaveText('Off');
+    await expect(page.locator('body')).not.toHaveClass(/theme-3d-active/);
+    await expect(page.locator('#theme-3d-stage-canvas')).toHaveCount(0);
+
+    // Tap Studio (70%) preset -> activates Three.js 3D stage + CSS depth + persists pref
+    await page.locator('.theme-3d-preset-btn[data-depth-preset="70"]').click();
+    await expect(page.locator('.theme-3d-readout')).toHaveText('70%');
+    await expect(page.locator('body')).toHaveClass(/theme-3d-active/);
+    await expect(page.locator('body')).toHaveAttribute('data-theme3d-depth', '70');
+    expect(await page.evaluate(() => localStorage.getItem('metronominal3DDepth'))).toBe('70');
+
+    // Switch through multiple distinct themes while 3D stage is active (Synthwave, Spider, Robot, Beach)
+    for (const theme of ['synthwave', 'spiderMan', 'evangelion01', 'beach', 'default']) {
+      await page.locator(`#theme-menu button[data-theme="${theme}"]`).click();
+      await page.waitForTimeout(120);
+      await expect(page.locator('body')).toHaveAttribute('data-plate', theme);
+      await expect(page.locator('body')).toHaveClass(/theme-3d-active/);
+    }
+
+    // Scrub slider to 100% (Full 3D) and verify canvas layering (if WebGL available) & zero overlap with UI clicks
+    await page.locator('#theme-3d-depth-slider').fill('100');
+    await page.locator('#theme-3d-depth-slider').dispatchEvent('input');
+    await expect(page.locator('.theme-3d-readout')).toHaveText('100%');
+    const canvasInfo = await page.evaluate(() => {
+      const c = document.getElementById('theme-3d-stage-canvas');
+      if (!c) return null;
+      const cs = getComputedStyle(c);
+      return { zIndex: cs.zIndex, pointerEvents: cs.pointerEvents, display: cs.display };
+    });
+    if (canvasInfo) {
+      expect(canvasInfo.zIndex).toBe('2');
+      expect(canvasInfo.pointerEvents).toBe('none');
+      expect(canvasInfo.display).toBe('block');
+    }
+
+    // Turn back to Off (0%) -> disables 3D mode cleanly
+    await page.locator('.theme-3d-preset-btn[data-depth-preset="0"]').click();
+    await expect(page.locator('.theme-3d-readout')).toHaveText('Off');
+    await expect(page.locator('body')).not.toHaveClass(/theme-3d-active/);
+    expect(await page.evaluate(() => localStorage.getItem('metronominal3DDepth'))).toBe('0');
+
+    expect(pageErrors).toEqual([]);
+  });
 });
