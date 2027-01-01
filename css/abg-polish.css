@@ -49,7 +49,7 @@ body {
 }
 
 #background-oscilloscope {
-  z-index: 2;
+  z-index: 4;
   background-color: transparent !important;
   transform: translateZ(0);
   will-change: transform;
@@ -58,7 +58,7 @@ body {
 
 .main-container {
   position: relative;
-  z-index: 3;
+  z-index: 5;
 }
 
 /* Single-pass 1x GPU-tiled surface texture (zero multi-layer overdraw);
@@ -5828,13 +5828,29 @@ body.synthwave-theme #rehearsal-tools-panel[open]::before {
   --d3-spec: rgba(255, 255, 255, 0.22);
 }
 
-/* Seamless Full-Viewport 3D World Backdrop (z:2) + Transparent In-Track 3D Beat Overlay (z:4) */
+/* Strict, tie-free Z-index ladder:
+ *   0: #surface-texture (and opaque Hello Kitty/Spider flat WebGL backdrop when 3D takes over)
+ *   1: #theme-3d-stage-canvas (3D World Backdrop)
+ *   2: #abgStarfieldGL (GPU cursor FX: Ice Cream waffle drips, Pastel watercolor, Manga ink, Dark stars, etc.)
+ *   3: #abgAmbientCanvas (All 18 themes' cursor FX: sprinkles, webs, sparkles, petals, brush, servo, etc.)
+ *   4: #background-oscilloscope (All 16 audio equalizer modes)
+ *   5: .main-container (All interactive UI cards & controls)
+ *   6: #theme-3d-beat-canvas (Transparent scissored in-track 3D beats + beat flair, pointer-events: none)
+ */
+#abgStarfieldGL {
+  z-index: 2;
+}
+
+#abgAmbientCanvas {
+  z-index: 3;
+}
+
 #theme-3d-stage-canvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 2;
+  z-index: 1;
   pointer-events: none;
   display: none;
   opacity: 0;
@@ -5846,27 +5862,18 @@ body.synthwave-theme #rehearsal-tools-panel[open]::before {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 4;
+  z-index: 6;
   pointer-events: none;
   display: none;
   opacity: 0;
   transition: opacity 220ms ease;
 }
 
-/* Only fade opaque full-backdrop WebGL shaders (Hello Kitty quilt & Spider glass) when 3D World takes over;
- * keep transparent cursor-FX GPU FBO layers (Ice Cream waffle drips, Pastel watercolor, Manga ink bleed)
- * and all atmospheric cursor trails strictly ABOVE #theme-3d-stage-canvas at full vibrancy! */
+/* Only push opaque full-backdrop shaders (Hello Kitty quilt & Spider glass) behind the 3D World
+ * so their 3D worlds replace the flat backdrop while their #abgAmbientCanvas sparkles/webs stay on top at z:3! */
 body.theme-3d-active:is(.hk-gl-quilt, .spider-gl-glass) #abgStarfieldGL {
+  z-index: 0;
   opacity: calc(1 - var(--theme-3d-depth, 0) * 0.85) !important;
-}
-
-body.theme-3d-active:not(.hk-gl-quilt):not(.spider-gl-glass) #abgStarfieldGL {
-  z-index: 2;
-  opacity: 1 !important;
-}
-
-body.theme-3d-active #abgAmbientCanvas {
-  z-index: 2;
 }
 
 body.theme-3d-active #surface-texture {

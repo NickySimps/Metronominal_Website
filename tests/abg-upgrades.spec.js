@@ -1876,12 +1876,18 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       const beat = document.querySelector('.beat-square');
       const worldC = document.getElementById('theme-3d-stage-canvas');
       const beatC = document.getElementById('theme-3d-beat-canvas');
+      const starC = document.getElementById('abgStarfieldGL');
+      const ambC = document.getElementById('abgAmbientCanvas');
+      const oscC = document.getElementById('background-oscilloscope');
       const stats = window.__metro3DStage?.getStats?.() || null;
       return {
         trackPreserve3D: track ? getComputedStyle(track).transformStyle : null,
         beatTransform: beat ? getComputedStyle(beat).transform : null,
-        worldZ: worldC ? getComputedStyle(worldC).zIndex : null,
-        beatZ: beatC ? getComputedStyle(beatC).zIndex : null,
+        worldZ: worldC ? Number(getComputedStyle(worldC).zIndex) : null,
+        starZ: starC ? Number(getComputedStyle(starC).zIndex) : null,
+        ambZ: ambC ? Number(getComputedStyle(ambC).zIndex) : null,
+        oscZ: oscC ? Number(getComputedStyle(oscC).zIndex) : null,
+        beatZ: beatC ? Number(getComputedStyle(beatC).zIndex) : null,
         beatPtr: beatC ? getComputedStyle(beatC).pointerEvents : null,
         stats,
       };
@@ -1889,8 +1895,11 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     expect(depthCheck.trackPreserve3D).toBe('preserve-3d');
     expect(depthCheck.beatTransform).not.toBe('none');
     if (depthCheck.worldZ !== null) {
-      expect(depthCheck.worldZ).toBe('2');
-      expect(depthCheck.beatZ).toBe('4');
+      expect(depthCheck.worldZ).toBe(1);
+      if (depthCheck.starZ !== null) expect(depthCheck.starZ).toBeGreaterThan(depthCheck.worldZ);
+      if (depthCheck.ambZ !== null) expect(depthCheck.ambZ).toBeGreaterThan(depthCheck.worldZ);
+      if (depthCheck.oscZ !== null) expect(depthCheck.oscZ).toBeGreaterThan(depthCheck.ambZ || depthCheck.worldZ);
+      expect(depthCheck.beatZ).toBe(6);
       expect(depthCheck.beatPtr).toBe('none');
     }
     if (depthCheck.stats && depthCheck.stats.tracks > 0) {
