@@ -1858,38 +1858,56 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       await expect(page.locator('body')).toHaveClass(/theme-3d-active/);
     }
 
-    // Scrub slider to 100% (Full 3D) and verify 5-tier preserve-3d extrusion, Lock Tilt, and canvas layering
+    // Scrub slider to 100% (Full 3D) and verify interactive 3D Stage dock, 5-tier preserve-3d extrusion, and live bar/track reflection
     await page.locator('#theme-3d-depth-slider').fill('100');
     await page.locator('#theme-3d-depth-slider').dispatchEvent('input');
     await expect(page.locator('.theme-3d-readout')).toHaveText('100%');
+    await expect(page.locator('#theme-3d-stage-dock')).toBeVisible();
+    await expect(page.locator('#theme-3d-stage-dock .theme-3d-status-pill')).toContainText('1 Track · 1 Bar');
+
+    // Add a second bar to Track 1 AND a second track -> 3D Stage immediately reflects BOTH!
+    await page.locator('.track .increase-bar-length').first().click();
+    await expect(page.locator('#theme-3d-stage-dock .theme-3d-status-pill')).toContainText('1 Track · 2 Bars');
+    await page.locator('#sticky-add-track-btn').click();
+    await expect(page.locator('#theme-3d-stage-dock .theme-3d-status-pill')).toContainText('2 Tracks · 3 Bars');
+
     const depthCheck = await page.evaluate(() => {
       const track = document.querySelector('#all-tracks-wrapper .track');
       const beat = document.querySelector('.beat-square');
-      const c = document.getElementById('theme-3d-stage-canvas');
+      const stats = window.__metro3DStage?.getStats?.() || null;
       return {
         trackPreserve3D: track ? getComputedStyle(track).transformStyle : null,
         beatTransform: beat ? getComputedStyle(beat).transform : null,
-        canvas: c ? { zIndex: getComputedStyle(c).zIndex, pointerEvents: getComputedStyle(c).pointerEvents, display: getComputedStyle(c).display } : null,
+        stats,
       };
     });
     expect(depthCheck.trackPreserve3D).toBe('preserve-3d');
     expect(depthCheck.beatTransform).not.toBe('none');
-    if (depthCheck.canvas) {
-      expect(depthCheck.canvas.zIndex).toBe('2');
-      expect(depthCheck.canvas.pointerEvents).toBe('none');
-      expect(depthCheck.canvas.display).toBe('block');
+    if (depthCheck.stats && depthCheck.stats.tracks > 0) {
+      expect(depthCheck.stats.tracks).toBe(2);
+      expect(depthCheck.stats.beats).toBeGreaterThanOrEqual(12);
     }
 
-    // Lock Tilt toggle freezes card tilt cleanly while keeping 3D extrusion active
+    // Camera presets & Expand toggle work cleanly
+    await page.locator('#theme-3d-stage-dock .theme-3d-cam-btn[data-cam="stage"]').click();
+    await expect(page.locator('#theme-3d-stage-dock .theme-3d-cam-btn[data-cam="stage"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#theme-3d-stage-dock .theme-3d-expand-btn').click();
+    await expect(page.locator('#theme-3d-stage-dock')).toHaveClass(/is-expanded/);
+    await page.locator('#theme-3d-stage-dock .theme-3d-expand-btn').click();
+
+    // Re-open theme menu (closed by clicking track/bar controls) and verify Lock Tilt + Off teardown
+    await page.locator('#theme-menu-toggle').click();
+    await expect(page.locator('#theme-menu')).toBeVisible();
     await page.locator('#theme-3d-lock-btn').click();
     await expect(page.locator('#theme-3d-lock-btn')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('body')).toHaveClass(/theme-3d-tilt-locked/);
     await page.locator('#theme-3d-lock-btn').click();
     await expect(page.locator('#theme-3d-lock-btn')).toHaveAttribute('aria-pressed', 'false');
 
-    // Turn back to Off (0%) -> disables 3D mode cleanly
+    // Turn back to Off (0%) -> hides 3D Stage dock and disables 3D mode cleanly
     await page.locator('.theme-3d-preset-btn[data-depth-preset="0"]').click();
     await expect(page.locator('.theme-3d-readout')).toHaveText('Off');
+    await expect(page.locator('#theme-3d-stage-dock')).toBeHidden();
     await expect(page.locator('body')).not.toHaveClass(/theme-3d-active/);
     expect(await page.evaluate(() => localStorage.getItem('metronominal3DDepth'))).toBe('0');
 

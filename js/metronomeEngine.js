@@ -537,6 +537,9 @@ function draw() {
         // Skip events that are too old (e.g., > 250ms lag) to prevent strobe effect on resume
         if (currentTime - event.time < 0.25) {
              BarDisplayController.updateBeatHighlight(event.trackIndex, event.bar, event.beat, true);
+             document.dispatchEvent(new CustomEvent('metronometrackbeat', {
+                 detail: { trackIndex: event.trackIndex, bar: event.bar, beat: event.beat, stopped: false },
+             }));
              if (event.trackIndex === 0) {
                  document.dispatchEvent(new CustomEvent('metronomebeatprogress', {
                      detail: { trackIndex: event.trackIndex, bar: event.bar, beat: event.beat, stopped: false },
@@ -565,6 +568,7 @@ function performEngineStopActions() {
         DOM.startStopBtn.classList.remove('active', 'pending');
     }
     BarDisplayController.clearAllHighlights();
+    document.dispatchEvent(new CustomEvent('metronometrackbeat', { detail: { stopped: true } }));
     document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { stopped: true } }));
 
     if (ThemeController.is3DSceneActive()) {
@@ -725,6 +729,7 @@ const MetronomeEngine = {
 
             if (!wasPlayingBeforeToggle) {
                 BarDisplayController.clearAllHighlights();
+    document.dispatchEvent(new CustomEvent('metronometrackbeat', { detail: { stopped: true } }));
     document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { stopped: true } }));
             }
 
@@ -826,6 +831,7 @@ const MetronomeEngine = {
             DOM.startStopBtn.classList.add('active');
         }
         BarDisplayController.clearAllHighlights();
+    document.dispatchEvent(new CustomEvent('metronometrackbeat', { detail: { stopped: true } }));
     document.dispatchEvent(new CustomEvent('metronomebeatprogress', { detail: { stopped: true } }));
 
         // 5. Start Engine
