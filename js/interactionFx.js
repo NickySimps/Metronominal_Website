@@ -359,7 +359,11 @@ function createStarfieldGL() {
     const sh = gl.createShader(type);
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return null;
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn('interactionFx WebGL shader compile error:', gl.getShaderInfoLog(sh));
+      gl.deleteShader(sh);
+      return null;
+    }
     return sh;
   }
   function makeProg(vsSrc, fsSrc) {
@@ -370,7 +374,12 @@ function createStarfieldGL() {
     gl.attachShader(p, vs);
     gl.attachShader(p, fs);
     gl.linkProgram(p);
-    return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.warn('interactionFx WebGL program link error:', gl.getProgramInfoLog(p));
+      gl.deleteProgram(p);
+      return null;
+    }
+    return p;
   }
 
   // --- Program 1: Brilliant 1,400+ Depth-Parallax Astrophotography Starfield (Dark) ---
@@ -909,7 +918,7 @@ function createStarfieldGL() {
         // SPIDER: GPU-powered reflective Manhattan skyscraper glass curtain-wall facade!
         // 128x128px curtain-wall panes with dark anodized aluminum mullions, floor spandrels,
         // per-pane micro-tilted sky/cloud/city reflections & real-time pointer sunlight glint.
-        vec2 cssPx = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+        vec2 cssPx = px;
         float scrollY = uTide.y;
         vec2 wPx = vec2(cssPx.x, cssPx.y + scrollY);
         vec2 paneId = floor(wPx / 128.0);
@@ -940,7 +949,7 @@ function createStarfieldGL() {
           col = vec3(0.24, 0.30, 0.38);
         } else {
           // Sunlit reflective Manhattan glass pane (deeper twilight-azure contrast so white thrown webs pop!)
-          vec2 skyUv = gl_FragCoord.xy / max(uRes, vec2(1.0)) + tilt;
+          vec2 skyUv = vUv + tilt;
           vec3 skyTop = vec3(0.42, 0.62, 0.84);
           vec3 skyMid = vec3(0.64, 0.78, 0.90);
           vec3 skyBot = vec3(0.76, 0.81, 0.88);
@@ -990,7 +999,7 @@ function createStarfieldGL() {
           if (inBevel) skyCol = mix(skyCol, vec3(0.94, 0.97, 1.0), 0.50);
           col = clamp(skyCol, 0.0, 1.0);
         }
-        float a = clamp(0.92 * fade, 0.0, 0.94);
+        float a = clamp(0.92 * uFade, 0.0, 0.94);
         gl_FragColor = vec4(col * a, a);
       } else {
         discard;
@@ -3796,12 +3805,17 @@ export function initCursorFX() {
     } else if (skin === 'iceCream') {
       if (creamSmears.length < 48) {
         const spCols = ['#ff4f9a', '#ffd23f', '#38d9a9', '#5cc8ff', '#a855f7'];
+        const sx = bx + (Math.random() - 0.5) * 60;
+        const sy = by + (Math.random() - 0.5) * 44;
         creamSmears.push({
-          x: bx + (Math.random() - 0.5) * 60, y: by + (Math.random() - 0.5) * 44,
-          vx: (Math.random() - 0.5) * 1.1, vy: -0.4 - Math.random() * 0.6,
-          rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.08,
-          len: 8 + Math.random() * 5, col: spCols[Math.floor(Math.random() * spCols.length)],
-          sprinkle: true, life: 1,
+          x: sx, y: sy, px: sx, py: sy,
+          w: 14 + audio.low * 8,
+          fill: '#ff82b2', hi: '#ffe3ee',
+          life: 0.9,
+          spr: [
+            { ox: (Math.random() - 0.5) * 18, oy: (Math.random() - 0.5) * 18, rot: Math.random() * Math.PI, col: spCols[Math.floor(Math.random() * spCols.length)] },
+            { ox: (Math.random() - 0.5) * 22, oy: (Math.random() - 0.5) * 22, rot: Math.random() * Math.PI, col: spCols[Math.floor(Math.random() * spCols.length)] },
+          ],
         });
       }
       kick();

@@ -1932,4 +1932,83 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('all WebGL1 (interactionFx) and WebGL2 (theme3DStage) shaders compile and link with zero GLSL errors', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const [fxSrc, stageSrc] = await Promise.all([
+      page.request.get('/js/interactionFx.js').then((r) => r.text()),
+      page.request.get('/js/theme3DStage.js').then((r) => r.text()),
+    ]);
+
+    const report = await page.evaluate(({ fxCode, stageCode }) => {
+      const checkPrograms = (ctxType, pairs) => {
+        const c = document.createElement('canvas');
+        const gl = c.getContext(ctxType);
+        if (!gl) return { supported: false, results: [] };
+        const results = pairs.map(({ name, vs, fs }) => {
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            const ok = gl.getShaderParameter(sh, gl.COMPILE_STATUS);
+            const log = gl.getShaderInfoLog(sh) || '';
+            return { sh, ok, log };
+          };
+          const v = compile(gl.VERTEX_SHADER, vs);
+          const f = compile(gl.FRAGMENT_SHADER, fs);
+          let linkOk = false;
+          let linkLog = '';
+          if (v.ok && f.ok) {
+            const prog = gl.createProgram();
+            gl.attachShader(prog, v.sh);
+            gl.attachShader(prog, f.sh);
+            gl.linkProgram(prog);
+            linkOk = gl.getProgramParameter(prog, gl.LINK_STATUS);
+            linkLog = gl.getProgramInfoLog(prog) || '';
+            gl.deleteProgram(prog);
+          }
+          gl.deleteShader(v.sh);
+          gl.deleteShader(f.sh);
+          return { name, vsOk: v.ok, vsLog: v.log, fsOk: f.ok, fsLog: f.log, linkOk, linkLog };
+        });
+        return { supported: true, results };
+      };
+
+      const fxPairs = [];
+      const fxRe = /const (starProg|quadProg|simProg|blitProg) = makeProg\(\s*`([\s\S]*?)`,\s*`([\s\S]*?)`\s*\)/g;
+      let m;
+      while ((m = fxRe.exec(fxCode))) fxPairs.push({ name: m[1], vs: m[2], fs: m[3] });
+
+      const grabConst = (code, id) => {
+        const match = code.match(new RegExp(`const ${id} = \`([\\s\\S]*?)\`;`));
+        return match ? match[1] : '';
+      };
+      const stagePairs = [
+        { name: 'WORLD', vs: grabConst(stageCode, 'WORLD_VS'), fs: grabConst(stageCode, 'WORLD_FS') },
+        { name: 'BEAT', vs: grabConst(stageCode, 'BEAT_VS'), fs: grabConst(stageCode, 'BEAT_FS') },
+        { name: 'FLAIR', vs: grabConst(stageCode, 'FLAIR_VS'), fs: grabConst(stageCode, 'FLAIR_FS') },
+      ];
+
+      return {
+        webgl1: checkPrograms('webgl', fxPairs),
+        webgl2: checkPrograms('webgl2', stagePairs),
+      };
+    }, { fxCode: fxSrc, stageCode: stageSrc });
+
+    expect(report.webgl1.supported).toBe(true);
+    expect(report.webgl1.results).toHaveLength(4);
+    for (const r of report.webgl1.results) {
+      expect(r.vsOk, `WebGL1 ${r.name} VS: ${r.vsLog}`).toBe(true);
+      expect(r.fsOk, `WebGL1 ${r.name} FS: ${r.fsLog}`).toBe(true);
+      expect(r.linkOk, `WebGL1 ${r.name} link: ${r.linkLog}`).toBe(true);
+    }
+    if (report.webgl2.supported) {
+      expect(report.webgl2.results).toHaveLength(3);
+      for (const r of report.webgl2.results) {
+        expect(r.vsOk, `WebGL2 ${r.name} VS: ${r.vsLog}`).toBe(true);
+        expect(r.fsOk, `WebGL2 ${r.name} FS: ${r.fsLog}`).toBe(true);
+        expect(r.linkOk, `WebGL2 ${r.name} link: ${r.linkLog}`).toBe(true);
+      }
+    }
+  });
 });
