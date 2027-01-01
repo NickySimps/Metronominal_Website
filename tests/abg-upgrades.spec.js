@@ -1877,9 +1877,14 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await page.locator('#sticky-add-track-btn').click();
     await page.waitForTimeout(250);
 
+    // Move cursor to induce 3D deck tilt + scroll down and verify WebGL 3D beats stay locked to their container (<= 1px drift)
+    await page.mouse.move(1120, 140);
+    await page.evaluate(() => window.scrollBy(0, 120));
+    await page.waitForTimeout(180);
+
     const depthCheck = await page.evaluate(() => {
       const track = document.querySelector('#all-tracks-wrapper .track');
-      const beat = document.querySelector('.beat-square');
+      const bar = document.querySelector('.bar-visual');
       const worldC = document.getElementById('theme-3d-stage-canvas');
       const beatC = document.getElementById('theme-3d-beat-canvas');
       const starC = document.getElementById('abgStarfieldGL');
@@ -1888,7 +1893,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       const stats = window.__metro3DStage?.getStats?.() || null;
       return {
         trackPreserve3D: track ? getComputedStyle(track).transformStyle : null,
-        beatTransform: beat ? getComputedStyle(beat).transform : null,
+        barTransform: bar ? getComputedStyle(bar).transform : null,
         worldZ: worldC ? Number(getComputedStyle(worldC).zIndex) : null,
         starZ: starC ? Number(getComputedStyle(starC).zIndex) : null,
         ambZ: ambC ? Number(getComputedStyle(ambC).zIndex) : null,
@@ -1899,7 +1904,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       };
     });
     expect(depthCheck.trackPreserve3D).toBe('preserve-3d');
-    expect(depthCheck.beatTransform).not.toBe('none');
+    expect(depthCheck.barTransform).not.toBe('none');
     if (depthCheck.worldZ !== null) {
       expect(depthCheck.worldZ).toBe(1);
       if (depthCheck.starZ !== null) expect(depthCheck.starZ).toBeGreaterThan(depthCheck.worldZ);
@@ -1913,6 +1918,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       expect(depthCheck.stats.tracks).toBe(2);
       expect(depthCheck.stats.bars).toBe(3);
       expect(depthCheck.stats.beats).toBeGreaterThanOrEqual(12);
+      expect(depthCheck.stats.maxDriftPx).toBeLessThanOrEqual(1.5);
     }
 
     // Re-open theme menu and verify Lock Tilt + Off teardown

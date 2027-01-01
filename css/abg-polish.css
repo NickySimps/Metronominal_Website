@@ -5898,6 +5898,8 @@ body.theme-3d-active.theme-3d-beats-gl:not(.theme-3d-overlay-open) .beat-square 
   background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
+  transform: none !important;
+  transition: none !important;
 }
 
 body.theme-3d-active.theme-3d-beats-gl:not(.theme-3d-overlay-open) .beat-square::before,

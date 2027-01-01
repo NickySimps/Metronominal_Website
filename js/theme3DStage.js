@@ -321,11 +321,20 @@ void main() {
   float isRest = step(0.5, mod(floor(flags), 2.0));
   float isAccent = step(1.5, mod(floor(flags), 4.0));
 
-  // Local 3D beat coordinates (shifted so back face sits at z=0, extruding toward +Z!)
+  // Local 3D beat coordinates (back face strictly anchored at z=0, extruding toward +Z!)
   vec3 scaled = vec3(aPos.x * w, aPos.y * h, (aPos.z + 0.5) * dz);
-  mat3 R = rotY(uDeckRot.y + pulse * 0.16 * uDepth) * rotX(uDeckRot.x - pulse * 0.24 * uDepth);
+  mat3 R = rotY(uDeckRot.y + pulse * 0.14 * uDepth) * rotX(uDeckRot.x - pulse * 0.20 * uDepth);
   vec3 rotP = R * scaled;
-  vec3 worldP = vec3(cx + rotP.x, cy + rotP.y, pz + rotP.z);
+
+  // Centered straight-on perspective camera so z=0 projects 100% pixel-for-pixel onto .beat-square!
+  float fovRad = 0.6283185; // 36 deg
+  float t = 1.0 / tan(fovRad * 0.5);
+  float camDist = (uRes.y * 0.5) * t;
+
+  // Interactive parallax leans ONLY the extruded front face (z > 0), keeping the base glued to .bar-visual!
+  float zExt = max(0.0, rotP.z + pz);
+  vec2 zShear = uCamTilt * (zExt / max(240.0, camDist)) * 0.42;
+  vec3 worldP = vec3(cx + rotP.x + zShear.x, cy + rotP.y + zShear.y, pz + rotP.z);
 
   vNorm = normalize(R * aNorm);
   vWorldPos = worldP;
@@ -336,20 +345,8 @@ void main() {
   vRest = isRest;
   vAccent = isAccent;
 
-  // Perspective camera aligned pixel-for-pixel on Z = 0 plane!
-  float fovRad = 0.6283185; // 36 deg
-  float camDist = (uRes.y * 0.5) / tan(fovRad * 0.5);
-  vec3 camPos = vec3(uCamTilt.x, uCamTilt.y, camDist);
-
-  // Look-at camera matrix (pointing from camPos -> origin)
-  vec3 f = normalize(-camPos);
-  vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
-  vec3 u = cross(r, f);
-  vec3 rel = worldP - camPos;
-  vec3 viewP = vec3(dot(rel, r), dot(rel, u), -dot(rel, f));
-
+  vec3 viewP = vec3(worldP.x, worldP.y, worldP.z - camDist);
   float aspect = max(0.1, uRes.x / max(1.0, uRes.y));
-  float t = 1.0 / tan(fovRad * 0.5);
   float near = 10.0;
   float far = 5000.0;
 
@@ -893,21 +890,27 @@ function updateClipTop() {
   cachedClipTop = clipTop;
 }
 
-/** Measure DOM beat positions ONLY on layout/structure changes (NEVER inside rAF!) */
-function refreshCachedLayout() {
-  layoutDirty = false;
-  const { sx, sy } = getScrollOffsets();
-  updateClipTop();
+let lastTiltRx = '';
+let lastTiltRy = '';
+let inRenderFrame = false;
 
+/** Live batched read of every beat square's exact current viewport rect (zero interleaved DOM writes!) */
+function readLiveBeatRects() {
+  layoutDirty = false;
+  updateClipTop();
   for (let i = 0; i < cachedBeats.length; i++) {
     const b = cachedBeats[i];
-    if (!b.el?.isConnected) { b.w = 0; continue; }
+    if (!b.el?.isConnected) { b.w = 0; b.h = 0; continue; }
     const r = b.el.getBoundingClientRect();
-    b.docX = r.left + r.width * 0.5 + sx;
-    b.docY = r.top + r.height * 0.5 + sy;
+    b.screenX = r.left + r.width * 0.5;
+    b.screenY = r.top + r.height * 0.5;
     b.w = r.width;
     b.h = r.height;
   }
+}
+
+function refreshCachedLayout() {
+  readLiveBeatRects();
 }
 
 /** Rebuild cached beat metadata ONLY when musical structure changes */
@@ -968,7 +971,7 @@ export function sync3DBeatBlocks(force = false) {
         const key = `${tIdx}:${bIdx}:${beatIdx}`;
         const entry = {
           key, t: tIdx, b: bIdx, idx: beatIdx, el: beatEl,
-          docX: 0, docY: 0, w: 0, h: 0,
+          screenX: 0, screenY: 0, w: 0, h: 0,
           isRest, isAccent, sliceCount,
           r: rgb[0], g: rgb[1], bCol: rgb[2],
           pulse: prevPulses.get(key) || 0,
@@ -1009,7 +1012,8 @@ function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
     const prof = getProfile(activeTheme);
     if (flairPool.length >= MAX_FLAIRS - 6) flairPool.shift();
     flairPool.push({
-      docX: entry.docX, docY: entry.docY,
+      beatKey: key,
+      screenX: entry.screenX, screenY: entry.screenY,
       size: Math.max(entry.w, entry.h) * 0.65,
       life: 1.0,
       r: prof.rim[0], g: prof.rim[1], b: prof.rim[2],
@@ -1051,14 +1055,17 @@ function applyDepthCSS() {
   }
 }
 
-/** Update ONLY GPU-composited transform tilt vars (NEVER mutates box-shadow or layout!) */
+/** Update ONLY GPU-composited transform tilt vars (skips redundant writes!) */
 function updateCompositorTilt(norm) {
   const tiltMul = tiltLocked ? 0 : 1;
-  const cardRx = ((4.0 * norm) + (0.5 - smoothNy) * 9.5 * norm) * tiltMul;
-  const cardRy = ((smoothNx - 0.5) * 11 * norm) * tiltMul;
+  const cardRx = (((4.0 * norm) + (0.5 - smoothNy) * 9.5 * norm) * tiltMul).toFixed(2) + 'deg';
+  const cardRy = (((smoothNx - 0.5) * 11 * norm) * tiltMul).toFixed(2) + 'deg';
+  if (cardRx === lastTiltRx && cardRy === lastTiltRy) return;
+  lastTiltRx = cardRx;
+  lastTiltRy = cardRy;
   const root = document.documentElement;
-  root.style.setProperty('--d3-card-rx', `${cardRx.toFixed(2)}deg`);
-  root.style.setProperty('--d3-card-ry', `${cardRy.toFixed(2)}deg`);
+  root.style.setProperty('--d3-card-rx', cardRx);
+  root.style.setProperty('--d3-card-ry', cardRy);
 }
 
 function wake(frames = 24) {
@@ -1076,16 +1083,16 @@ function stopLoop() {
   }
 }
 
-function renderLoop(now) {
-  rafId = null;
-  if (depthPct <= 0 || isSuppressed() || document.hidden) return;
+function renderLoop(now, fromScroll = false) {
+  if (!fromScroll) rafId = null;
+  if (inRenderFrame || depthPct <= 0 || isSuppressed() || document.hidden) return;
+  inRenderFrame = true;
 
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000));
-  lastFrameMs = now;
+  const dt = fromScroll ? 0.001 : Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000));
+  if (!fromScroll) lastFrameMs = now;
   const norm = depthPct / 100;
 
   if (structureDirty) sync3DBeatBlocks(true);
-  else if (layoutDirty) refreshCachedLayout();
 
   // Strictly real audio energy (0 when silent — zero fake equalizer motion!)
   const audio = visualBus.audio;
@@ -1104,7 +1111,10 @@ function renderLoop(now) {
   }
   smoothNx += (targetNx - smoothNx) * Math.min(1, dt * 7);
   smoothNy += (targetNy - smoothNy) * Math.min(1, dt * 7);
+
+  // Apply CSS deck tilt FIRST, then read exact frame-live beat rects in one tight batched pass!
   updateCompositorTilt(norm);
+  if (!openOverlayCached) readLiveBeatRects();
 
   phaseSec += dt * (audio.isPlaying ? (1 + realEnergy * 1.4) : 0.28);
   const prof = getProfile(activeTheme);
@@ -1143,7 +1153,6 @@ function renderLoop(now) {
     bgl.clear(bgl.COLOR_BUFFER_BIT | bgl.DEPTH_BUFFER_BIT);
 
     if (!openOverlayCached) {
-      const { sx, sy } = getScrollOffsets();
       const extrudeBaseZ = 12 + norm * 28;
       let instCount = 0;
 
@@ -1151,8 +1160,8 @@ function renderLoop(now) {
         const st = cachedBeats[i];
         if (st.w < 3 || st.h < 3) continue;
 
-        const screenX = st.docX - sx;
-        const screenY = st.docY - sy;
+        const screenX = st.screenX;
+        const screenY = st.screenY;
         if (screenY + st.h < cachedClipTop || screenY - st.h > h || screenX + st.w < 0 || screenX - st.w > w) continue;
 
         // Smooth launch spring & hover/press mechanical physics
@@ -1234,7 +1243,7 @@ function renderLoop(now) {
         bgl.uniform2f(bLoc.uRes, w, h);
         bgl.uniform1f(bLoc.uDepth, norm);
         bgl.uniform2f(bLoc.uCamTilt, (smoothNx - 0.5) * 145 * norm * tiltMul, (0.5 - smoothNy) * 115 * norm * tiltMul);
-        bgl.uniform2f(bLoc.uDeckRot, (0.14 + (0.5 - smoothNy) * 0.22) * norm * tiltMul, ((smoothNx - 0.5) * 0.26) * norm * tiltMul);
+        bgl.uniform2f(bLoc.uDeckRot, (0.08 + (0.5 - smoothNy) * 0.16) * norm * tiltMul, ((smoothNx - 0.5) * 0.19) * norm * tiltMul);
         bgl.uniform3fv(bLoc.uKeyCol, prof.key);
         bgl.uniform3fv(bLoc.uFillCol, isRand ? randPal.main : prof.fill);
         bgl.uniform3fv(bLoc.uRimCol, isRand ? randPal.accent : prof.rim);
@@ -1255,8 +1264,8 @@ function renderLoop(now) {
         if (fCount >= MAX_FLAIRS) break;
         const st = beatByKey.get(beatKey);
         if (!st || st.w < 3) continue;
-        const cx = (st.docX - sx) - w * 0.5;
-        const cy = h * 0.5 - (st.docY - sy);
+        const cx = st.screenX - w * 0.5;
+        const cy = h * 0.5 - st.screenY;
         const o = fCount * 8;
         flairData[o] = cx; flairData[o + 1] = cy; flairData[o + 2] = st.h * 0.65; flairData[o + 3] = 1.0;
         flairData[o + 4] = prof.rim[0]; flairData[o + 5] = prof.rim[1]; flairData[o + 6] = prof.rim[2]; flairData[o + 7] = 5.0;
@@ -1269,10 +1278,15 @@ function renderLoop(now) {
           flairPool.splice(i, 1);
         } else if (fCount < MAX_FLAIRS) {
           anyMoving = true;
+          const liveBeat = fl.beatKey ? beatByKey.get(fl.beatKey) : null;
+          if (liveBeat && liveBeat.w >= 3) {
+            fl.screenX = liveBeat.screenX;
+            fl.screenY = liveBeat.screenY;
+          }
           const t = 1 - fl.life;
           const o = fCount * 8;
-          flairData[o] = (fl.docX - sx) - w * 0.5;
-          flairData[o + 1] = h * 0.5 - (fl.docY - sy);
+          flairData[o] = fl.screenX - w * 0.5;
+          flairData[o + 1] = h * 0.5 - fl.screenY;
           flairData[o + 2] = fl.size * (0.7 + t * 2.2);
           flairData[o + 3] = fl.life;
           flairData[o + 4] = fl.r; flairData[o + 5] = fl.g; flairData[o + 6] = fl.b; flairData[o + 7] = fl.type;
@@ -1293,6 +1307,9 @@ function renderLoop(now) {
       bgl.disable(bgl.SCISSOR_TEST);
     }
   }
+
+  inRenderFrame = false;
+  if (fromScroll) return;
 
   const settling = Math.abs(targetNx - smoothNx) > 0.003 || Math.abs(targetNy - smoothNy) > 0.003;
   if (dirtyFrames > 0) dirtyFrames--;
@@ -1318,15 +1335,25 @@ function bindGlobalListeners() {
     if (depthPct > 0) wake(12);
   }, { passive: true });
 
-  // Scrolling updates only the 3 sticky top-bar clip bounds (zero beat layout reads!)
+  // Capture-phase scroll catches window, .main-container, AND horizontal .bar-display-container scroll
+  // and immediately paints the updated live rects on the exact same browser frame!
   const onScroll = () => {
     if (depthPct > 0 && !isSuppressed()) {
-      updateClipTop();
-      wake(6);
+      renderLoop(performance.now(), true);
+      wake(10);
     }
   };
   window.addEventListener('scroll', onScroll, { passive: true });
-  document.querySelector('.main-container')?.addEventListener('scroll', onScroll, { passive: true });
+  document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+
+  // Track CSS transitions & FLIP animations inside tracks at 60fps so 3D beats never lag behind!
+  const tracksAnimRoot = document.getElementById('all-tracks-wrapper');
+  if (tracksAnimRoot) {
+    const onAnim = () => { if (depthPct > 0 && !isSuppressed()) wake(24); };
+    tracksAnimRoot.addEventListener('transitionrun', onAnim, true);
+    tracksAnimRoot.addEventListener('transitionstart', onAnim, true);
+    tracksAnimRoot.addEventListener('animationstart', onAnim, true);
+  }
 
   document.addEventListener('pointerover', (e) => {
     if (depthPct <= 0) return;
@@ -1576,12 +1603,24 @@ if (typeof window !== 'undefined') {
     set3DTiltLocked,
     get3DDepth,
     sync3DBeatBlocks,
-    getStats: () => ({
-      engine: 'webgl2-instanced',
-      tracks: new Set(cachedBeats.map((v) => v.t)).size,
-      bars: new Set(cachedBeats.map((v) => `${v.t}:${v.b}`)).size,
-      beats: cachedBeats.length,
-      flair: getProfile(activeTheme).flair,
-    }),
+    getStats: () => {
+      let maxDriftPx = 0;
+      for (const b of cachedBeats) {
+        if (!b.el?.isConnected || b.w < 3) continue;
+        const r = b.el.getBoundingClientRect();
+        const dx = Math.abs(b.screenX - (r.left + r.width * 0.5));
+        const dy = Math.abs(b.screenY - (r.top + r.height * 0.5));
+        if (dx > maxDriftPx) maxDriftPx = dx;
+        if (dy > maxDriftPx) maxDriftPx = dy;
+      }
+      return {
+        engine: 'webgl2-instanced',
+        tracks: new Set(cachedBeats.map((v) => v.t)).size,
+        bars: new Set(cachedBeats.map((v) => `${v.t}:${v.b}`)).size,
+        beats: cachedBeats.length,
+        flair: getProfile(activeTheme).flair,
+        maxDriftPx,
+      };
+    },
   };
 }
