@@ -1913,7 +1913,8 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       expect(depthCheck.barCanvasCount).toBe(3);
       expect(depthCheck.barCanvasPtr).toBe('none');
       expect(depthCheck.barCanvasSized).toBe(true);
-      expect(depthCheck.stats?.engine).toBe('webgl2-per-bar-instanced');
+      expect(depthCheck.stats?.engine).toBe('webgl2-specialized-zerocopy');
+      expect(depthCheck.stats?.specializedShaders).toBe(true);
       expect(depthCheck.stats?.zeroLagChildCanvas).toBe(true);
       expect(depthCheck.stats?.tracks).toBe(2);
       expect(depthCheck.stats?.bars).toBe(3);
@@ -1989,11 +1990,18 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
         const match = code.match(new RegExp(`const ${id} = \`([\\s\\S]*?)\`;`));
         return match ? match[1] : '';
       };
+      const worldVs = grabConst(stageCode, 'WORLD_VS');
+      const worldFs = grabConst(stageCode, 'WORLD_FS');
+      const beatVs = grabConst(stageCode, 'BEAT_VS');
+      const beatFs = grabConst(stageCode, 'BEAT_FS');
+      const specialize = (src, tid) => src.replace('#version 300 es', `#version 300 es\n#define THEME_ID ${tid}`);
       const stagePairs = [
-        { name: 'WORLD', vs: grabConst(stageCode, 'WORLD_VS'), fs: grabConst(stageCode, 'WORLD_FS') },
-        { name: 'BEAT', vs: grabConst(stageCode, 'BEAT_VS'), fs: grabConst(stageCode, 'BEAT_FS') },
         { name: 'FLAIR', vs: grabConst(stageCode, 'FLAIR_VS'), fs: grabConst(stageCode, 'FLAIR_FS') },
       ];
+      for (let tid = 0; tid < 18; tid++) {
+        stagePairs.push({ name: `WORLD_${tid}`, vs: worldVs, fs: specialize(worldFs, tid) });
+        stagePairs.push({ name: `BEAT_${tid}`, vs: beatVs, fs: specialize(beatFs, tid) });
+      }
 
       return {
         webgl1: checkPrograms('webgl', fxPairs),
@@ -2009,7 +2017,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       expect(r.linkOk, `WebGL1 ${r.name} link: ${r.linkLog}`).toBe(true);
     }
     if (report.webgl2.supported) {
-      expect(report.webgl2.results).toHaveLength(3);
+      expect(report.webgl2.results).toHaveLength(37);
       for (const r of report.webgl2.results) {
         expect(r.vsOk, `WebGL2 ${r.name} VS: ${r.vsLog}`).toBe(true);
         expect(r.fsOk, `WebGL2 ${r.name} FS: ${r.fsLog}`).toBe(true);

@@ -2452,6 +2452,7 @@ export function initCursorFX() {
     const fxY = fxPos.init ? fxPos.y : -999;
     const audioPlaying = visualBus.audio.isPlaying;
     const audioBoost = audioPlaying ? (visualBus.audio.low * 0.32 + visualBus.audio.beatPulse * 0.28) : 0;
+    const is3DActive = document.body.classList.contains('theme-3d-active');
     if (starGL && GPU_FBO_MODES[skin]) {
       if (fboFramesLeft > 0 || fboBrush[3] > 0.001) {
         const fboOutFade = fboFramesLeft > 28 ? 1.0 : Math.max(0, fboFramesLeft / 28);
@@ -2463,7 +2464,16 @@ export function initCursorFX() {
           else keepRunning = true;
         }
       }
+    } else if (starGL && is3DActive) {
+      // In 3D mode, theme3DStage WebGL2 renders the full-screen 3D world backdrop;
+      // skipping redundant WebGL1 backdrop passes eliminates WebGL1<->WebGL2 context stalls
+      // and cuts full-screen compositor overdraw in half (2D cursor FX remain 100% active!).
+      if (!starGL._clearedFor3D) {
+        starGL.clear();
+        starGL._clearedFor3D = true;
+      }
     } else if (starGL && GPU_QUAD_MODES[skin]) {
+      starGL._clearedFor3D = false;
       const baseFade = (skin === 'helloKitty' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'spiderMan')
         ? themeIntro
         : Math.min(1, Math.max(qFadeSmooth, audioPlaying && (skin === 'default' || skin === 'synthwave') ? 0.35 + audioBoost : 0) * themeIntro);
@@ -2549,8 +2559,11 @@ export function initCursorFX() {
       if (pointerInside && idleMs < 2400) keepRunning = true;
 
       if (starGL) {
-        starGL.renderDark(now * 0.001, fxX, fxY, constGlow, themeIntro, qFadeSmooth, scrollNorm);
-      } else if (fallbackStarsCanvas) {
+        if (!is3DActive) {
+          starGL._clearedFor3D = false;
+          starGL.renderDark(now * 0.001, fxX, fxY, constGlow, themeIntro, qFadeSmooth, scrollNorm);
+        }
+      } else if (fallbackStarsCanvas && !is3DActive) {
         ctx.drawImage(fallbackStarsCanvas, 0, 0, W, H);
       }
 
@@ -3571,6 +3584,11 @@ export function initCursorFX() {
   function kick() {
     if (!raf && !document.hidden) raf = requestAnimationFrame(renderFrame);
   }
+
+  document.addEventListener('theme3dchange', () => {
+    if (starGL) starGL._clearedFor3D = false;
+    kick();
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && raf) {

@@ -25,6 +25,9 @@ import { getVisualBeatSlots } from './beatTiming.js';
 
 const STORAGE_KEY = 'metronominal3DDepth';
 const LOCK_STORAGE_KEY = 'metronominal3DLockTilt';
+const QUALITY_STORAGE_KEY = 'metronominal3DQuality';
+const QUALITY_TIERS = ['eco', 'std', 'ultra'];
+const QUALITY_LABELS = { eco: '⚡ Eco', std: '✦ Std', ultra: '★ Ultra' };
 const MAX_INSTANCES = 256;
 const MAX_FLAIRS = 32;
 const PAD_X = 12;
@@ -73,6 +76,9 @@ void main() {
 }`;
 
 const WORLD_FS = `#version 300 es
+#ifndef THEME_ID
+#define THEME_ID 0
+#endif
 precision highp float;
 in vec2 vUv;
 out vec4 fragColor;
@@ -80,7 +86,6 @@ out vec4 fragColor;
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uDepth;
-uniform float uTheme;
 uniform float uAudio;
 uniform float uLow;
 uniform vec2 uLight;
@@ -108,6 +113,7 @@ float vnoise(vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+#if THEME_ID == 0
 // Multi-tier conifer pine silhouette height for 5-layer parallax Pistachio forest
 float pineLayer(float x, float freq, float seed, float hMin, float hAmp) {
   float id = floor(x * freq);
@@ -118,7 +124,9 @@ float pineLayer(float x, float freq, float seed, float hMin, float hAmp) {
   float bough = fract(dx * 5.5) * 0.022;
   return max(0.0, h - dx * (h * 1.95) - bough);
 }
+#endif
 
+#if THEME_ID == 10
 // Deep embossed riveted diamond-plate metal helper for Hi-Vis wall & floor
 vec3 rivetedMetal(vec2 uv, float depthScale, float audioBoost) {
   vec2 plate = fract(uv * 0.5);
@@ -143,14 +151,15 @@ vec3 rivetedMetal(vec2 uv, float depthScale, float audioBoost) {
   base += vec3(0.24, 0.28, 0.22) * rivetDome * depthScale + vec3(0.92, 1.0, 0.18) * rivetSpec * (0.55 + audioBoost * 0.45) * depthScale;
   return base;
 }
+#endif
 
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / max(1.0, uRes.y);
-  float tid = floor(uTheme + 0.5);
-
   vec2 camShift = (uLight - 0.5) * vec2(0.36, 0.20) * uDepth;
   float horizon = 0.06 - camShift.y * 0.52;
-  if (tid == 1.0) horizon = 0.11 - camShift.y * 0.35;
+#if THEME_ID == 1
+  horizon = 0.11 - camShift.y * 0.35;
+#endif
 
   float skyT = clamp((p.y - horizon) * 1.85 + 0.25, 0.0, 1.0);
   vec3 col = mix(uSkyBot, uSkyTop, skyT);
@@ -160,10 +169,9 @@ void main() {
   col += uRimCol * spot * (0.18 + uAudio * 0.24) * uDepth;
 
   // ========================================================================
-  // FULL-SCREEN VOLUMETRIC / MULTI-LAYER PARALLAX 3D WORLDS (ALL 18 THEMES!)
+  // SPECIALIZED PER-THEME 3D WORLD (0 DEAD BRANCHES, MINIMAL GPU REGISTERS!)
   // ========================================================================
-
-  if (tid == 0.0) {
+#if THEME_ID == 0
     // PISTACHIO: True 5-Layer GPU Parallax Forest + Sunlit God-Rays + Swaying Boughs!
     vec2 sunPos = vec2(0.22 - camShift.x * 0.18, 0.34 - camShift.y * 0.15);
     float sr = length(p - sunPos);
@@ -222,9 +230,7 @@ void main() {
     }
     fragColor = vec4(col, clamp(0.36 + uDepth * 0.64, 0.0, 1.0));
     return;
-  }
-
-  if (tid == 7.0) {
+#elif THEME_ID == 7
     // BEACH: Multi-Layer Parallax Rolling Sand Dunes in the Distance + Breaking Turquoise Waves at Bottom!
     vec2 sunPos = vec2(0.28 - camShift.x * 0.22, 0.26 - camShift.y * 0.18);
     float sr = length(p - sunPos);
@@ -284,9 +290,7 @@ void main() {
 
     fragColor = vec4(col, clamp(0.36 + uDepth * 0.64, 0.0, 1.0));
     return;
-  }
-
-  if (tid == 8.0) {
+#elif THEME_ID == 8
     // DARK: True 3D Volumetric Orbiting Starfield + Tilted 3D Spiral Galaxy (NO floor grid!)
     col = vec3(0.012, 0.018, 0.045);
     vec2 gc = p - vec2(-camShift.x * 0.32, 0.02 - camShift.y * 0.25);
@@ -331,9 +335,7 @@ void main() {
     }
     fragColor = vec4(col, clamp(0.45 + uDepth * 0.55, 0.0, 1.0));
     return;
-  }
-
-  if (tid == 9.0) {
+#elif THEME_ID == 9
     // GUNDAM: 360-Degree Universal Century Pilot Cockpit Interior & Multi-Depth HUD Overlays!
     col = vec3(0.03, 0.06, 0.12);
     vec2 sp = p + camShift * 0.25;
@@ -377,9 +379,7 @@ void main() {
 
     fragColor = vec4(col, clamp(0.42 + uDepth * 0.58, 0.0, 1.0));
     return;
-  }
-
-  if (tid == 10.0) {
+#elif THEME_ID == 10
     // HI-VIS: Deep Embossed Riveted Diamond-Plate Metal Bulkhead Wall Extending seamlessly onto the 3D Floor!
     float wallY = horizon + 0.02;
     if (p.y >= wallY) {
@@ -405,18 +405,19 @@ void main() {
     }
     fragColor = vec4(col, clamp(0.42 + uDepth * 0.58, 0.0, 1.0));
     return;
-  }
-
+#else
   // ========================================================================
-  // REMAINING 13 BESPOKE 3D THEME SKY + PERSPECTIVE FLOOR WORLDS
+  // HORIZON-BASED SPECIALIZED 3D SKY + PERSPECTIVE FLOOR WORLDS
   // ========================================================================
   float localHorizon = horizon;
-  if (tid == 5.0) {
+#if THEME_ID == 5
+  {
     float hx = p.x + camShift.x * 0.65;
     localHorizon = horizon + 0.045 * sin(hx * 3.8 + 0.4) + 0.025 * cos(hx * 7.2 - 0.7);
   }
+#endif
 
-  if (tid == 1.0) {
+#if THEME_ID == 1
     // SYNTHWAVE: Deep Vanishing-Point Stretch into a Blazing Far-Off Outrun Sunrise!
     vec2 sunPos = vec2(-camShift.x * 0.28, horizon + 0.06);
     float sr = length(p - sunPos);
@@ -441,7 +442,7 @@ void main() {
       col = mCol + mix(uFillCol, vec3(1.0, 0.45, 0.85), 0.35) * (ridgeLine * 0.95 + wire * 0.24);
     }
 
-  } else if (tid == 2.0) {
+#elif THEME_ID == 2
     // ROBOT (EVA-01): Vivid Royal-Purple GeoFront Entry-Plug Cavern + Rotating AT-Field!
     col += vec3(0.45, 0.12, 0.76) * exp(-length(p - vec2(0.0, horizon + 0.15)) * 1.55) * 0.44;
     vec2 rp = p - vec2(-camShift.x * 0.42, horizon + 0.14);
@@ -459,7 +460,7 @@ void main() {
       col = mix(col, armor + vec3(0.55, 1.0, 0.18) * vent * 0.90 + vec3(1.0, 0.54, 0.10) * trim * 0.92, pylon * 0.90);
     }
 
-  } else if (tid == 3.0) {
+#elif THEME_ID == 3
     // SPIDER: 4-Layer Parallax Manhattan Twilight Skyline + Shimmering Silk Web Cables!
     float bxFar = floor((p.x + camShift.x * 0.22) * 15.0);
     float bhFar = horizon + 0.07 + hash21(vec2(bxFar, 3.0)) * 0.26;
@@ -486,7 +487,7 @@ void main() {
     float cat2 = abs(p.y - (horizon + 0.18 - 0.12 * (1.0 - (p.x + 0.14) * (p.x + 0.14))));
     col += vec3(0.92, 0.96, 1.0) * (smoothstep(0.0045, 0.0, cat1) * 0.56 + smoothstep(0.0035, 0.0, cat2) * 0.36);
 
-  } else if (tid == 4.0) {
+#elif THEME_ID == 4
     // AUTOMATA (YoRHa): 3-Layer Parallax Ruined Concrete Megacity + Tactical Hex Reticle!
     for (float rl = 0.0; rl < 2.0; rl += 1.0) {
       float rx = p.x + camShift.x * (0.24 + rl * 0.32);
@@ -505,7 +506,7 @@ void main() {
     float crossHair = (smoothstep(0.0045, 0.0, abs(ap.y)) + smoothstep(0.0045, 0.0, abs(ap.x))) * smoothstep(0.58, 0.05, length(ap));
     col = mix(col, vec3(0.72, 0.29, 0.22), clamp((hRing * 0.82 + crossHair * 0.36) * (0.85 + uAudio * 0.5), 0.0, 0.85));
 
-  } else if (tid == 5.0) {
+#elif THEME_ID == 5
     // ICE CREAM: Multi-Layer Parallax Rolling Golden Waffle-Cone Hills + Giant Pastel Scoops!
     float cl = vnoise((p + vec2(camShift.x * 0.15, 0.0)) * vec2(4.5, 6.5));
     col = mix(col, vec3(1.0, 0.97, 0.98), smoothstep(0.52, 0.78, cl) * step(horizon + 0.10, p.y) * 0.55);
@@ -531,7 +532,7 @@ void main() {
       }
     }
 
-  } else if (tid == 6.0) {
+#elif THEME_ID == 6
     // HELLO KITTY: Dreamy Kawaii Sky + Floating Pastel Clouds & Twinkling Sparkles!
     float cl = vnoise((p + vec2(camShift.x * 0.2, 0.0)) * vec2(4.2, 6.0));
     col = mix(col, vec3(1.0, 0.98, 1.0), smoothstep(0.48, 0.76, cl) * step(horizon, p.y) * 0.65);
@@ -544,7 +545,7 @@ void main() {
       col = mix(col, sCol, clamp(star * 0.88, 0.0, 0.88));
     }
 
-  } else if (tid == 11.0) {
+#elif THEME_ID == 11
     // TUXEDO: Grand Art-Deco Champagne-Gold Sunburst Fan Arches & Fluted Columns!
     vec2 tp = p - vec2(-camShift.x * 0.35, horizon);
     float tr = length(tp);
@@ -553,7 +554,7 @@ void main() {
     float arch = (smoothstep(0.009, 0.0, abs(tr - 0.26)) + smoothstep(0.007, 0.0, abs(tr - 0.42)) * 0.75) * step(horizon, p.y);
     col += vec3(0.88, 0.72, 0.30) * (rays * 0.34 + arch * 0.52);
 
-  } else if (tid == 12.0) {
+#elif THEME_ID == 12
     // PASTEL: Translucent Watercolor Rainbow Arc + 3-Layer Parallax Cotton-Candy Cloud Isles!
     vec2 rp = p - vec2(-camShift.x * 0.22, horizon - 0.05);
     float rr = length(rp);
@@ -568,7 +569,7 @@ void main() {
       col = mix(col, clLayer < 0.5 ? vec3(1.0, 0.96, 1.0) : vec3(0.95, 0.90, 1.0), smoothstep(0.46, 0.74, cl) * step(horizon - 0.02, p.y) * 0.52);
     }
 
-  } else if (tid == 13.0) {
+#elif THEME_ID == 13
     // COLORBLIND: Multi-Layer Okabe-Ito Architectural Blueprint Mesas & Precision Compass Arcs!
     float bx1 = p.x + camShift.x * 0.25;
     float s1 = horizon + 0.06 + 0.07 * floor(fract(sin(floor(bx1 * 5.0) * 12.9) * 43758.5) * 3.0);
@@ -579,7 +580,7 @@ void main() {
     float cr = length(p - vec2(-camShift.x * 0.3, horizon + 0.12));
     col = mix(col, vec3(0.84, 0.37, 0.00), smoothstep(0.007, 0.0, abs(cr - 0.32)) * 0.52);
 
-  } else if (tid == 14.0) {
+#elif THEME_ID == 14
     // COMIC BOOK: Increasingly Bold Cel-Shaded Pop-Art Sky with Dense Ben-Day Dots & Ink Cross-Hatching!
     float inkIntensity = 0.45 + 0.55 * uDepth;
     vec2 rDot = vec2(p.x + p.y, p.x - p.y) * (24.0 + 8.0 * uDepth);
@@ -600,7 +601,7 @@ void main() {
       col = mix(bldg, vec3(0.05, 0.05, 0.07), clamp(inkEdge, 0.0, 1.0));
     }
 
-  } else if (tid == 15.0) {
+#elif THEME_ID == 15
     // MANGA: Increasingly Bold Sumi-e Cel-Shaded Peaks, Dense Cross-Hatching, Screentone Dots & Crimson Moon!
     float inkIntensity = 0.45 + 0.55 * uDepth;
     vec2 sDot = vec2(p.x + p.y, p.x - p.y) * 34.0;
@@ -622,7 +623,7 @@ void main() {
       col = mix(vec3(0.84, 0.84, 0.86), vec3(0.08, 0.08, 0.10), clamp((h1 * 0.55 + h2 * 0.45) * inkIntensity + ridge, 0.0, 1.0));
     }
 
-  } else if (tid == 16.0) {
+#elif THEME_ID == 16
     // ARIZONA: Sakura Rising Sun, 2-Layer Misty Pagoda Hills & Overhanging Cherry-Blossom Branches!
     float ar = length(p - vec2(-camShift.x * 0.30, horizon + 0.20));
     col = mix(col, vec3(0.98, 0.62, 0.76), smoothstep(0.18, 0.14, ar) * 0.72);
@@ -636,10 +637,10 @@ void main() {
       col = mix(col, vec3(1.0, 0.64, 0.80), smoothstep(0.24, 0.05, length(bp)) * (0.48 + 0.38 * vnoise(bp * 24.0)));
     }
 
-  } else {
+#else
     vec2 rp = p - vec2(-camShift.x * 0.35, horizon + 0.14);
     col = mix(col, uRimCol, smoothstep(0.01, 0.0, abs(length(rp) - 0.26)) * 0.68);
-  }
+#endif
 
   // ========================================================================
   // PERSPECTIVE FLOORS FOR HORIZON-BASED THEMES
@@ -648,12 +649,15 @@ void main() {
     float dy = max(0.010, localHorizon - p.y);
     float z = 0.85 / dy;
     float x = (p.x + camShift.x * 1.15) * z;
-    float fog = exp(-z * (tid == 1.0 ? 0.065 : 0.095));
+#if THEME_ID == 1
+    float fog = exp(-z * 0.065);
+#else
+    float fog = exp(-z * 0.095);
+#endif
 
     vec3 fl = uFloorCol;
 
-    if (tid == 1.0) {
-      // SYNTHWAVE: Hyper-stretching endless neon laser highway converging directly into the far-off sunrise!
+#if THEME_ID == 1
       float zStretch = z * 1.35 - uTime * (0.55 + uAudio * 1.35);
       vec2 g = abs(fract(vec2(x * 1.15, zStretch * 0.9)) - 0.5);
       float lw = 0.028 + 0.004 * z;
@@ -666,7 +670,7 @@ void main() {
       float sunReflect = exp(-abs(p.x + camShift.x * 0.28) * 4.5) * exp(-dy * 4.2);
       fl += vec3(1.0, 0.62, 0.32) * sunReflect * 0.95;
 
-    } else if (tid == 5.0) {
+#elif THEME_ID == 5
       float hillWave = sin(x * 0.65 + 0.5) * cos(z * 0.55) + 0.45 * sin(x * 1.25 - z * 0.9);
       float zDisplaced = z + hillWave * 0.28;
       vec2 wRot = vec2(x + zDisplaced, x - zDisplaced) * 1.15;
@@ -678,7 +682,7 @@ void main() {
       float valleyPool = smoothstep(-0.55, -0.95, hillWave);
       fl = mix(fl, vec3(1.0, 0.72, 0.84), valleyPool * 0.36);
 
-    } else if (tid == 6.0) {
+#elif THEME_ID == 6
       vec2 qRot = vec2(x + z, x - z) * 0.72;
       vec2 qf = fract(qRot);
       float puff = pow(max(0.0, sin(qf.x * 3.14159) * sin(qf.y * 3.14159)), 0.65);
@@ -693,7 +697,7 @@ void main() {
       vec2 corner = min(qf, 1.0 - qf);
       fl = mix(fl, vec3(1.0, 0.98, 1.0), smoothstep(0.11, 0.05, length(corner)) * 0.88);
 
-    } else if (tid == 2.0) {
+#elif THEME_ID == 2
       vec2 g = abs(fract(vec2(x, z) * 0.95) - 0.5);
       float line = smoothstep(0.045 + 0.004 * z, 0.0, min(g.x, g.y));
       fl = mix(vec3(0.22, 0.07, 0.46), vec3(0.34, 0.12, 0.62), step(0.5, fract(z * 0.45)));
@@ -701,19 +705,19 @@ void main() {
       float rail = smoothstep(0.12, 0.02, abs(abs(x) - 1.35));
       fl += vec3(0.55, 1.0, 0.18) * rail * (0.68 + uAudio * 0.45);
 
-    } else if (tid == 11.0) {
+#elif THEME_ID == 11
       float chk = mod(floor(x * 0.75) + floor(z * 0.75), 2.0);
       fl = mix(vec3(0.07, 0.07, 0.10), vec3(0.38, 0.36, 0.34), chk);
       vec2 g = abs(fract(vec2(x, z) * 0.75) - 0.5);
       fl = mix(fl, uGridCol, smoothstep(0.04, 0.0, min(g.x, g.y)) * 0.78);
 
-    } else if (tid == 12.0) {
+#elif THEME_ID == 12
       float m1 = vnoise(vec2(x * 0.65, z * 0.65 - uTime * 0.18));
       float m2 = sin(x * 1.4 + z * 1.1 + uTime * 0.6) * 0.5 + 0.5;
       fl = mix(vec3(0.92, 0.86, 1.0), vec3(1.0, 0.88, 0.96), m1);
       fl = mix(fl, vec3(0.82, 0.94, 1.0), m2 * 0.35);
 
-    } else if (tid == 14.0 || tid == 15.0) {
+#elif THEME_ID == 14 || THEME_ID == 15
       float inkStrength = 0.45 + 0.55 * uDepth;
       vec2 g = abs(fract(vec2(x, z) * 0.90) - 0.5);
       float line = smoothstep(0.045 + 0.004 * z, 0.0, min(g.x, g.y));
@@ -722,25 +726,30 @@ void main() {
       float dotPat = smoothstep(0.28, 0.18, length(fract(vec2(x, z) * 3.5) - 0.5));
       fl = mix(fl, vec3(0.06, 0.06, 0.08), clamp(line * 0.85 + (h1 * 0.18 + h2 * 0.14 + dotPat * 0.16) * inkStrength, 0.0, 0.92));
 
-    } else if (tid == 16.0) {
+#elif THEME_ID == 16
       float rip = sin(length(vec2(x * 0.8, z - 4.0)) * 3.8 - uTime * 1.6) * 0.5 + 0.5;
       fl = mix(vec3(0.56, 0.84, 0.80), vec3(0.78, 0.95, 0.92), rip * 0.6);
       fl = mix(fl, vec3(0.94, 0.78, 0.30), smoothstep(0.90, 0.98, rip) * 0.48);
 
-    } else {
+#else
       vec2 g = abs(fract(vec2(x, z) * 0.95) - 0.5);
       float lw = 0.035 + 0.004 * z;
       float line = smoothstep(lw, 0.0, min(g.x, g.y));
       fl = mix(fl, uGridCol, line * 0.52);
-    }
+#endif
 
     float floorSpot = exp(-length(vec2(x * 0.14 - (uLight.x - 0.5) * 1.4, (z - 4.0) * 0.18)) * 1.4);
     fl += mix(uFillCol, uRimCol, 0.5) * floorSpot * (0.22 + uAudio * 0.30);
 
-    col = mix(tid == 1.0 ? vec3(0.95, 0.40, 0.58) : uSkyBot, fl, fog);
+#if THEME_ID == 1
+    col = mix(vec3(0.95, 0.40, 0.58), fl, fog);
+#else
+    col = mix(uSkyBot, fl, fog);
+#endif
   }
 
   fragColor = vec4(col, clamp(0.36 + uDepth * 0.64, 0.0, 1.0));
+#endif
 }`;
 
 /* ============================================================================
@@ -823,6 +832,9 @@ void main() {
 }`;
 
 const BEAT_FS = `#version 300 es
+#ifndef THEME_ID
+#define THEME_ID 0
+#endif
 precision highp float;
 
 in vec3 vNorm;
@@ -840,7 +852,6 @@ uniform vec3 uFillCol;
 uniform vec3 uRimCol;
 uniform vec3 uLightPos;
 uniform float uStyle;
-uniform float uTheme;
 uniform float uDepth;
 uniform float uTime;
 uniform float uSpecStr;
@@ -866,6 +877,7 @@ float bNoise(vec2 p) {
   );
 }
 
+#if THEME_ID == 7
 // GPU animated liquid water surface heightfield for Beach water cubes
 float waterHeight(vec2 uv, float t, float pulse) {
   float w1 = sin(uv.x * 13.0 + uv.y * 5.0 + t * 2.9) * 0.36;
@@ -884,6 +896,7 @@ float causticWeb(vec2 uv, float t) {
   float c2 = abs(sin(p2.x - cos(p2.y * 1.2)) + cos(p2.y + sin(p2.x * 1.5)));
   return pow(clamp(1.0 - min(c1, c2) * 0.58, 0.0, 1.0), 3.2);
 }
+#endif
 
 void main() {
   vec3 N = normalize(vNorm);
@@ -892,15 +905,10 @@ void main() {
   vec3 L2 = normalize(vec3(-520.0, 220.0, 480.0) - vWorldPos);
   vec3 L3 = normalize(vec3(480.0, -240.0, 420.0) - vWorldPos);
 
-  float tid = floor(uTheme + 0.5);
-  vec3 base = vBaseCol;
-  float specMul = 1.0;
-  float matRough = uRough;
-
   // ========================================================================
-  // BESPOKE GPU-ACCELERATED LIQUID WATER CUBES (BEACH — tid == 7)
+  // SPECIALIZED PER-THEME BEAT MATERIAL SHADER (0 DEAD BRANCHES!)
   // ========================================================================
-  if (tid == 7.0) {
+#if THEME_ID == 7
     float eps = 0.018;
     float h0 = waterHeight(vUv, uTime, vPulse);
     float hx = waterHeight(vUv + vec2(eps, 0.0), uTime, vPulse);
@@ -910,12 +918,10 @@ void main() {
     float ndv = max(dot(wN, V), 0.0);
     float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 3.0);
 
-    // Refracted underwater caustic web (water IOR 1.333 -> eta = 0.75)
     vec3 refr = refract(-V, wN, 0.75);
     vec2 refrUv = vUv + refr.xy * 0.36;
     float caust = causticWeb(refrUv, uTime);
 
-    // Beer-Lambert optical water depth: clear pale aqua near rim, deep tropical turquoise inside
     vec2 eDist = abs(vUv - 0.5);
     float edgeMask = smoothstep(0.32, 0.495, max(eDist.x, eDist.y));
     float centerDepth = 1.0 - edgeMask;
@@ -923,14 +929,12 @@ void main() {
     vec3 deepCerulean = vAccent > 0.5 ? vec3(0.02, 0.56, 0.82) : vec3(0.05, 0.68, 0.84);
     vec3 waterBody = mix(shallowAqua, deepCerulean, clamp(centerDepth * 0.82, 0.0, 1.0));
 
-    // Internal glowing underwater caustics + rising micro-bubbles
     waterBody += vec3(0.62, 0.98, 1.0) * caust * (0.58 + vPulse * 0.45);
     vec2 bubUv = vec2(vUv.x * 11.0, vUv.y * 8.0 - uTime * 0.65);
     float bRnd = bHash(floor(bubUv));
     float bubble = step(0.84, bRnd) * smoothstep(0.22, 0.06, length(fract(bubUv) - 0.5));
     waterBody += vec3(0.92, 0.99, 1.0) * bubble * 0.55;
 
-    // Sky reflection + dazzling wave-crest sun glints
     vec3 skyRefl = mix(vec3(0.54, 0.88, 1.0), vec3(1.0, 0.93, 0.74), clamp(wN.y * 0.5 + 0.5, 0.0, 1.0));
     vec3 H1 = normalize(L1 + V);
     vec3 H2 = normalize(L2 + V);
@@ -946,18 +950,12 @@ void main() {
     float alpha = vRest > 0.5 ? clamp(activeAlpha * 0.48, 0.26, 0.52) : activeAlpha;
     fragColor = vec4(lit * alpha, alpha);
     return;
-  }
 
-  // ========================================================================
-  // BESPOKE GPU-ACCELERATED SWAROVSKI CRYSTAL CUBES (TUXEDO — tid == 11)
-  // ========================================================================
-  if (tid == 11.0) {
-    // Combine true 3D emerald-cut mesh facet normal with sharp internal diamond pavilion cuts!
+#elif THEME_ID == 11
     vec2 pUv = (vUv - 0.5) * 2.0;
     vec2 diagUv = vec2(pUv.x + pUv.y, pUv.x - pUv.y);
     float starCut = smoothstep(0.06, 0.0, abs(fract(diagUv.x * 2.0) - 0.5))
                   + smoothstep(0.06, 0.0, abs(fract(diagUv.y * 2.0) - 0.5));
-    // Quantize subtle sub-facet normal tilts for authentic cut-crystal brilliance
     vec2 fCell = floor(diagUv * 2.5);
     vec2 fTilt = (vec2(bHash(fCell), bHash(fCell + 19.3)) - 0.5) * 0.26;
     vec3 cN = normalize(N + vec3(fTilt.x, fTilt.y, 0.0) * (1.0 - step(0.92, abs(N.z)) * 0.55));
@@ -965,7 +963,6 @@ void main() {
     float ndv = max(dot(cN, V), 0.0);
     float fresnel = 0.08 + 0.92 * pow(1.0 - ndv, 2.6);
 
-    // Chromatic RGB Dispersion ("Swarovski Fire"): split lead-crystal IOR per wavelength!
     vec3 refrR = refract(-V, cN, 0.650);
     vec3 refrG = refract(-V, cN, 0.630);
     vec3 refrB = refract(-V, cN, 0.610);
@@ -979,7 +976,6 @@ void main() {
     float tirB = pow(clamp(1.0 - length(pavB) * 1.9, 0.0, 1.0), 3.0);
     vec3 fire = vec3(tirR * 1.15, tirG * 1.08, tirB * 1.25);
 
-    // Secondary prism rainbow spectrum along angled bevel facets
     float angPhase = dot(cN, L1) * 9.0 + (pUv.x * 3.2 - pUv.y * 2.4) + uTime * 0.55 + vPulse * 2.2;
     vec3 rainbow = 0.5 + 0.5 * cos(angPhase + vec3(0.0, 2.094, 4.188));
     float bevelMask = 1.0 - smoothstep(0.88, 0.99, abs(N.z));
@@ -992,7 +988,6 @@ void main() {
     float spec3 = pow(max(dot(cN, H3), 0.0), 64.0) * 0.85;
     float totalSpec = spec1 + spec2 + spec3;
 
-    // Clear optical lead-crystal body tinted with champagne-gold / platinum luxury shimmer
     vec3 crystalBase = vAccent > 0.5
       ? mix(vec3(0.95, 0.82, 0.42), vec3(1.0, 0.96, 0.86), 0.55)
       : mix(vec3(0.76, 0.82, 0.92), vec3(0.98, 0.95, 0.88), 0.65);
@@ -1011,22 +1006,19 @@ void main() {
     float alpha = vRest > 0.5 ? clamp(activeAlpha * 0.44, 0.24, 0.48) : activeAlpha;
     fragColor = vec4(lit * alpha, alpha);
     return;
-  }
 
-  // ========================================================================
-  // REMAINING 16 THEMES: PHYSICAL SOLID OPAQUE vs OPTICAL TRANSLUCENT!
-  // ========================================================================
-  bool isTranslucent = (tid == 1.0 || tid == 2.0 || tid == 8.0 || tid == 10.0 || tid == 12.0 || tid == 16.0);
+#else
+  vec3 base = vBaseCol;
+  float specMul = 1.0;
+  float matRough = uRough;
   float opticalBoost = 0.0;
 
-  if (tid == 0.0) {
-    // PISTACHIO (OPAQUE): Carved solid walnut/pistachio wood with grain & fibers
+#if THEME_ID == 0
     float ring = sin(vUv.x * 18.0 + sin(vUv.y * 10.0) * 1.5 + vLocalPos.z * 12.0) * 0.5 + 0.5;
     float fiber = bHash(vec2(floor(vUv.x * 64.0), floor(vUv.y * 10.0)));
     base = mix(base * 0.74, base * 1.12, ring * 0.78 + fiber * 0.22);
 
-  } else if (tid == 1.0) {
-    // SYNTHWAVE (TRANSLUCENT): Edge-lit holographic Outrun neon acrylic glass
+#elif THEME_ID == 1
     vec3 refr = refract(-V, N, 0.68);
     float refl = smoothstep(0.42, 0.58, vUv.y + refr.y * 0.45 + N.y * 0.30);
     base = mix(base, mix(vec3(1.0, 0.18, 0.72), vec3(0.0, 0.96, 1.0), refl), 0.34);
@@ -1035,8 +1027,7 @@ void main() {
     opticalBoost = scan * 0.14;
     specMul = 1.45;
 
-  } else if (tid == 2.0) {
-    // ROBOT / EVA-01 (TRANSLUCENT): Glowing LCL / AT-Field energy crystals
+#elif THEME_ID == 2
     vec3 refr = refract(-V, N, 0.65);
     vec2 rp = (vUv - 0.5 + refr.xy * 0.28) * 2.0;
     float ang = atan(rp.y, rp.x) + uTime * 0.35;
@@ -1050,46 +1041,42 @@ void main() {
     opticalBoost = atRings * 0.26 + seam * 0.18;
     specMul = 1.40;
 
-  } else if (tid == 3.0) {
-    // SPIDER (OPAQUE): Solid rubberized tactical Spider-suit micro-hex polymer
+#elif THEME_ID == 3
     vec2 h = fract(vUv * vec2(12.0, 8.0)) - 0.5;
     float weave = smoothstep(0.36, 0.12, length(h));
     base *= (0.88 + 0.16 * weave);
     specMul = 1.25;
 
-  } else if (tid == 4.0) {
-    // AUTOMATA (OPAQUE): Solid sandblasted YoRHa matte ceramic/aluminum hardware
+#elif THEME_ID == 4
     float groove = smoothstep(0.025, 0.0, abs(vUv.y - 0.72)) + smoothstep(0.02, 0.0, abs(vUv.x - 0.18));
     base = mix(base, vec3(0.24, 0.22, 0.18), clamp(groove, 0.0, 1.0) * 0.58);
 
-  } else if (tid == 5.0 && vRest < 0.5) {
-    // ICE CREAM (OPAQUE): Solid 3-layer chocolate waffle-wafer & cream Ice Cream Sandwiches!
-    float ay = abs(vLocalPos.y);
-    if (ay > 0.24) {
-      float dimple = sin(vLocalPos.x * 28.0) * sin(vLocalPos.z * 28.0) * 0.08;
-      base = vec3(0.28, 0.14, 0.07) + dimple;
-    } else {
-      base = mix(vBaseCol, vec3(1.0, 0.96, 0.92), 0.22);
-      // Tiny colorful embedded candy sprinkles along the solid cream filling!
-      vec2 spCell = floor(vUv * vec2(18.0, 6.0));
-      float spRnd = bHash(spCell);
-      if (spRnd > 0.84) {
-        vec2 sf = fract(vUv * vec2(18.0, 6.0)) - 0.5;
-        if (length(sf) < 0.22) {
-          base = 0.55 + 0.45 * cos(spRnd * 18.0 + vec3(0.0, 2.1, 4.2));
+#elif THEME_ID == 5
+    if (vRest < 0.5) {
+      float ay = abs(vLocalPos.y);
+      if (ay > 0.24) {
+        float dimple = sin(vLocalPos.x * 28.0) * sin(vLocalPos.z * 28.0) * 0.08;
+        base = vec3(0.28, 0.14, 0.07) + dimple;
+      } else {
+        base = mix(vBaseCol, vec3(1.0, 0.96, 0.92), 0.22);
+        vec2 spCell = floor(vUv * vec2(18.0, 6.0));
+        float spRnd = bHash(spCell);
+        if (spRnd > 0.84) {
+          vec2 sf = fract(vUv * vec2(18.0, 6.0)) - 0.5;
+          if (length(sf) < 0.22) {
+            base = 0.55 + 0.45 * cos(spRnd * 18.0 + vec3(0.0, 2.1, 4.2));
+          }
         }
       }
     }
 
-  } else if (tid == 6.0) {
-    // HELLO KITTY (OPAQUE): Solid plush diamond-quilted satin-cotton pillows
+#elif THEME_ID == 6
     vec2 q = abs(fract(vec2(vUv.x + vUv.y, vUv.x - vUv.y) * 3.0) - 0.5);
     float stitch = smoothstep(0.42, 0.49, max(q.x, q.y));
     base = mix(base, vec3(1.0, 0.94, 0.98), (1.0 - stitch) * 0.14);
     base = mix(base, vec3(0.92, 0.34, 0.62), stitch * 0.28);
 
-  } else if (tid == 8.0) {
-    // DARK (TRANSLUCENT): Translucent deep-space cosmic nebula glass with parallax 3D internal stars!
+#elif THEME_ID == 8
     vec3 refr = refract(-V, N, 0.66);
     vec2 starUv = vUv + refr.xy * 0.42;
     base = max(base, vec3(0.07, 0.13, 0.28));
@@ -1106,15 +1093,13 @@ void main() {
     }
     specMul = 1.55;
 
-  } else if (tid == 9.0) {
-    // GUNDAM (OPAQUE): Solid painted Luna-Titanium mobile suit armor plates + panel lines & bolts
+#elif THEME_ID == 9
     float panel = smoothstep(0.022, 0.0, abs(vUv.x - 0.22)) + smoothstep(0.022, 0.0, abs(vUv.y - 0.78));
     vec2 corner = min(abs(vUv - 0.12), abs(vUv - 0.88));
     float bolt = smoothstep(0.045, 0.02, length(corner));
     base = mix(base, vec3(0.18, 0.24, 0.32), clamp(panel * 0.58 + bolt * 0.48, 0.0, 0.88));
 
-  } else if (tid == 10.0) {
-    // HI-VIS (TRANSLUCENT): Translucent fluorescent polycarbonate corner-cube road-reflector prisms!
+#elif THEME_ID == 10
     vec3 refr = refract(-V, N, 0.66);
     vec2 prUv = (vUv + refr.xy * 0.25) * vec2(10.0, 6.0);
     vec2 pCell = floor(prUv);
@@ -1128,8 +1113,7 @@ void main() {
     opticalBoost = retroFlash * 0.28 + (1.0 - prismGrid) * 0.12;
     specMul = 1.50;
 
-  } else if (tid == 12.0) {
-    // PASTEL (TRANSLUCENT): Milky frosted opalescent sea-glass / soap-bubble iridescence
+#elif THEME_ID == 12
     float ndv = max(dot(N, V), 0.0);
     float frost = bNoise(vUv * 24.0);
     vec3 irid = 0.5 + 0.5 * cos((1.0 - ndv) * 8.0 + uTime * 0.6 + vec3(0.0, 2.094, 4.188));
@@ -1137,13 +1121,11 @@ void main() {
     opticalBoost = pow(1.0 - ndv, 1.8) * 0.22;
     specMul = 1.25;
 
-  } else if (tid == 13.0) {
-    // COLORBLIND (OPAQUE): Solid matte Okabe-Ito architectural drafting blocks
+#elif THEME_ID == 13
     float dLine = smoothstep(0.06, 0.0, abs(fract((vUv.x + vUv.y) * 6.0) - 0.5));
     base = mix(base, base * 1.14, dLine * 0.35);
 
-  } else if (tid == 16.0) {
-    // ARIZONA (TRANSLUCENT): Chilled iced green-tea glass / ice cubes + 3D water condensation droplets!
+#elif THEME_ID == 16
     vec3 refr = refract(-V, N, 0.74);
     float iceCrack = smoothstep(0.07, 0.0, abs(bNoise((vUv + refr.xy * 0.32) * 7.5) - 0.5));
     base = mix(base, vec3(0.86, 0.99, 0.98), iceCrack * 0.42);
@@ -1159,79 +1141,105 @@ void main() {
     opticalBoost = iceCrack * 0.20 + dewMask * 0.24;
     specMul = 1.45;
 
-  } else if (tid == 17.0) {
-    // RANDOM (OPAQUE): Solid painted Bauhaus woven-canvas art blocks
+#elif THEME_ID == 17
     float weave = (sin(vUv.x * 38.0) * sin(vUv.y * 38.0)) * 0.06;
     base *= (1.0 + weave);
-  }
+#endif
 
   float diff1 = max(dot(N, L1), 0.0);
   float diff2 = max(dot(N, L2), 0.0);
   float diff3 = max(dot(N, L3), 0.0);
 
-  bool isCelTheme = (tid == 14.0 || tid == 15.0);
-  if (isCelTheme) {
-    diff1 = diff1 > 0.62 ? 1.0 : diff1 > 0.26 ? 0.58 : 0.24;
-    diff2 *= 0.30;
-  }
+#if THEME_ID == 14 || THEME_ID == 15
+  diff1 = diff1 > 0.62 ? 1.0 : diff1 > 0.26 ? 0.58 : 0.24;
+  diff2 *= 0.30;
+#endif
 
   vec3 H = normalize(L1 + V);
   float spec = pow(max(dot(N, H), 0.0), matRough) * uSpecStr * specMul;
   float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
 
+#if THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10 || THEME_ID == 12 || THEME_ID == 16
   vec3 lit = base * (0.42 + diff1 * 0.72 * uKeyCol + diff2 * 0.32 * uFillCol + diff3 * 0.24 * uRimCol)
            + uKeyCol * spec
-           + uRimCol * fresnel * (isTranslucent ? (0.58 + vEmissive * 0.55) : (0.40 + vEmissive * 0.48))
+           + uRimCol * fresnel * (0.58 + vEmissive * 0.55)
            + base * (vEmissive * 0.54 + uAudio * 0.12);
+#else
+  vec3 lit = base * (0.42 + diff1 * 0.72 * uKeyCol + diff2 * 0.32 * uFillCol + diff3 * 0.24 * uRimCol)
+           + uKeyCol * spec
+           + uRimCol * fresnel * (0.40 + vEmissive * 0.48)
+           + base * (vEmissive * 0.54 + uAudio * 0.12);
+#endif
 
-  if (isCelTheme) {
+#if THEME_ID == 14 || THEME_ID == 15
+  {
     float inkAmt = 0.55 + 0.45 * uDepth;
     vec2 rotUv = vec2(vUv.x + vUv.y, vUv.x - vUv.y);
     float shadeMask = clamp((1.0 - diff1) * 1.15 + vRest * 0.55, 0.0, 1.0);
-    float h1 = smoothstep(0.22, 0.06, abs(fract(rotUv.x * (tid == 15.0 ? 11.0 : 8.5)) - 0.5));
-    float h2 = smoothstep(0.22, 0.06, abs(fract(rotUv.y * (tid == 15.0 ? 11.0 : 8.5)) - 0.5));
+#if THEME_ID == 15
+    float h1 = smoothstep(0.22, 0.06, abs(fract(rotUv.x * 11.0) - 0.5));
+    float h2 = smoothstep(0.22, 0.06, abs(fract(rotUv.y * 11.0) - 0.5));
+    float dotFreq = 14.0;
+#else
+    float h1 = smoothstep(0.22, 0.06, abs(fract(rotUv.x * 8.5) - 0.5));
+    float h2 = smoothstep(0.22, 0.06, abs(fract(rotUv.y * 8.5) - 0.5));
+    float dotFreq = 9.5;
+#endif
     float crossHatch = clamp(h1 * smoothstep(0.18, 0.50, shadeMask) + h2 * smoothstep(0.48, 0.82, shadeMask), 0.0, 1.0);
-    float dotFreq = tid == 15.0 ? 14.0 : 9.5;
     float dotRad = (0.20 + 0.16 * shadeMask) * inkAmt;
     float benDay = smoothstep(dotRad + 0.04, dotRad - 0.04, length(fract(rotUv * dotFreq) - 0.5));
+#if THEME_ID == 15
     float lum = dot(base, vec3(0.299, 0.587, 0.114));
-    if (tid == 15.0 && lum < 0.28) {
+    if (lum < 0.28) {
       lit = max(lit, vec3(0.16, 0.16, 0.20));
       float litMask = smoothstep(0.30, 0.85, diff1);
-      vec3 paperCol = vec3(0.92, 0.92, 0.94);
-      lit = mix(lit, paperCol, clamp((benDay * 0.42 + h1 * 0.34 * litMask) * inkAmt, 0.0, 0.72));
+      lit = mix(lit, vec3(0.92, 0.92, 0.94), clamp((benDay * 0.42 + h1 * 0.34 * litMask) * inkAmt, 0.0, 0.72));
     } else {
-      vec3 inkCol = vec3(0.05, 0.05, 0.07);
-      lit = mix(lit, inkCol, clamp(crossHatch * 0.62 * inkAmt + benDay * (tid == 14.0 ? 0.28 : 0.34) * inkAmt, 0.0, 0.82));
+      lit = mix(lit, vec3(0.05, 0.05, 0.07), clamp(crossHatch * 0.62 * inkAmt + benDay * 0.34 * inkAmt, 0.0, 0.82));
     }
+#else
+    lit = mix(lit, vec3(0.05, 0.05, 0.07), clamp(crossHatch * 0.62 * inkAmt + benDay * 0.28 * inkAmt, 0.0, 0.82));
+#endif
   }
+#endif
 
   vec2 edgeDist = abs(vUv - 0.5);
   float border = smoothstep(0.41, 0.495, max(edgeDist.x, edgeDist.y));
+#if THEME_ID == 14 || THEME_ID == 15
+  float thickBorder = smoothstep(0.38, 0.46, max(edgeDist.x, edgeDist.y));
+  lit = mix(lit, vec3(0.04, 0.04, 0.06), thickBorder * 0.98);
+#else
   if (uStyle > 0.5 && uStyle < 1.5) {
     vec3 edgeCol = vAccent > 0.5 ? uRimCol : mix(uFillCol, uRimCol, 0.45);
     lit = mix(lit, edgeCol * (1.28 + vEmissive * 0.55), border * (vRest > 0.5 ? 0.45 : 0.88));
-  } else if (isCelTheme) {
-    float thickBorder = smoothstep(0.38, 0.46, max(edgeDist.x, edgeDist.y));
-    lit = mix(lit, vec3(0.04, 0.04, 0.06), thickBorder * 0.98);
   } else if (vAccent > 0.5) {
     lit = mix(lit, uRimCol * 1.18, border * 0.58);
   } else {
     lit += vec3(0.16) * border * (1.0 - vRest);
   }
+#endif
 
-  // Physical-material themes = 100% solid opaque; optical themes = Fresnel-driven glass/crystal translucency!
-  float alpha = 1.0;
-  if (isTranslucent) {
-    float baseA = (tid == 8.0) ? 0.58 : (tid == 2.0) ? 0.60 : (tid == 10.0) ? 0.64 : (tid == 16.0) ? 0.62 : (tid == 12.0) ? 0.66 : 0.62;
-    float optA = clamp(baseA + fresnel * 0.34 + border * 0.32 + spec * 0.28 + opticalBoost, baseA, 0.98);
-    alpha = vRest > 0.5 ? clamp(optA * 0.48, 0.28, 0.50) : optA;
-  } else if (isCelTheme) {
-    alpha = vRest > 0.5 ? 0.94 : 1.0;
-  } else {
-    alpha = vRest > 0.5 ? 0.72 : 1.0;
-  }
+#if THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10 || THEME_ID == 12 || THEME_ID == 16
+#if THEME_ID == 8
+  float baseA = 0.58;
+#elif THEME_ID == 2
+  float baseA = 0.60;
+#elif THEME_ID == 10
+  float baseA = 0.64;
+#elif THEME_ID == 12
+  float baseA = 0.66;
+#else
+  float baseA = 0.62;
+#endif
+  float optA = clamp(baseA + fresnel * 0.34 + border * 0.32 + spec * 0.28 + opticalBoost, baseA, 0.98);
+  float alpha = vRest > 0.5 ? clamp(optA * 0.48, 0.28, 0.50) : optA;
+#elif THEME_ID == 14 || THEME_ID == 15
+  float alpha = vRest > 0.5 ? 0.94 : 1.0;
+#else
+  float alpha = vRest > 0.5 ? 0.72 : 1.0;
+#endif
   fragColor = vec4(lit * alpha, alpha);
+#endif
 }`;
 
 /* ============================================================================
@@ -1427,32 +1435,67 @@ function compileProgram(gl, vsSrc, fsSrc) {
  * ========================================================================== */
 let depthPct = 0;
 let tiltLocked = false;
+let qualityTier = 'std';
 let activeTheme = 'default';
 let webglFailed = false;
 let listenersBound = false;
 let contextListenersBound = false;
 let controlsApi = null;
 
-// Layer 1: Full-screen 3D World Backdrop WebGL2 context
+// Layer 1: Full-screen 3D World Backdrop WebGL2 context (per-theme specialized shader cache!)
 let worldCanvas = null;
 let wgl = null;
-let worldProg = null;
 let worldVao = null;
-let wLoc = {};
+const worldProgCache = new Map(); // tid -> { prog, loc }
+let lastWorldKey = '';
+let worldDirty = true;
 
-// Layer 2: ONE Shared Offscreen WebGL2 Beat Engine -> blits into per-bar child 2D canvases!
+// Layer 2: ONE Shared OffscreenCanvas WebGL2 Beat Engine -> zero-copy ImageBitmap transfer into per-bar canvases!
 let offCanvas = null;
+let useZeroCopyBitmap = false;
 let bgl = null;
-let beatProg = null;
+const beatProgCache = new Map(); // tid -> { prog, loc }
 let flairProg = null;
 let beatMeshes = {};
-let bLoc = {};
 let fLoc = {};
 let instBuf = null;
 let flairVao = null;
 let flairBuf = null;
 const instData = new Float32Array(MAX_INSTANCES * 12);
 const flairData = new Float32Array(MAX_FLAIRS * 8);
+
+const WORLD_UNIFORMS = ['uRes','uTime','uDepth','uAudio','uLow','uLight','uSkyTop','uSkyBot','uFloorCol','uGridCol','uRimCol','uFillCol'];
+const BEAT_UNIFORMS = ['uRes','uDepth','uCamTilt','uDeckRot','uKeyCol','uFillCol','uRimCol','uLightPos','uStyle','uTime','uSpecStr','uRough','uAudio'];
+
+function specializeShader(src, tid) {
+  return src.replace('#version 300 es', `#version 300 es\n#define THEME_ID ${tid}`);
+}
+
+function getWorldProgram(tid) {
+  if (!wgl) return null;
+  let entry = worldProgCache.get(tid);
+  if (!entry) {
+    const prog = compileProgram(wgl, WORLD_VS, specializeShader(WORLD_FS, tid));
+    const loc = {};
+    for (const u of WORLD_UNIFORMS) loc[u] = wgl.getUniformLocation(prog, u);
+    entry = { prog, loc };
+    worldProgCache.set(tid, entry);
+  }
+  return entry;
+}
+
+function getBeatProgram(tid) {
+  if (!bgl) return null;
+  let entry = beatProgCache.get(tid);
+  if (!entry) {
+    const prog = compileProgram(bgl, BEAT_VS, specializeShader(BEAT_FS, tid));
+    const loc = {};
+    for (const u of BEAT_UNIFORMS) loc[u] = bgl.getUniformLocation(prog, u);
+    entry = { prog, loc };
+    beatProgCache.set(tid, entry);
+  }
+  return entry;
+}
 
 // Per-Bar Records (pure local offsetLeft/offsetTop inside each .bar-visual -> ZERO scroll lag!)
 let barRecords = []; // { barKey, t, b, barEl, canvas, ctx2d, cssW, cssH, pw, ph, visible, layoutDirty, dirty, beats: [...] }
@@ -1512,6 +1555,20 @@ function saveTiltLockPref(locked) {
   try { localStorage.setItem(LOCK_STORAGE_KEY, locked ? '1' : '0'); } catch { /* ignore */ }
 }
 
+function loadQualityPref() {
+  try {
+    const raw = localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (QUALITY_TIERS.includes(raw)) return raw;
+  } catch { /* ignore */ }
+  return 'std';
+}
+
+function saveQualityPref(tier) {
+  const valid = QUALITY_TIERS.includes(tier) ? tier : 'std';
+  try { localStorage.setItem(QUALITY_STORAGE_KEY, valid); } catch { /* ignore */ }
+  return valid;
+}
+
 function getThemeSkin(themeName = activeTheme) {
   return themeName === 'random' ? (document.body.dataset.randomFx || 'random') : (themeName || 'default');
 }
@@ -1550,9 +1607,18 @@ function readThemePaletteRgb() {
 let isSoftwareGL = false;
 
 function getBeatDpr() {
-  if (isSoftwareGL) return 1.0;
+  if (isSoftwareGL || qualityTier === 'eco') return 1.0;
   const raw = window.devicePixelRatio || 1;
-  return Math.min(window.innerWidth <= 767 ? 1.25 : 1.5, Math.max(1, raw));
+  if (qualityTier === 'ultra') return Math.min(1.75, Math.max(1, raw));
+  return Math.min(window.innerWidth <= 767 ? 1.15 : 1.35, Math.max(1, raw));
+}
+
+function getWorldDpr() {
+  if (isSoftwareGL) return 0.75;
+  if (qualityTier === 'eco') return 0.72;
+  const raw = window.devicePixelRatio || 1;
+  if (qualityTier === 'ultra') return Math.min(1.35, Math.max(1, raw));
+  return Math.min(1.0, Math.max(1, raw));
 }
 
 function bindContextRecovery() {
@@ -1562,27 +1628,29 @@ function bindContextRecovery() {
     worldCanvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       stopLoop();
-      wgl = null; worldProg = null; worldVao = null;
+      wgl = null; worldVao = null; worldProgCache.clear(); worldDirty = true;
     });
     worldCanvas.addEventListener('webglcontextrestored', () => {
       webglFailed = false;
       if (depthPct > 0 && !isSuppressed() && initWebGL2()) {
         structureDirty = true;
+        worldDirty = true;
         applyDepthCSS();
         wake(20);
       }
     });
   }
-  if (offCanvas) {
+  if (offCanvas && typeof offCanvas.addEventListener === 'function') {
     offCanvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       stopLoop();
-      bgl = null; beatProg = null; flairProg = null; beatMeshes = {}; instBuf = null; flairVao = null; flairBuf = null;
+      bgl = null; beatProgCache.clear(); flairProg = null; beatMeshes = {}; instBuf = null; flairVao = null; flairBuf = null;
     });
     offCanvas.addEventListener('webglcontextrestored', () => {
       webglFailed = false;
       if (depthPct > 0 && !isSuppressed() && initWebGL2()) {
         structureDirty = true;
+        worldDirty = true;
         applyDepthCSS();
         wake(20);
       }
@@ -1612,26 +1680,33 @@ function initWebGL2() {
     const dbg = wgl.getExtension('WEBGL_debug_renderer_info');
     const rName = String(dbg ? wgl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : wgl.getParameter(wgl.RENDERER) || '');
     isSoftwareGL = /SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(rName);
-    worldProg = compileProgram(wgl, WORLD_VS, WORLD_FS);
     worldVao = wgl.createVertexArray();
-    for (const u of ['uRes','uTime','uDepth','uTheme','uAudio','uLow','uLight','uSkyTop','uSkyBot','uFloorCol','uGridCol','uRimCol','uFillCol']) {
-      wLoc[u] = wgl.getUniformLocation(worldProg, u);
-    }
+    // Pre-compile active theme's tiny specialized world shader immediately
+    getWorldProgram(getProfile(activeTheme).id);
 
-    // 2. Single Shared Off-Screen WebGL2 Beat Renderer (blits cleanly into per-bar child canvases!)
+    // 2. Shared OffscreenCanvas WebGL2 Beat Renderer -> zero-copy ImageBitmap transfer into per-bar canvases!
     if (!offCanvas) {
-      offCanvas = document.createElement('canvas');
-      offCanvas.width = 512;
-      offCanvas.height = 160;
+      if (typeof OffscreenCanvas === 'function') {
+        try {
+          const probe = document.createElement('canvas');
+          const bmpOk = Boolean(probe.getContext('bitmaprenderer'));
+          if (bmpOk) {
+            offCanvas = new OffscreenCanvas(512, 160);
+            useZeroCopyBitmap = true;
+          }
+        } catch { /* fallback to HTMLCanvasElement */ }
+      }
+      if (!offCanvas) {
+        offCanvas = document.createElement('canvas');
+        offCanvas.width = 512;
+        offCanvas.height = 160;
+        useZeroCopyBitmap = false;
+      }
     }
     bgl = offCanvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!bgl) throw new Error('WebGL2 beat context unavailable');
-    beatProg = compileProgram(bgl, BEAT_VS, BEAT_FS);
+    getBeatProgram(getProfile(activeTheme).id);
     flairProg = compileProgram(bgl, FLAIR_VS, FLAIR_FS);
-
-    for (const u of ['uRes','uDepth','uCamTilt','uDeckRot','uKeyCol','uFillCol','uRimCol','uLightPos','uStyle','uTheme','uTime','uSpecStr','uRough','uAudio']) {
-      bLoc[u] = bgl.getUniformLocation(beatProg, u);
-    }
     fLoc.uRes = bgl.getUniformLocation(flairProg, 'uRes');
 
     instBuf = bgl.createBuffer();
@@ -1698,11 +1773,11 @@ function resizeWorldCanvas() {
   if (!worldCanvas || !wgl) return;
   const w = Math.max(1, window.innerWidth);
   const h = Math.max(1, window.innerHeight);
-  // 1.0x max DPR on atmospheric 3D world cuts fragment fillrate 36%-56% on Retina/4K with identical visual quality!
-  const dpr = isSoftwareGL ? 0.75 : Math.min(1.0, Math.max(1, window.devicePixelRatio || 1));
+  const dpr = getWorldDpr();
   worldCanvas.width = Math.round(w * dpr);
   worldCanvas.height = Math.round(h * dpr);
   wgl.viewport(0, 0, worldCanvas.width, worldCanvas.height);
+  worldDirty = true;
 }
 
 function markAllBarsLayoutDirty() {
@@ -1801,8 +1876,9 @@ export function sync3DBeatBlocks(force = false) {
         barEl.appendChild(canvas);
       }
       keepCanvases.add(canvas);
-      const ctx2d = canvas.getContext('2d', { alpha: true, desynchronized: true }) || canvas.getContext('2d');
-      if (!ctx2d) continue;
+      const bmpCtx = useZeroCopyBitmap ? canvas.getContext('bitmaprenderer') : null;
+      const ctx2d = bmpCtx ? null : (canvas.getContext('2d', { alpha: true, desynchronized: true }) || canvas.getContext('2d'));
+      if (!bmpCtx && !ctx2d) continue;
 
       const slots = getVisualBeatSlots(bar);
       const rests = new Set(bar.rests || []);
@@ -1845,7 +1921,7 @@ export function sync3DBeatBlocks(force = false) {
 
       const rec = {
         barKey: `${tIdx}:${bIdx}`, t: tIdx, b: bIdx,
-        barEl, canvas, ctx2d,
+        barEl, canvas, bmpCtx, ctx2d,
         cssW: 0, cssH: 0, pw: 0, ph: 0,
         visible: true,
         layoutDirty: true,
@@ -1905,10 +1981,16 @@ function applyDepthCSS() {
   const root = document.documentElement;
   root.style.setProperty('--theme-3d-depth', norm.toFixed(3));
   root.style.setProperty('--theme-3d-tilt-lock', tiltLocked ? '0' : '1');
+  const wasActive = document.body?.classList.contains('theme-3d-active');
   document.body?.classList.toggle('theme-3d-active', norm > 0);
   document.body?.classList.toggle('theme-3d-beats-gl', norm > 0 && !webglFailed);
   document.body?.classList.toggle('theme-3d-tilt-locked', tiltLocked);
   document.body.dataset.theme3dDepth = String(Math.round(norm * 100));
+  document.body.dataset.theme3dQuality = qualityTier;
+  worldDirty = true;
+  if (wasActive !== (norm > 0)) {
+    document.dispatchEvent(new CustomEvent('theme3dchange', { detail: { active: norm > 0, depth: Math.round(norm * 100) } }));
+  }
 
   if (norm <= 0) {
     lastTiltRx = '';
@@ -1984,9 +2066,10 @@ function renderLoop(now) {
   const settling = Math.abs(targetNx - smoothNx) > 0.003 || Math.abs(targetNy - smoothNy) > 0.003;
   const isIdleAmbient = !audio.isPlaying && !settling && dirtyFrames <= 0 && !hoveredKey && !pressedKey && activeScanners.size === 0 && flairByBar.size === 0;
 
-  // Pace idle ambient world/water/crystal animations cleanly to ~30fps to cut GPU power in half;
+  // Pace idle ambient world/water/crystal animations cleanly by quality tier to save GPU power;
   // snap immediately to full 60/120fps on playback, pointer tilt, hover, press, or beat pulses!
-  if (isIdleAmbient && (now - lastIdleRenderMs) < 32) {
+  const idleIntervalMs = qualityTier === 'ultra' ? 0 : qualityTier === 'eco' ? 42 : 32;
+  if (isIdleAmbient && idleIntervalMs > 0 && (now - lastIdleRenderMs) < idleIntervalMs) {
     rafId = requestAnimationFrame(renderLoop);
     return;
   }
@@ -2010,42 +2093,50 @@ function renderLoop(now) {
   const isRand = activeTheme === 'random';
   const randPal = isRand ? (cachedRandPal || (cachedRandPal = readThemePaletteRgb())) : null;
 
-  // === DRAW CALL #1: Full-Screen Procedural 18-Theme 3D World Backdrop ===
-  if (wgl && worldProg) {
-    wgl.useProgram(worldProg);
-    wgl.bindVertexArray(worldVao);
-    wgl.uniform2f(wLoc.uRes, worldCanvas.width, worldCanvas.height);
-    wgl.uniform1f(wLoc.uTime, phaseSec);
-    wgl.uniform1f(wLoc.uDepth, norm);
-    wgl.uniform1f(wLoc.uTheme, prof.id);
-    wgl.uniform1f(wLoc.uAudio, realEnergy);
-    wgl.uniform1f(wLoc.uLow, realLow);
-    wgl.uniform2f(wLoc.uLight, smoothNx, smoothNy);
-    wgl.uniform3fv(wLoc.uSkyTop, prof.skyTop);
-    wgl.uniform3fv(wLoc.uSkyBot, prof.skyBot);
-    wgl.uniform3fv(wLoc.uFloorCol, isRand ? randPal.bg : prof.floor);
-    wgl.uniform3fv(wLoc.uGridCol, isRand ? randPal.main : prof.grid);
-    wgl.uniform3fv(wLoc.uRimCol, isRand ? randPal.accent : prof.rim);
-    wgl.uniform3fv(wLoc.uFillCol, isRand ? randPal.main : prof.fill);
-    wgl.drawArrays(wgl.TRIANGLE_STRIP, 0, 4);
+  // === DRAW CALL #1: Specialized Per-Theme 3D World Backdrop (Skipped when static & unchanged!) ===
+  const isAnimatedWorldTheme = prof.id === 0 || prof.id === 1 || prof.id === 2 || prof.id === 6 || prof.id === 7 || prof.id === 8 || prof.id === 10 || prof.id === 12 || prof.id === 16;
+  const worldKey = `${prof.id}:${norm.toFixed(3)}:${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${realEnergy.toFixed(3)}:${realLow.toFixed(3)}:${worldCanvas?.width || 0}x${worldCanvas?.height || 0}`;
+  const shouldDrawWorld = worldDirty || worldKey !== lastWorldKey || (isAnimatedWorldTheme && !isSoftwareGL);
+  if (wgl && shouldDrawWorld) {
+    const wp = getWorldProgram(prof.id);
+    if (wp) {
+      lastWorldKey = worldKey;
+      worldDirty = false;
+      const wl = wp.loc;
+      wgl.useProgram(wp.prog);
+      wgl.bindVertexArray(worldVao);
+      wgl.uniform2f(wl.uRes, worldCanvas.width, worldCanvas.height);
+      wgl.uniform1f(wl.uTime, phaseSec);
+      wgl.uniform1f(wl.uDepth, norm);
+      wgl.uniform1f(wl.uAudio, realEnergy);
+      wgl.uniform1f(wl.uLow, realLow);
+      wgl.uniform2f(wl.uLight, smoothNx, smoothNy);
+      wgl.uniform3fv(wl.uSkyTop, prof.skyTop);
+      wgl.uniform3fv(wl.uSkyBot, prof.skyBot);
+      wgl.uniform3fv(wl.uFloorCol, isRand ? randPal.bg : prof.floor);
+      wgl.uniform3fv(wl.uGridCol, isRand ? randPal.main : prof.grid);
+      wgl.uniform3fv(wl.uRimCol, isRand ? randPal.accent : prof.rim);
+      wgl.uniform3fv(wl.uFillCol, isRand ? randPal.main : prof.fill);
+      wgl.drawArrays(wgl.TRIANGLE_STRIP, 0, 4);
+    }
   }
 
-  // === LAYER 2: Single Shared Offscreen WebGL2 -> Per-Bar Child Canvases (ZERO Scroll Lag + Viewport Culled!) ===
+  // === LAYER 2: Specialized Beat Shader + Zero-Copy ImageBitmap Transfer (Viewport Culled!) ===
   let anyMoving = false;
-  if (bgl && beatProg && barRecords.length > 0) {
+  const bp = bgl ? getBeatProgram(prof.id) : null;
+  if (bgl && bp && barRecords.length > 0) {
+    const bl = bp.loc;
     const dpr = getBeatDpr();
-    const tiltMul = tiltLocked ? 0 : 1;
+    const tiltMul = (tiltLocked || qualityTier === 'eco') ? 0 : 1;
     const extrudeBaseZ = 14 + norm * 28;
     const shape = beatMeshes[prof.shape] || beatMeshes[0];
 
-    const camKey = `${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${norm.toFixed(3)}:${prof.id}:${tiltMul}`;
+    const camKey = `${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${norm.toFixed(3)}:${prof.id}:${tiltMul}:${qualityTier}`;
     const camChanged = camKey !== lastCamKey;
     lastCamKey = camKey;
 
-    // Only themes whose BEAT_FS actually animates surface materials over uTime need continuous beat redraws when idle
     const isAnimatedBeatTheme = prof.id === 2 || prof.id === 7 || prof.id === 8 || prof.id === 11 || prof.id === 12;
 
-    // Re-measure cached local geometry ONLY when rec.layoutDirty === true (0 DOM layout reads during normal animation!)
     let maxPw = offCanvas.width;
     let maxPh = offCanvas.height;
     for (let rIdx = 0; rIdx < barRecords.length; rIdx++) {
@@ -2072,10 +2163,12 @@ function renderLoop(now) {
         rec.layoutDirty = false;
         rec.dirty = true;
       }
-      if (rec.pw > maxPw) maxPw = rec.pw;
-      if (rec.ph > maxPh) maxPh = rec.ph;
+      if (!useZeroCopyBitmap) {
+        if (rec.pw > maxPw) maxPw = rec.pw;
+        if (rec.ph > maxPh) maxPh = rec.ph;
+      }
     }
-    if (offCanvas.width < maxPw || offCanvas.height < maxPh) {
+    if (!useZeroCopyBitmap && (offCanvas.width < maxPw || offCanvas.height < maxPh)) {
       offCanvas.width = maxPw;
       offCanvas.height = maxPh;
     }
@@ -2092,7 +2185,6 @@ function renderLoop(now) {
       const rec = barRecords[rIdx];
       if (!rec.visible || rec.cssW < 8 || !rec.barEl.isConnected) continue;
 
-      // Update per-beat animations & check if this specific bar actually needs a GPU render + 2D blit
       let barMoving = false;
       for (let i = 0; i < rec.beats.length; i++) {
         const st = rec.beats[i];
@@ -2118,6 +2210,11 @@ function renderLoop(now) {
       const needsDraw = rec.dirty || camChanged || audio.isPlaying || barMoving || hasFlairOrScan || (isAnimatedBeatTheme && !isSoftwareGL);
       if (!needsDraw) continue;
       rec.dirty = false;
+
+      if (rec.bmpCtx && (offCanvas.width !== rec.pw || offCanvas.height !== rec.ph)) {
+        offCanvas.width = rec.pw;
+        offCanvas.height = rec.ph;
+      }
 
       const w = rec.cssW;
       const h = rec.cssH;
@@ -2174,7 +2271,6 @@ function renderLoop(now) {
         }
       }
 
-      // Render this bar into bottom-left (0, 0, pw, ph) of shared offscreen WebGL2 canvas
       bgl.viewport(0, 0, rec.pw, rec.ph);
       bgl.scissor(0, 0, rec.pw, rec.ph);
       bgl.clearColor(0, 0, 0, 0);
@@ -2185,24 +2281,23 @@ function renderLoop(now) {
         bgl.enable(bgl.BLEND);
         bgl.blendFunc(bgl.ONE, bgl.ONE_MINUS_SRC_ALPHA);
 
-        bgl.useProgram(beatProg);
+        bgl.useProgram(bp.prog);
         bgl.bindBuffer(bgl.ARRAY_BUFFER, instBuf);
         bgl.bufferSubData(bgl.ARRAY_BUFFER, 0, instData.subarray(0, instCount * 12));
 
-        bgl.uniform2f(bLoc.uRes, w, h);
-        bgl.uniform1f(bLoc.uDepth, norm);
-        bgl.uniform2f(bLoc.uCamTilt, camTiltX, camTiltY);
-        bgl.uniform2f(bLoc.uDeckRot, deckRotX, deckRotY);
-        bgl.uniform3fv(bLoc.uKeyCol, prof.key);
-        bgl.uniform3fv(bLoc.uFillCol, isRand ? randPal.main : prof.fill);
-        bgl.uniform3fv(bLoc.uRimCol, isRand ? randPal.accent : prof.rim);
-        bgl.uniform3f(bLoc.uLightPos, lightX, lightY, 640);
-        bgl.uniform1f(bLoc.uStyle, prof.style);
-        bgl.uniform1f(bLoc.uTheme, prof.id);
-        bgl.uniform1f(bLoc.uTime, phaseSec);
-        bgl.uniform1f(bLoc.uSpecStr, prof.spec);
-        bgl.uniform1f(bLoc.uRough, prof.rough);
-        bgl.uniform1f(bLoc.uAudio, realEnergy);
+        bgl.uniform2f(bl.uRes, w, h);
+        bgl.uniform1f(bl.uDepth, norm);
+        bgl.uniform2f(bl.uCamTilt, camTiltX, camTiltY);
+        bgl.uniform2f(bl.uDeckRot, deckRotX, deckRotY);
+        bgl.uniform3fv(bl.uKeyCol, prof.key);
+        bgl.uniform3fv(bl.uFillCol, isRand ? randPal.main : prof.fill);
+        bgl.uniform3fv(bl.uRimCol, isRand ? randPal.accent : prof.rim);
+        bgl.uniform3f(bl.uLightPos, lightX, lightY, 640);
+        bgl.uniform1f(bl.uStyle, prof.style);
+        bgl.uniform1f(bl.uTime, phaseSec);
+        bgl.uniform1f(bl.uSpecStr, prof.spec);
+        bgl.uniform1f(bl.uRough, prof.rough);
+        bgl.uniform1f(bl.uAudio, realEnergy);
 
         bgl.bindVertexArray(shape.vao);
         bgl.drawElementsInstanced(bgl.TRIANGLES, shape.count, bgl.UNSIGNED_SHORT, 0, instCount);
@@ -2257,15 +2352,19 @@ function renderLoop(now) {
         bgl.drawArraysInstanced(bgl.TRIANGLE_STRIP, 0, 4, fCount);
       }
 
-      // Blit straight into this .bar-visual's own child canvas (GPU-compositor locked -> ZERO scroll lag!)
-      rec.ctx2d.clearRect(0, 0, rec.pw, rec.ph);
-      rec.ctx2d.drawImage(offCanvas, 0, offCanvas.height - rec.ph, rec.pw, rec.ph, 0, 0, rec.pw, rec.ph);
+      // Zero-copy GPU ImageBitmap handoff straight to compositor (falls back cleanly to 2D blit!)
+      if (rec.bmpCtx) {
+        rec.bmpCtx.transferFromImageBitmap(offCanvas.transferToImageBitmap());
+      } else if (rec.ctx2d) {
+        rec.ctx2d.clearRect(0, 0, rec.pw, rec.ph);
+        rec.ctx2d.drawImage(offCanvas, 0, offCanvas.height - rec.ph, rec.pw, rec.ph, 0, 0, rec.pw, rec.ph);
+      }
     }
     bgl.disable(bgl.SCISSOR_TEST);
   }
 
   if (dirtyFrames > 0) dirtyFrames--;
-  const isAnimatedTheme = prof.id === 0 || prof.id === 1 || prof.id === 2 || prof.id === 7 || prof.id === 8 || prof.id === 10 || prof.id === 11 || prof.id === 12 || prof.id === 16;
+  const isAnimatedTheme = isAnimatedWorldTheme || prof.id === 11;
   if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || (isAnimatedTheme && norm > 0 && !isSoftwareGL)) {
     rafId = requestAnimationFrame(renderLoop);
   }
@@ -2419,6 +2518,18 @@ export function set3DTiltLocked(locked) {
   }
 }
 
+export function set3DQuality(tier) {
+  qualityTier = saveQualityPref(tier);
+  applyDepthCSS();
+  resizeWorldCanvas();
+  markAllBarsLayoutDirty();
+  controlsApi?.sync(depthPct);
+  if (depthPct > 0) {
+    updateCompositorTilt(depthPct / 100);
+    wake(14);
+  }
+}
+
 export function get3DDepth() {
   return depthPct;
 }
@@ -2429,6 +2540,7 @@ export function mount3DStageControls(themeMenu) {
   }
 
   tiltLocked = loadTiltLockPref();
+  qualityTier = loadQualityPref();
 
   const section = document.createElement('div');
   section.className = 'theme-3d-controls';
@@ -2446,6 +2558,18 @@ export function mount3DStageControls(themeMenu) {
   const headRight = document.createElement('div');
   headRight.className = 'theme-3d-head-right';
 
+  const qualBtn = document.createElement('button');
+  qualBtn.type = 'button';
+  qualBtn.id = 'theme-3d-quality-btn';
+  qualBtn.className = 'theme-3d-quality-btn';
+  qualBtn.title = 'Cycle 3D performance tier (Eco / Std / Ultra)';
+  qualBtn.dataset.quality = qualityTier;
+  qualBtn.textContent = QUALITY_LABELS[qualityTier];
+  qualBtn.addEventListener('click', () => {
+    const idx = (QUALITY_TIERS.indexOf(qualityTier) + 1) % QUALITY_TIERS.length;
+    set3DQuality(QUALITY_TIERS[idx]);
+  });
+
   const lockBtn = document.createElement('button');
   lockBtn.type = 'button';
   lockBtn.id = 'theme-3d-lock-btn';
@@ -2460,7 +2584,7 @@ export function mount3DStageControls(themeMenu) {
   readout.htmlFor = 'theme-3d-depth-slider';
   readout.textContent = 'Off';
 
-  headRight.append(lockBtn, readout);
+  headRight.append(qualBtn, lockBtn, readout);
   head.append(label, headRight);
 
   const slider = document.createElement('input');
@@ -2504,6 +2628,9 @@ export function mount3DStageControls(themeMenu) {
     lockBtn.setAttribute('aria-pressed', String(tiltLocked));
     lockBtn.textContent = tiltLocked ? '🔒 Tilt' : '🔓 Tilt';
     lockBtn.hidden = pct === 0;
+    qualBtn.dataset.quality = qualityTier;
+    qualBtn.textContent = QUALITY_LABELS[qualityTier];
+    qualBtn.hidden = pct === 0;
     for (const btn of presetBtns) {
       const pVal = Number(btn.dataset.depthPreset);
       const isMatch = pVal === 0
@@ -2530,16 +2657,22 @@ if (typeof window !== 'undefined') {
   window.__metro3DStage = {
     set3DDepth,
     set3DTiltLocked,
+    set3DQuality,
     get3DDepth,
     sync3DBeatBlocks,
     getStats: () => ({
-      engine: 'webgl2-per-bar-instanced',
+      engine: 'webgl2-specialized-zerocopy',
       tracks: new Set(barRecords.map((v) => v.t)).size,
       bars: barRecords.length,
       beats: beatByKey.size,
       barCanvases: document.querySelectorAll('#all-tracks-wrapper .bar-visual > .d3-bar-gl-canvas').length,
       flair: getProfile(activeTheme).flair,
       zeroLagChildCanvas: true,
+      specializedShaders: true,
+      zeroCopyBitmap: useZeroCopyBitmap,
+      quality: qualityTier,
+      compiledWorldProgs: worldProgCache.size,
+      compiledBeatProgs: beatProgCache.size,
     }),
   };
 }
