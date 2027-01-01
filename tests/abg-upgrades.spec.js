@@ -1894,6 +1894,7 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
       expect(depthCheck.beatPtr).toBe('none');
     }
     if (depthCheck.stats && depthCheck.stats.tracks > 0) {
+      expect(depthCheck.stats.engine).toBe('webgl2-instanced');
       expect(depthCheck.stats.tracks).toBe(2);
       expect(depthCheck.stats.bars).toBe(3);
       expect(depthCheck.stats.beats).toBeGreaterThanOrEqual(12);
