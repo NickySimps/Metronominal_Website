@@ -1393,8 +1393,21 @@ function createStarfieldGL() {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
+  let contextLost = false;
+  glCanvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+    glDirty = false;
+  }, false);
+  glCanvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    glDirty = true;
+  }, false);
+
   return {
+    isLost() { return contextLost || gl.isContextLost(); },
     resize(w, h, dpr) {
+      if (contextLost || gl.isContextLost()) return;
       const nw = Math.max(1, Math.round(w * dpr));
       const nh = Math.max(1, Math.round(h * dpr));
       if (curW === w && curH === h && curDpr === dpr && glCanvas.width === nw && glCanvas.height === nh) return;
@@ -1406,7 +1419,7 @@ function createStarfieldGL() {
       glDirty = true;
     },
     clear() {
-      if (!glDirty) return;
+      if (!glDirty || contextLost || gl.isContextLost()) return;
       gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.clearColor(0, 0, 0, 0);
@@ -1430,6 +1443,7 @@ function createStarfieldGL() {
       }
     },
     stepAndRenderFbo(simMode, timeSec, brushVec, brushCol, outFade = 1.0) {
+      if (contextLost || gl.isContextLost()) return;
       ensureFbos();
       if (!fbos[0] || !fbos[1]) return;
       gl.disable(gl.SCISSOR_TEST);
@@ -1477,6 +1491,7 @@ function createStarfieldGL() {
       glDirty = true;
     },
     renderDark(timeSec, mx, my, glows, introAlpha = 1.0, cursorFade = 1.0, scrollNorm = 0.0) {
+      if (contextLost || gl.isContextLost()) return;
       gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, glCanvas.width, glCanvas.height);
@@ -1507,6 +1522,7 @@ function createStarfieldGL() {
       glDirty = true;
     },
     renderThemeQuad(skin, timeSec, mx, my, fade, tideVec = null, angle = 0.78) {
+      if (contextLost || gl.isContextLost()) return false;
       const mode = GPU_QUAD_MODES[skin];
       if (!mode) return false;
       const active =
@@ -2277,6 +2293,8 @@ export function initCursorFX() {
       return;
     }
     lastFx3DRenderMs = now;
+    const is3DActive = document.body.classList.contains('theme-3d-active');
+    const glActive = Boolean(starGL && !starGL.isLost?.());
     const mode = fxMode();
     const skin = skinId();
     if (skin !== lastSkin) {
@@ -2321,7 +2339,7 @@ export function initCursorFX() {
     const need2D =
       skin === 'dark' || skin === 'gundam' || skin === 'comicBook' || skin === 'hiVis' ||
       skin === 'colorblind' || skin === 'random' ||
-      (skin === 'synthwave' && (!starGL || synthPulses.length > 0)) ||
+      (skin === 'synthwave' && (!glActive || synthPulses.length > 0)) ||
       (skin === 'beach' && sandMarks.length > 0) ||
       (skin === 'iceCream' && (creamSmears.length > 0 || creamDrips.length > 0)) ||
       (skin === 'manga' && (inkStrokes.length > 0 || inkBleeds.length > 0 || inkDrops.length > 0)) ||
@@ -2380,7 +2398,7 @@ export function initCursorFX() {
       const moving = pointerInside && (Math.hypot(mx - tuxCloth.x, my - tuxCloth.y) > 0.5 || Math.abs(targetD - tuxCloth.depth) > 0.005);
       const releasing = tuxCloth.depth > 0.005 && targetD === 0;
       if (moving || releasing || (pointerInside && idleMs < 1800)) keepRunning = true;
-      const isTrueTux = (document.body.dataset.plate || '') === 'tuxedo';
+      const isTrueTux = (document.body.dataset.plate || '') === 'tuxedo' && !is3DActive;
       const texScrollY = isTrueTux ? (window.scrollY * (mode === 'subtle' ? 0.08 : 0.15)) : -1.0;
       quadVec = [tuxCloth.x, tuxCloth.y, tuxCloth.depth, texScrollY];
     }
@@ -2429,7 +2447,7 @@ export function initCursorFX() {
       if (themeIntro < 1) keepRunning = true;
     }
     const qTarget = pointerInside && idleMs < 950 ? 1 : 0;
-    qFadeSmooth += (qTarget - qFadeSmooth) * (qTarget > qFadeSmooth ? 0.14 : 0.055);
+    qFadeSmooth += (qTarget - qFadeSmooth) * (qTarget > qFadeSmooth ? (is3DActive ? 0.22 : 0.14) : (is3DActive ? 0.085 : 0.055));
     if (Math.abs(qTarget - qFadeSmooth) > 0.004) keepRunning = true;
     if (idleMs > 300) brushIntro *= 0.85;
 
@@ -2457,8 +2475,7 @@ export function initCursorFX() {
     const fxY = fxPos.init ? fxPos.y : -999;
     const audioPlaying = visualBus.audio.isPlaying;
     const audioBoost = audioPlaying ? (visualBus.audio.low * 0.32 + visualBus.audio.beatPulse * 0.28) : 0;
-    const is3DActive = document.body.classList.contains('theme-3d-active');
-    if (starGL && GPU_FBO_MODES[skin]) {
+    if (glActive && GPU_FBO_MODES[skin]) {
       if (fboFramesLeft > 0 || fboBrush[3] > 0.001) {
         const fboOutFade = fboFramesLeft > 28 ? 1.0 : Math.max(0, fboFramesLeft / 28);
         starGL.stepAndRenderFbo(GPU_FBO_MODES[skin], now * 0.001, fboBrush, fboCol, fboOutFade);
@@ -2469,15 +2486,16 @@ export function initCursorFX() {
           else keepRunning = true;
         }
       }
-    } else if (starGL && is3DActive) {
-      // In 3D mode, theme3DStage WebGL2 renders the full-screen 3D world backdrop;
-      // skipping redundant WebGL1 backdrop passes eliminates WebGL1<->WebGL2 context stalls
-      // and cuts full-screen compositor overdraw in half (2D cursor FX remain 100% active!).
+    } else if (glActive && is3DActive && (skin === 'helloKitty' || skin === 'spiderMan')) {
+      // Only skip the two opaque full-screen flat WebGL1 backdrops whose 3D worlds replace them;
+      // ALL transparent cursor-overlay GPU shaders (Synthwave CRT static/glitch, Beach ocean swash,
+      // Original hex Leyline, AriZona aluminum sheen, Tuxedo silk dimple, Pistachio komorebi)
+      // stay 100% live on #abgStarfieldGL (z:2) above the 3D world (z:1)!
       if (!starGL._clearedFor3D) {
         starGL.clear();
         starGL._clearedFor3D = true;
       }
-    } else if (starGL && GPU_QUAD_MODES[skin]) {
+    } else if (glActive && GPU_QUAD_MODES[skin]) {
       starGL._clearedFor3D = false;
       const baseFade = (skin === 'helloKitty' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'spiderMan')
         ? themeIntro
@@ -2490,7 +2508,7 @@ export function initCursorFX() {
       }
       starGL.renderThemeQuad(skin, now * 0.001, qx, qy, baseFade, quadVec, tuxAngle);
       if (qFadeSmooth > 0.005 && skin !== 'helloKitty' && skin !== 'arizonaTea' && skin !== 'tuxedo') keepRunning = true;
-    } else if (starGL && skin !== 'dark') {
+    } else if (glActive && skin !== 'dark') {
       starGL.clear();
     }
 
@@ -2563,10 +2581,13 @@ export function initCursorFX() {
       }
       if (pointerInside && idleMs < 2400) keepRunning = true;
 
-      if (starGL) {
+      if (glActive) {
         if (!is3DActive) {
           starGL._clearedFor3D = false;
           starGL.renderDark(now * 0.001, fxX, fxY, constGlow, themeIntro, qFadeSmooth, scrollNorm);
+        } else if (!starGL._clearedFor3D) {
+          starGL.clear();
+          starGL._clearedFor3D = true;
         }
       } else if (fallbackStarsCanvas && !is3DActive) {
         ctx.drawImage(fallbackStarsCanvas, 0, 0, W, H);
@@ -2654,31 +2675,52 @@ export function initCursorFX() {
       }
     } else if (skin === 'synthwave') {
       // GPU shader handles rolling CRT static + screen-locked scanlines when WebGL is available;
-      // keep lightweight 2D fallback only if WebGL is unavailable (smooth beam intro & outro!).
-      if (!starGL) {
+      // keep crisp 2D scanline & phosphor-pixel fallback if WebGL is unavailable or context-lost!
+      if (!glActive) {
         const fade = qFadeSmooth;
         if (fade > 0.015 && fxPos.init) {
-          if (Math.abs(qTarget - qFadeSmooth) > 0.005) keepRunning = true;
-          crtRoll = (crtRoll + 2.4) % 96;
-          const R = 70 + 105 * fade;
+          if (Math.abs(qTarget - qFadeSmooth) > 0.005 || pointerInside) keepRunning = true;
+          crtRoll = (crtRoll + 2.8) % 96;
+          const Rx = 110 + 170 * fade;
+          const Ry = 48 + 76 * fade;
           ctx.save();
-          ctx.beginPath(); ctx.arc(fxX, fxY, R, 0, Math.PI * 2); ctx.clip();
-          const grd = ctx.createRadialGradient(fxX, fxY, 8, fxX, fxY, R);
-          grd.addColorStop(0, `rgba(40, 252, 255, ${(0.24 * fade).toFixed(3)})`);
-          grd.addColorStop(0.55, `rgba(255, 20, 155, ${(0.16 * fade).toFixed(3)})`);
+          ctx.beginPath();
+          ctx.ellipse(fxX, fxY, Rx, Ry, 0, 0, Math.PI * 2);
+          ctx.clip();
+          const grd = ctx.createRadialGradient(fxX, fxY, 6, fxX, fxY, Rx);
+          grd.addColorStop(0, `rgba(40, 252, 255, ${(0.34 * fade).toFixed(3)})`);
+          grd.addColorStop(0.5, `rgba(255, 20, 155, ${(0.24 * fade).toFixed(3)})`);
           grd.addColorStop(1, 'rgba(10, 4, 28, 0)');
           ctx.fillStyle = grd;
-          ctx.fillRect(fxX - R, fxY - R, R * 2, R * 2);
+          ctx.fillRect(fxX - Rx, fxY - Ry, Rx * 2, Ry * 2);
+          // Quantized CRT phosphor static pixels + rolling horizontal sync bar
+          const tick = Math.floor(now * 0.024);
+          for (let k = 0; k < 28; k++) {
+            const h1 = Math.sin(k * 12.9898 + tick * 78.233) * 43758.5453;
+            const h2 = Math.sin(k * 93.9898 + tick * 37.719) * 24634.6345;
+            const u = h1 - Math.floor(h1), v = h2 - Math.floor(h2);
+            const px = fxX + (u - 0.5) * Rx * 1.6;
+            const py = Math.floor((fxY + (v - 0.5) * Ry * 1.6) / 4) * 4;
+            ctx.fillStyle = k % 2 === 0
+              ? `rgba(40, 252, 255, ${(0.62 * fade).toFixed(3)})`
+              : `rgba(255, 36, 178, ${(0.58 * fade).toFixed(3)})`;
+            ctx.fillRect(px, py, 6 + (k % 3) * 4, 2);
+          }
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+          const sy0 = Math.max(0, Math.floor((fxY - Ry) / 4) * 4);
+          const sy1 = Math.min(H, Math.ceil(fxY + Ry));
+          for (let sy = sy0; sy <= sy1; sy += 4) ctx.fillRect(fxX - Rx, sy, Rx * 2, 1.5);
           ctx.restore();
         }
       }
       // Secondary 2D CRT pulse fallback (GPU shader renders the full pixel-glitch shockwave for the lead pulse!)
       if (synthPulses.length > 0) {
-        const startIdx = starGL ? synthPulses.length - 2 : synthPulses.length - 1;
+        const startIdx = glActive ? synthPulses.length - 2 : synthPulses.length - 1;
         for (let i = startIdx; i >= 0; i--) {
           const sp = synthPulses[i];
           const enter = Math.min(1, (1 - sp.life) * 9.0);
-          const a = enter * sp.life * sp.life * (starGL ? 0.65 : 1.0);
+          const a = enter * sp.life * sp.life * (glActive ? 0.65 : 1.0);
           ctx.save();
           // Chromatic-split CRT outer magenta & core cyan rings
           ctx.strokeStyle = `rgba(255, 20, 155, ${(0.72 * a).toFixed(3)})`;
@@ -3387,17 +3429,18 @@ export function initCursorFX() {
       if (skin === 'nierAutomata' && qFadeSmooth > 0.04 && fxPos.init) {
         keepRunning = true;
         ctx.save();
-        ctx.globalAlpha = qFadeSmooth * 0.34;
+        ctx.globalAlpha = qFadeSmooth * 0.58;
         ctx.strokeStyle = '#454138';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(fxX - 24, fxY); ctx.lineTo(fxX - 7, fxY);
-        ctx.moveTo(fxX + 7, fxY); ctx.lineTo(fxX + 24, fxY);
-        ctx.moveTo(fxX, fxY - 24); ctx.lineTo(fxX, fxY - 7);
-        ctx.moveTo(fxX, fxY + 7); ctx.lineTo(fxX, fxY + 24);
+        ctx.moveTo(fxX - 28, fxY); ctx.lineTo(fxX - 8, fxY);
+        ctx.moveTo(fxX + 8, fxY); ctx.lineTo(fxX + 28, fxY);
+        ctx.moveTo(fxX, fxY - 28); ctx.lineTo(fxX, fxY - 8);
+        ctx.moveTo(fxX, fxY + 8); ctx.lineTo(fxX, fxY + 28);
         ctx.stroke();
         ctx.strokeStyle = '#b84a39';
-        ctx.beginPath(); ctx.arc(fxX, fxY, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(fxX, fxY, 13, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
       // Evangelion 01 glowing NERV hex cells around cursor
@@ -3436,8 +3479,8 @@ export function initCursorFX() {
           ctx.lineCap = 'round'; ctx.lineJoin = 'round';
           for (let i = 1; i < ribbonPts.length; i++) {
             const p0 = ribbonPts[i - 1], p1 = ribbonPts[i];
-            ctx.strokeStyle = `rgba(255, 128, 178, ${(0.34 * p1.life).toFixed(3)})`;
-            ctx.lineWidth = 5.5 * p1.life;
+            ctx.strokeStyle = `rgba(255, 112, 170, ${(0.52 * p1.life).toFixed(3)})`;
+            ctx.lineWidth = 6.2 * p1.life;
             ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
           }
           ctx.restore();
