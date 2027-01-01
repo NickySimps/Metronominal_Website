@@ -1,21 +1,21 @@
 /**
  * theme3DStage.js
- * Full-Depth Interactive Multi-Track x Multi-Bar Three.js 3D Stage & 5-Tier UI Extrusion Engine:
- *  - Bottom-of-theme-drawer 3D Scene slider (0%–100%) + Off/Subtle/Studio/Full 3D presets + Tilt Lock.
- *  - Dedicated interactive Three.js 3D Stage Viewport (#theme-3d-stage-dock) that reflects EVERY track,
- *    EVERY bar, EVERY beat, rests, accents, slices (multi-blade 3D sub-pillars), mute/solo states,
- *    and live per-track 3D playhead laser scanners + expanding floor shockwaves!
- *  - Full 3D interaction: drag to orbit 360°, wheel/buttons to zoom, camera presets (Iso/Stage/Top/Orbit),
- *    Expand/Compact toggle, and click/tap ANY 3D beat block directly to edit or select it via Raycaster!
- *  - Bespoke theme-authentic 3D worlds, bump-mapped surface textures, shadow-casting lights, and
- *    theme-shaped 3D beat geometry across all 18 themes.
- *  - Unified dynamic light source (cursor / mobile gyroscope) drives both Three.js shadows and CSS
- *    5-tier preserve-3d extrusion, specular sweeps, and opposing cast shadows on every 2D control.
- *  - 0% idle GPU/CPU at Off (Three.js lazy-loaded only when depth > 0; zero fake audio motion when silent).
+ * Seamless Full-Viewport Three.js 3D World + In-Track Live 3D Beat Sculptures (v263):
+ *  - NO separate boxed window: every real .beat-square inside EVERY .bar-visual inside EVERY .track
+ *    container on the page becomes a live Three.js 3D sculpture projected pixel-for-pixel at its
+ *    exact DOM coordinates — moving, tilting, sinking on rest, towering on accent, splitting into
+ *    3D multi-blade sub-pillars on slice, depressing on press, and launching out of the track
+ *    toward the viewer on real playback beats!
+ *  - 18 bespoke theme lighting rigs (distinct key/fill/rim/hemisphere lights, sweeping spotlights,
+ *    volumetric beams, atmospheric particles) + theme-specific 3D flair bursts on real beats
+ *    (Synthwave laser sparks, Robot AT-Field octagons, Spider silk glints, Beach aqua ripples,
+ *    Ice Cream rainbow sprinkles, Hello Kitty pearlescent stars, Comic/Manga ink flashes, etc.).
+ *  - Automatically reflects EVERY added track and EVERY added bar in real time via AppState +
+ *    DOM MutationObserver, with scissor-clipping below sticky bars so 3D beats never overlap chrome.
+ *  - Zero WebGL overhead at 0% (Off) and zero fake audio bounce when silent.
  */
 
 import AppState from './appState.js';
-import BarDisplayController from './barDisplayController.js';
 import visualBus from './visualBus.js';
 import { textureUrl, resolveTextureId, loadSurfacePref } from './surfaceController.js';
 import { getVisualBeatSlots } from './beatTiming.js';
@@ -29,71 +29,81 @@ const PRESETS = [
   { val: 100, label: 'Full 3D' },
 ];
 
-const CAMERA_PRESETS = {
-  iso:   { yaw: 0.34, pitch: 0.56, zoom: 1.0, autoOrbit: false },
-  stage: { yaw: 0.0,  pitch: 0.28, zoom: 0.88, autoOrbit: false },
-  top:   { yaw: 0.0,  pitch: 1.18, zoom: 1.05, autoOrbit: false },
-  orbit: { yaw: 0.34, pitch: 0.52, zoom: 1.02, autoOrbit: true },
+/** Per-theme cinematic lighting rig & flair profile (all 18 themes!) */
+const THEME_LIGHTING_PROFILES = {
+  synthwave:    { sky: 0x0b0320, fog: 0.018, amb: [0x6e32a8, 0.75], hemi: [0x00f5ff, 0xff2ad4, 0.7], key: [0xff5ce1, 2.0], fill: [0x00f5ff, 2.4], rim: [0xff2ad4, 2.6], flair: 'laser',     metal: 0.55, rough: 0.24 },
+  evangelion01: { sky: 0x130d22, fog: 0.017, amb: [0x583c88, 0.72], hemi: [0xff9a2e, 0x8dff2a, 0.65], key: [0xff9e32, 2.1], fill: [0x8dff2a, 2.1], rim: [0xff6a00, 2.5], flair: 'atfield',   metal: 0.72, rough: 0.32 },
+  spiderMan:    { sky: 0x071530, fog: 0.016, amb: [0x4c78b8, 0.76], hemi: [0x88c4ff, 0x162b58, 0.72], key: [0xffe4a8, 1.9], fill: [0x2e7cff, 2.0], rim: [0xe61c2e, 2.4], flair: 'silk',      metal: 0.74, rough: 0.16 },
+  nierAutomata: { sky: 0xd6d0bc, fog: 0.013, amb: [0xf2eee0, 0.96], hemi: [0xffffff, 0x8c8672, 0.68], key: [0xfff8e6, 1.45], fill: [0xc4b078, 1.0], rim: [0xd4b254, 1.3], flair: 'yorha',     metal: 0.28, rough: 0.58 },
+  iceCream:     { sky: 0xf7e1c4, fog: 0.012, amb: [0xfff6ea, 0.98], hemi: [0xffd8ea, 0xc88e52, 0.65], key: [0xfff0d4, 1.45], fill: [0xff8cc6, 1.2], rim: [0x7ce8d0, 1.25], flair: 'sprinkle', metal: 0.1,  rough: 0.54 },
+  helloKitty:   { sky: 0xffe0ee, fog: 0.012, amb: [0xfff5fa, 1.0],  hemi: [0xffffff, 0xff9ec4, 0.72], key: [0xfff8fc, 1.4],  fill: [0xff66a3, 1.25], rim: [0x70c8ff, 1.35], flair: 'sparkle',  metal: 0.18, rough: 0.24 },
+  gundam:       { sky: 0xdbe3ec, fog: 0.013, amb: [0xeef4fa, 0.92], hemi: [0xffffff, 0x4a6b8c, 0.68], key: [0xffffff, 1.65], fill: [0x0066cc, 1.45], rim: [0xee1c25, 1.6],  flair: 'thruster', metal: 0.68, rough: 0.28 },
+  beach:        { sky: 0xa2dff6, fog: 0.011, amb: [0xfff4e0, 0.95], hemi: [0xffe5a8, 0x0d98be, 0.8],  key: [0xffd27d, 1.65], fill: [0x12c2d6, 1.45], rim: [0xff8552, 1.35], flair: 'ripple',   metal: 0.18, rough: 0.36 },
+  dark:         { sky: 0x060b18, fog: 0.018, amb: [0x3b5888, 0.72], hemi: [0x88cfff, 0x101830, 0.65], key: [0xdbeeff, 1.75], fill: [0x5ea8ff, 2.0],  rim: [0xfde047, 2.2],  flair: 'star',     metal: 0.56, rough: 0.24 },
+  default:      { sky: 0xdcf7e2, fog: 0.012, amb: [0xf4fff6, 0.95], hemi: [0xfff5d6, 0x3b8c52, 0.68], key: [0xfff2cc, 1.5],  fill: [0x22c55e, 1.15], rim: [0xf59e0b, 1.25], flair: 'leaf',     metal: 0.16, rough: 0.52 },
+  hiVis:        { sky: 0x0c0e0c, fog: 0.016, amb: [0x444c38, 0.74], hemi: [0xeeff00, 0x00ff44, 0.65], key: [0xf8ff70, 2.0],  fill: [0x00ff66, 2.0],  rim: [0x00ffff, 2.2],  flair: 'sonar',    metal: 0.6,  rough: 0.28 },
+  tuxedo:       { sky: 0xeae6dc, fog: 0.013, amb: [0xf8f4ea, 0.92], hemi: [0xfff4d4, 0x26262c, 0.65], key: [0xffe9b0, 1.65], fill: [0xd4af37, 1.35], rim: [0xc81d25, 1.2],  flair: 'gold',     metal: 0.66, rough: 0.2 },
+  pastel:       { sky: 0xf4ecff, fog: 0.011, amb: [0xffffff, 1.0],  hemi: [0xf9d8ff, 0xc2e9ff, 0.78], key: [0xfff4ff, 1.35], fill: [0xc084fc, 1.15], rim: [0x38bdf8, 1.2],  flair: 'sparkle',  metal: 0.14, rough: 0.34 },
+  colorblind:   { sky: 0xf0f4f8, fog: 0.012, amb: [0xf8fafc, 0.95], hemi: [0xffffff, 0x5c7c99, 0.65], key: [0xffffff, 1.5],  fill: [0x0072b2, 1.25], rim: [0xd55e00, 1.3],  flair: 'ring',     metal: 0.24, rough: 0.44 },
+  comicBook:    { sky: 0xfff5d8, fog: 0.011, amb: [0xffffff, 1.0],  hemi: [0xfff0a0, 0x2266ee, 0.62], key: [0xffffff, 1.65], fill: [0xe11d48, 1.3],  rim: [0x2563eb, 1.4],  flair: 'burst',    metal: 0.12, rough: 0.62 },
+  manga:        { sky: 0xf2f2f2, fog: 0.012, amb: [0xffffff, 0.98], hemi: [0xffffff, 0x222226, 0.6],  key: [0xffffff, 1.65], fill: [0x44444c, 1.0],  rim: [0xdc143c, 1.75], flair: 'slash',    metal: 0.18, rough: 0.56 },
+  arizonaTea:   { sky: 0xcff0ec, fog: 0.012, amb: [0xf0fffd, 0.96], hemi: [0xffd2e2, 0x168a82, 0.72], key: [0xfff2dd, 1.5],  fill: [0x14b8a6, 1.25], rim: [0xf472b6, 1.35], flair: 'petal',    metal: 0.36, rough: 0.28 },
+  random:       { sky: 0x1c1c28, fog: 0.015, amb: [0xdddddd, 0.85], hemi: [0xffffff, 0x444458, 0.65], key: [0xffffff, 1.6],  fill: [0x38bdf8, 1.4],  rim: [0xf43f5e, 1.5],  flair: 'ring',     metal: 0.38, rough: 0.36 },
 };
 
 let THREE = null;
 let threePromise = null;
 let depthPct = 0;
 let tiltLocked = false;
-let expandedStage = false;
-let activeCamPreset = 'iso';
 let activeTheme = 'default';
 
-let dockEl = null;
-let stageWrapEl = null;
-let canvasEl = null;
-let statusPillEl = null;
-let camPresetBtns = [];
-let expandBtnEl = null;
-
-let renderer = null;
-let scene = null;
-let camera = null;
-let raycaster = null;
+// Layer A: Full-viewport 3D World Backdrop (z-index: 2, behind UI)
+let worldCanvas = null;
+let worldRenderer = null;
+let worldScene = null;
+let worldCamera = null;
 let worldGroup = null;
-let sequencerGroup = null;
-let shockwaveGroup = null;
-let keyLight = null;
-let fillLight = null;
-let rimLight = null;
-let ambientLight = null;
-let textureLoader = null;
-const textureCache = new Map();
-
-// Live indexed multi-track x multi-bar 3D beat registry
-const beatLookup = new Map(); // key "t:b:beatIdx" -> { group, baseY, pulse, isRest, x, z, yBase, accentColor }
-const trackScanners = new Map(); // trackIndex -> { mesh, barOffsets, active }
-let beatHitMeshes = [];
-let shockwaves = [];
+let worldAmbient = null;
+let worldHemi = null;
+let worldKey = null;
+let worldFill = null;
+let worldRim = null;
+let worldSpot = null;
 let worldAnimatedNodes = [];
 let waveMesh = null;
 let waveBasePos = null;
+
+// Layer B: Full-viewport Transparent In-Track 3D Beat Overlay (z-index: 4, pointer-events: none, scissored below sticky bars!)
+let beatCanvas = null;
+let beatRenderer = null;
+let beatScene = null;
+let beatCamera = null;
+let beatStageGroup = null;
+let flairGroup = null;
+let beatAmbient = null;
+let beatHemi = null;
+let beatKey = null;
+let beatFill = null;
+let beatRim = null;
+
+let textureLoader = null;
+const textureCache = new Map();
+
+// Live DOM-synced 3D Beat Registry: key "t:b:beatIdx" -> { group, el, pulse, hoverAmt, pressAmt, isRest, accentColor, baseZ }
+const beatRegistry = new Map();
+const scannerPool = new Map(); // "t:b" -> { mesh, barEl, activeUntil }
+let flairBursts = [];
 let lastStructureSig = '';
-let sceneSpan = { width: 10, depth: 4, height: 3, centerY: 0 };
+let hoveredKey = null;
+let pressedKey = null;
 
-// Interactive Orbit Camera state
-let orbitYaw = CAMERA_PRESETS.iso.yaw;
-let orbitPitch = CAMERA_PRESETS.iso.pitch;
-let orbitZoom = CAMERA_PRESETS.iso.zoom;
-let targetYaw = orbitYaw;
-let targetPitch = orbitPitch;
-let targetZoom = orbitZoom;
-let autoOrbit = false;
-let dragState = null;
-
-// Unified Light & DOM 3D tilt state
 let rafId = null;
 let lastFrameMs = 0;
 let phaseSec = 0;
 let smoothNx = 0.5;
-let smoothNy = 0.35;
+let smoothNy = 0.34;
 let targetNx = 0.5;
-let targetNy = 0.35;
+let targetNy = 0.34;
 let gyroActive = false;
 let dirtyFrames = 0;
 let webglFailed = false;
@@ -150,11 +160,18 @@ function readThemePalette() {
 }
 
 function makeColor(cssStr, fallbackHex = 0x4488ff) {
-  try {
-    return new THREE.Color(cssStr);
-  } catch {
-    return new THREE.Color(fallbackHex);
-  }
+  try { return new THREE.Color(cssStr); } catch { return new THREE.Color(fallbackHex); }
+}
+
+function getThemeSkin(themeName = activeTheme) {
+  return themeName === 'random'
+    ? (document.body.dataset.randomFx || 'random')
+    : (themeName || 'default');
+}
+
+function getLightingProfile(themeName = activeTheme) {
+  const skin = getThemeSkin(themeName);
+  return THEME_LIGHTING_PROFILES[skin] || THEME_LIGHTING_PROFILES.default;
 }
 
 function loadThemeTexture(themeName, tier = '', repeat = 5) {
@@ -166,12 +183,7 @@ function loadThemeTexture(themeName, tier = '', repeat = 5) {
   const key = `${url}@${repeat}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
-  const tex = textureLoader.load(
-    url,
-    () => { wake(8); },
-    undefined,
-    () => { /* optional texture */ }
-  );
+  const tex = textureLoader.load(url, () => wake(8), undefined, () => {});
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
@@ -211,633 +223,461 @@ async function ensureThree() {
   return threePromise;
 }
 
-/** Build the dedicated interactive 3D Multi-Track x Multi-Bar Stage Viewport above the tracks */
-function ensureStageDock() {
-  if (dockEl?.isConnected) return dockEl;
-
-  const anchor = document.querySelector('.bar-display')
-    || document.getElementById('all-tracks-wrapper')
-    || document.querySelector('.metronome-container');
-  if (!anchor) return null;
-
-  dockEl = document.createElement('section');
-  dockEl.id = 'theme-3d-stage-dock';
-  dockEl.className = 'theme-3d-stage-dock';
-  dockEl.setAttribute('aria-label', 'Interactive 3D Multi-Track Sequencer Stage');
-  dockEl.hidden = true;
-
-  dockEl.innerHTML = `
-    <div class="theme-3d-hud">
-      <div class="theme-3d-hud-left">
-        <span class="theme-3d-status-pill">3D Stage</span>
-        <span class="theme-3d-hint">Drag to orbit · Click any 3D beat</span>
-      </div>
-      <div class="theme-3d-hud-actions" role="group" aria-label="3D camera controls">
-        <button type="button" class="theme-3d-cam-btn" data-cam="iso" aria-pressed="true">Iso</button>
-        <button type="button" class="theme-3d-cam-btn" data-cam="stage" aria-pressed="false">Stage</button>
-        <button type="button" class="theme-3d-cam-btn" data-cam="top" aria-pressed="false">Top</button>
-        <button type="button" class="theme-3d-cam-btn" data-cam="orbit" aria-pressed="false">Orbit</button>
-        <button type="button" class="theme-3d-zoom-btn" data-zoom="in" aria-label="Zoom in 3D view" title="Zoom in">＋</button>
-        <button type="button" class="theme-3d-zoom-btn" data-zoom="out" aria-label="Zoom out 3D view" title="Zoom out">－</button>
-        <button type="button" class="theme-3d-expand-btn" aria-pressed="false" title="Expand or compact 3D stage">⛶</button>
-      </div>
-    </div>
-    <div class="theme-3d-viewport-wrap">
-      <canvas id="theme-3d-stage-canvas" aria-label="Interactive 3D tracks and bars scene"></canvas>
-    </div>
-  `;
-
-  if (anchor.classList.contains('metronome-container')) {
-    anchor.appendChild(dockEl);
-  } else {
-    anchor.before(dockEl);
-  }
-
-  stageWrapEl = dockEl.querySelector('.theme-3d-viewport-wrap');
-  canvasEl = dockEl.querySelector('#theme-3d-stage-canvas');
-  statusPillEl = dockEl.querySelector('.theme-3d-status-pill');
-  camPresetBtns = [...dockEl.querySelectorAll('.theme-3d-cam-btn')];
-  expandBtnEl = dockEl.querySelector('.theme-3d-expand-btn');
-
-  camPresetBtns.forEach((btn) => {
-    btn.addEventListener('click', () => applyCameraPreset(btn.dataset.cam));
-  });
-
-  dockEl.querySelectorAll('.theme-3d-zoom-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const factor = btn.dataset.zoom === 'in' ? 0.84 : 1.18;
-      targetZoom = Math.max(0.45, Math.min(2.2, targetZoom * factor));
-      wake(24);
-    });
-  });
-
-  expandBtnEl.addEventListener('click', () => {
-    expandedStage = !expandedStage;
-    dockEl.classList.toggle('is-expanded', expandedStage);
-    expandBtnEl.setAttribute('aria-pressed', String(expandedStage));
-    expandBtnEl.textContent = expandedStage ? '🗗' : '⛶';
-    requestAnimationFrame(() => resizeRenderer());
-    wake(20);
-  });
-
-  bindCanvasInteractions();
-  return dockEl;
-}
-
-function applyCameraPreset(presetName) {
-  const spec = CAMERA_PRESETS[presetName];
-  if (!spec) return;
-  activeCamPreset = presetName;
-  targetYaw = spec.yaw;
-  targetPitch = spec.pitch;
-  targetZoom = spec.zoom;
-  autoOrbit = spec.autoOrbit;
-  camPresetBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cam === presetName)));
-  wake(36);
-}
-
-function bindCanvasInteractions() {
-  if (!canvasEl || canvasEl.dataset.orbitBound === '1') return;
-  canvasEl.dataset.orbitBound = '1';
-
-  canvasEl.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    canvasEl.setPointerCapture?.(e.pointerId);
-    dragState = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      lastX: e.clientX,
-      lastY: e.clientY,
-      moved: false,
-    };
-  });
-
-  canvasEl.addEventListener('pointermove', (e) => {
-    if (!dragState || e.pointerId !== dragState.pointerId) return;
-    const dx = e.clientX - dragState.lastX;
-    const dy = e.clientY - dragState.lastY;
-    const total = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
-    if (total > 6) {
-      dragState.moved = true;
-      autoOrbit = false;
-      camPresetBtns.forEach((b) => {
-        if (b.dataset.cam === 'orbit') b.setAttribute('aria-pressed', 'false');
-      });
-    }
-    if (dragState.moved) {
-      targetYaw -= dx * 0.0085;
-      targetPitch = Math.max(0.14, Math.min(1.42, targetPitch + dy * 0.007));
-      wake(24);
-    }
-    dragState.lastX = e.clientX;
-    dragState.lastY = e.clientY;
-  });
-
-  const endDrag = (e) => {
-    if (!dragState || e.pointerId !== dragState.pointerId) return;
-    const wasTap = !dragState.moved;
-    const tapX = e.clientX;
-    const tapY = e.clientY;
-    dragState = null;
-    if (wasTap) handle3DBeatTap(tapX, tapY);
-  };
-  canvasEl.addEventListener('pointerup', endDrag);
-  canvasEl.addEventListener('pointercancel', () => { dragState = null; });
-
-  canvasEl.addEventListener('wheel', (e) => {
-    // Only zoom with Ctrl/Meta+Wheel so normal vertical page scrolling never gets trapped!
-    if (depthPct <= 0 || (!e.ctrlKey && !e.metaKey)) return;
-    e.preventDefault();
-    const factor = e.deltaY > 0 ? 1.09 : 0.92;
-    targetZoom = Math.max(0.45, Math.min(2.2, targetZoom * factor));
-    wake(20);
-  }, { passive: false });
-}
-
-function handle3DBeatTap(clientX, clientY) {
-  if (!THREE || !raycaster || !camera || !canvasEl || !beatHitMeshes.length) return;
-  const r = canvasEl.getBoundingClientRect();
-  if (r.width <= 0 || r.height <= 0) return;
-  const ndc = new THREE.Vector2(
-    ((clientX - r.left) / r.width) * 2 - 1,
-    -((clientY - r.top) / r.height) * 2 + 1
-  );
-  raycaster.setFromCamera(ndc, camera);
-  const hits = raycaster.intersectObjects(beatHitMeshes, false);
-  const hitMeta = hits[0]?.object?.userData;
-  if (!hitMeta || !Number.isInteger(hitMeta.trackIndex)) return;
-
-  const { trackIndex, barIndex, beatIndex } = hitMeta;
-  trigger3DBeatPulse(trackIndex, barIndex, beatIndex);
-
-  const domBeat = document.querySelector(
-    `.bar-visual[data-container-index="${trackIndex}"][data-bar-index="${barIndex}"] .beat-square[data-beat-index="${beatIndex}"]`
-  );
-  if (domBeat) {
-    BarDisplayController.applyBeatAction?.(domBeat);
-    schedule3DSequencerSync(true);
-  }
-}
-
-function resizeRenderer() {
-  if (!renderer || !camera || !stageWrapEl) return;
-  const r = stageWrapEl.getBoundingClientRect();
-  const w = Math.max(240, Math.round(r.width));
-  const h = Math.max(120, Math.round(r.height));
-  renderer.setPixelRatio(Math.min(1.75, Math.max(1, window.devicePixelRatio || 1)));
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  wake(8);
-}
-
-function ensureRenderer() {
-  if (renderer || webglFailed || !THREE) return Boolean(renderer);
+function ensureRenderers() {
+  if (worldRenderer && beatRenderer) return true;
+  if (webglFailed || !THREE) return false;
   try {
-    ensureStageDock();
-    if (!canvasEl) return false;
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    const dpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
 
-    renderer = new THREE.WebGLRenderer({
-      canvas: canvasEl,
-      alpha: false,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.14;
+    // 1. World Backdrop Canvas (z-index: 2, right before #background-oscilloscope)
+    worldCanvas = document.getElementById('theme-3d-stage-canvas');
+    if (!worldCanvas) {
+      worldCanvas = document.createElement('canvas');
+      worldCanvas.id = 'theme-3d-stage-canvas';
+      worldCanvas.setAttribute('aria-hidden', 'true');
+      const osc = document.getElementById('background-oscilloscope');
+      if (osc && osc.parentNode) osc.before(worldCanvas);
+      else document.body.prepend(worldCanvas);
+    }
 
-    scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(45, 2, 0.1, 260);
-    raycaster = new THREE.Raycaster();
+    worldRenderer = new THREE.WebGLRenderer({ canvas: worldCanvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+    worldRenderer.setPixelRatio(dpr);
+    worldRenderer.setSize(w, h, false);
+    worldRenderer.shadowMap.enabled = true;
+    worldRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    worldRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    worldRenderer.toneMappingExposure = 1.12;
 
-    ambientLight = new THREE.AmbientLight(0xffffff, 0.78);
-    keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
-    keyLight.position.set(10, 18, 12);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 1024;
-    keyLight.shadow.mapSize.height = 1024;
-    keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 64;
-    const d = 22;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0007;
+    worldScene = new THREE.Scene();
+    worldCamera = new THREE.PerspectiveCamera(48, w / h, 0.1, 220);
+    worldCamera.position.set(0, 5.2, 14.5);
+    worldCamera.lookAt(0, 0, -3);
 
-    fillLight = new THREE.PointLight(0x66ccff, 1.6, 65);
-    fillLight.position.set(-14, 7, 10);
-    rimLight = new THREE.PointLight(0xff66cc, 1.6, 65);
-    rimLight.position.set(14, 8, -12);
-    scene.add(ambientLight, keyLight, fillLight, rimLight);
+    worldAmbient = new THREE.AmbientLight(0xffffff, 0.78);
+    worldHemi = new THREE.HemisphereLight(0xffffff, 0x333344, 0.65);
+    worldKey = new THREE.DirectionalLight(0xffffff, 1.6);
+    worldKey.position.set(10, 16, 12);
+    worldKey.castShadow = true;
+    worldKey.shadow.mapSize.width = 512;
+    worldKey.shadow.mapSize.height = 512;
+    worldFill = new THREE.PointLight(0x66ccff, 1.6, 65);
+    worldFill.position.set(-14, 7, 8);
+    worldRim = new THREE.PointLight(0xff66cc, 1.7, 65);
+    worldRim.position.set(14, 7, -10);
+    worldSpot = new THREE.SpotLight(0xffffff, 1.8, 70, Math.PI / 4.2, 0.55, 1);
+    worldSpot.position.set(0, 15, 6);
+    worldScene.add(worldAmbient, worldHemi, worldKey, worldFill, worldRim, worldSpot, worldSpot.target);
 
     worldGroup = new THREE.Group();
-    sequencerGroup = new THREE.Group();
-    shockwaveGroup = new THREE.Group();
-    scene.add(worldGroup, sequencerGroup, shockwaveGroup);
+    worldScene.add(worldGroup);
+
+    // 2. Transparent In-Track 3D Beat Overlay Canvas (z-index: 4, pointer-events: none, aligned to every .beat-square!)
+    beatCanvas = document.getElementById('theme-3d-beat-canvas');
+    if (!beatCanvas) {
+      beatCanvas = document.createElement('canvas');
+      beatCanvas.id = 'theme-3d-beat-canvas';
+      beatCanvas.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(beatCanvas);
+    }
+
+    beatRenderer = new THREE.WebGLRenderer({ canvas: beatCanvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+    beatRenderer.setPixelRatio(dpr);
+    beatRenderer.setSize(w, h, false);
+    beatRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    beatRenderer.toneMappingExposure = 1.15;
+
+    beatScene = new THREE.Scene();
+    // Perspective camera where Z = 0 plane maps pixel-for-pixel to screen space!
+    beatCamera = new THREE.PerspectiveCamera(36, w / h, 0.5, 4000);
+    updateBeatCameraFrustum(w, h);
+
+    beatAmbient = new THREE.AmbientLight(0xffffff, 0.85);
+    beatHemi = new THREE.HemisphereLight(0xffffff, 0x333344, 0.72);
+    beatKey = new THREE.DirectionalLight(0xffffff, 1.65);
+    beatKey.position.set(220, 420, 680);
+    beatFill = new THREE.PointLight(0x66ccff, 1.5, 2400);
+    beatFill.position.set(-480, 180, 420);
+    beatRim = new THREE.PointLight(0xff66cc, 1.7, 2400);
+    beatRim.position.set(480, -180, 380);
+    beatScene.add(beatAmbient, beatHemi, beatKey, beatFill, beatRim);
+
+    beatStageGroup = new THREE.Group();
+    flairGroup = new THREE.Group();
+    beatScene.add(beatStageGroup, flairGroup);
 
     textureLoader = new THREE.TextureLoader();
-
-    if (typeof ResizeObserver !== 'undefined' && stageWrapEl) {
-      const ro = new ResizeObserver(() => resizeRenderer());
-      ro.observe(stageWrapEl);
-    }
     return true;
   } catch (err) {
-    console.warn('Theme3DStage: WebGL renderer creation failed.', err);
+    console.warn('Theme3DStage: WebGL setup failed.', err);
     webglFailed = true;
     return false;
   }
 }
 
-/** Build rich theme-specific 3D environment wrapping the multi-track stage */
+/** Position perspective beat camera so 1 world unit on Z = 0 equals exactly 1 CSS pixel! */
+function updateBeatCameraFrustum(w, h) {
+  if (!beatCamera) return;
+  const fovRad = (beatCamera.fov * Math.PI) / 180;
+  const dist = (h / 2) / Math.tan(fovRad / 2);
+  beatCamera.aspect = Math.max(0.1, w / Math.max(1, h));
+  beatCamera.position.set(0, 0, dist);
+  beatCamera.lookAt(0, 0, 0);
+  beatCamera.updateProjectionMatrix();
+  beatCamera.userData.baseDist = dist;
+}
+
+/** Apply theme-specific lighting rigs to BOTH the 3D World and the In-Track 3D Beats */
+function applyThemeLighting(themeName) {
+  const prof = getLightingProfile(themeName);
+  const p = readThemePalette();
+  const cMain = makeColor(p.main, 0x00b430);
+  const cAccent = makeColor(p.accent, 0xff9800);
+  const isRand = themeName === 'random';
+
+  if (worldAmbient && worldHemi && worldKey && worldFill && worldRim && worldSpot) {
+    worldAmbient.color.setHex(prof.amb[0]); worldAmbient.intensity = prof.amb[1];
+    worldHemi.color.setHex(prof.hemi[0]); worldHemi.groundColor.setHex(prof.hemi[1]); worldHemi.intensity = prof.hemi[2];
+    worldKey.color.setHex(prof.key[0]); worldKey.intensity = prof.key[1];
+    worldFill.color.copy(isRand ? cMain : new THREE.Color(prof.fill[0])); worldFill.intensity = prof.fill[1];
+    worldRim.color.copy(isRand ? cAccent : new THREE.Color(prof.rim[0])); worldRim.intensity = prof.rim[1];
+    worldSpot.color.copy(isRand ? cAccent : new THREE.Color(prof.rim[0])); worldSpot.intensity = prof.rim[1] * 0.85;
+  }
+
+  if (beatAmbient && beatHemi && beatKey && beatFill && beatRim) {
+    beatAmbient.color.setHex(prof.amb[0]); beatAmbient.intensity = Math.max(0.82, prof.amb[1]);
+    beatHemi.color.setHex(prof.hemi[0]); beatHemi.groundColor.setHex(prof.hemi[1]); beatHemi.intensity = prof.hemi[2];
+    beatKey.color.setHex(prof.key[0]); beatKey.intensity = prof.key[1];
+    beatFill.color.copy(isRand ? cMain : new THREE.Color(prof.fill[0])); beatFill.intensity = prof.fill[1] * 0.85;
+    beatRim.color.copy(isRand ? cAccent : new THREE.Color(prof.rim[0])); beatRim.intensity = prof.rim[1] * 0.9;
+  }
+}
+
+/** Build dramatic peripheral 3D theme world + bespoke animated flair for all 18 themes */
 function buildThemeWorld(themeName) {
-  if (!THREE || !worldGroup || !scene) return;
+  if (!THREE || !worldGroup || !worldScene) return;
   disposeGroup(worldGroup);
   worldAnimatedNodes = [];
   waveMesh = null;
   waveBasePos = null;
 
+  applyThemeLighting(themeName);
+
+  const prof = getLightingProfile(themeName);
   const p = readThemePalette();
   const cBg = makeColor(p.bg, 0x161622);
   const cMain = makeColor(p.main, 0x00b430);
   const cAccent = makeColor(p.accent, 0xff9800);
   const cHigh = makeColor(p.highlight, 0x90e0a0);
   const cAlt1 = makeColor(p.alt1, 0x4682b4);
-
-  const skin = themeName === 'random'
-    ? (document.body.dataset.randomFx || 'random')
-    : (themeName || 'default');
-
-  const isDarkTheme = ['dark', 'hiVis', 'synthwave', 'evangelion01', 'spiderMan'].includes(skin)
+  const skin = getThemeSkin(themeName);
+  const isDark = ['dark', 'hiVis', 'synthwave', 'evangelion01', 'spiderMan'].includes(skin)
     || document.body.classList.contains('is-dark');
 
-  const skyColor = skin === 'synthwave' ? new THREE.Color(0x0b0320)
-    : skin === 'spiderMan' ? new THREE.Color(0x071530)
-    : skin === 'evangelion01' ? new THREE.Color(0x130e22)
-    : skin === 'dark' ? new THREE.Color(0x060b18)
-    : skin === 'beach' ? new THREE.Color(0x9eddf5)
-    : cBg.clone().lerp(isDarkTheme ? new THREE.Color(0x000000) : new THREE.Color(0xffffff), 0.14);
+  worldScene.fog = new THREE.FogExp2(new THREE.Color(prof.sky), prof.fog);
 
-  scene.background = skyColor;
-  scene.fog = new THREE.FogExp2(skyColor, isDarkTheme ? 0.015 : 0.011);
-
-  ambientLight.color.copy(isDarkTheme ? skyColor.clone().lerp(new THREE.Color(0xffffff), 0.55) : new THREE.Color(0xffffff));
-  ambientLight.intensity = isDarkTheme ? 0.78 : 0.96;
-  keyLight.color.copy(skin === 'synthwave' ? new THREE.Color(0xff99ee) : skin === 'evangelion01' ? new THREE.Color(0xffaa44) : new THREE.Color(0xffffff));
-  keyLight.intensity = isDarkTheme ? 1.75 : 1.35;
-  fillLight.color.copy(cMain);
-  fillLight.intensity = isDarkTheme ? 2.0 : 1.1;
-  rimLight.color.copy(cAccent);
-  rimLight.intensity = isDarkTheme ? 2.1 : 1.2;
-
-  const floorTex = loadThemeTexture(themeName, '', 10);
+  const floorTex = loadThemeTexture(themeName, '', 8);
   const cardTex = loadThemeTexture(themeName, 'card', 3);
 
-  const addFloor = (color, roughness = 0.65, metalness = 0.2) => {
-    const geo = new THREE.PlaneGeometry(140, 140, 1, 1);
+  const addFloor = (color, roughness = prof.rough, metalness = prof.metal) => {
+    const geo = new THREE.PlaneGeometry(100, 100, 1, 1);
     const mat = new THREE.MeshStandardMaterial({
       color,
       map: floorTex || null,
       bumpMap: floorTex || null,
-      bumpScale: 0.16,
+      bumpScale: 0.18,
       roughness,
       metalness,
+      transparent: true,
+      opacity: 0.94,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = -0.32;
+    mesh.position.y = -4.3;
     mesh.receiveShadow = true;
     worldGroup.add(mesh);
     return mesh;
   };
 
-  // Floating ambient depth particles
-  const pCount = skin === 'dark' ? 380 : 140;
+  // Theme-specific floating atmospheric particles (drifting ash, sakura petals, sprinkles, stars, sparks!)
+  const pCount = skin === 'dark' ? 420 : 140;
   const pArr = new Float32Array(pCount * 3);
   for (let i = 0; i < pCount; i++) {
-    pArr[i * 3] = (Math.random() - 0.5) * 60;
-    pArr[i * 3 + 1] = 0.8 + Math.random() * 18;
-    pArr[i * 3 + 2] = (Math.random() - 0.5) * 55;
+    const side = i % 2 === 0 ? -1 : 1;
+    pArr[i * 3] = skin === 'dark' ? (Math.random() - 0.5) * 60 : side * (6 + Math.random() * 14);
+    pArr[i * 3 + 1] = -3 + Math.random() * 18;
+    pArr[i * 3 + 2] = 6 - Math.random() * 38;
   }
   const pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
-  const pColor = skin === 'dark' ? 0xc2e6ff
-    : skin === 'synthwave' ? 0x00f5ff
-    : skin === 'evangelion01' ? 0xff8c1a
-    : skin === 'spiderMan' ? 0xe6f3ff
-    : skin === 'helloKitty' ? 0xff7eb3
-    : cAccent;
-  const stars = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: pColor, size: 0.22, transparent: true, opacity: 0.78 }));
-  worldGroup.add(stars);
-  worldAnimatedNodes.push({ node: stars, type: 'spinY', speed: 0.025, audioGain: 0.08 });
+  const pColor = new THREE.Color(prof.rim[0]);
+  const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: pColor, size: skin === 'dark' ? 0.24 : 0.2, transparent: true, opacity: 0.78 }));
+  worldGroup.add(pts);
+  worldAnimatedNodes.push({ node: pts, type: 'spinY', speed: 0.025, audioGain: 0.08 });
 
   if (skin === 'synthwave') {
-    addFloor(new THREE.Color(0x0f0428), 0.45, 0.48);
-    const grid = new THREE.GridHelper(110, 55, 0x00f5ff, 0xff2ad4);
-    grid.position.y = -0.29;
+    addFloor(new THREE.Color(0x0d0424), 0.45, 0.5);
+    const grid = new THREE.GridHelper(84, 42, 0x00f5ff, 0xff2ad4);
+    grid.position.y = -4.25;
     worldGroup.add(grid);
 
+    // Segmented Outrun Horizon Sun + sweeping volumetric laser searchlights!
     const sun = new THREE.Mesh(
-      new THREE.CircleGeometry(9, 44),
-      new THREE.MeshBasicMaterial({ color: 0xff3da6, transparent: true, opacity: 0.86 })
+      new THREE.CircleGeometry(7.6, 44),
+      new THREE.MeshBasicMaterial({ color: 0xff3da6, transparent: true, opacity: 0.84 })
     );
-    sun.position.set(0, 7.5, -34);
+    sun.position.set(0, 4.6, -24);
     worldGroup.add(sun);
     worldAnimatedNodes.push({ node: sun, type: 'pulseScale', baseScale: 1, audioGain: 0.16 });
 
     for (const side of [-1, 1]) {
+      const beam = new THREE.Mesh(
+        new THREE.ConeGeometry(2.2, 26, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: side < 0 ? 0x00f5ff : 0xff2ad4, transparent: true, opacity: 0.12, side: THREE.DoubleSide })
+      );
+      beam.position.set(side * 12, 4, -14);
+      beam.rotation.z = side * 0.45;
+      worldGroup.add(beam);
+      worldAnimatedNodes.push({ node: beam, type: 'swayZ', baseRot: side * 0.45, amp: 0.22, speed: 0.7, audioGain: 0.35 });
+
       for (let i = 0; i < 4; i++) {
         const peak = new THREE.Mesh(
-          new THREE.ConeGeometry(6.2, 10 + i * 1.6, 5),
-          new THREE.MeshStandardMaterial({
-            color: 0x1b0742,
-            emissive: side < 0 ? 0x00d8ff : 0xff00d4,
-            emissiveIntensity: 0.45,
-            wireframe: true,
-          })
+          new THREE.ConeGeometry(5.6, 9 + i * 1.4, 5),
+          new THREE.MeshStandardMaterial({ color: 0x1b0742, emissive: side < 0 ? 0x00d8ff : 0xff00d4, emissiveIntensity: 0.48, wireframe: true })
         );
-        peak.position.set(side * (14 + i * 4.5), 4.2, -10 - i * 8);
+        peak.position.set(side * (10 + i * 2.8), 0.2, 1 - i * 6.8);
         peak.rotation.y = i * 0.6;
         worldGroup.add(peak);
         worldAnimatedNodes.push({ node: peak, type: 'audioLift', baseY: peak.position.y, audioGain: 0.9 });
       }
     }
-  } else if (skin === 'spiderMan') {
-    addFloor(new THREE.Color(0x091630), 0.25, 0.72);
-    const towerMat = new THREE.MeshStandardMaterial({
-      color: 0x143570,
-      map: floorTex || null,
-      bumpMap: floorTex || null,
-      bumpScale: 0.18,
-      roughness: 0.2,
-      metalness: 0.78,
-      emissive: 0x0b1c3e,
-      emissiveIntensity: 0.4,
-    });
-    const litMat = new THREE.MeshBasicMaterial({ color: 0xffe099, transparent: true, opacity: 0.84 });
-    const towers = [
-      [-14, -8, 4.2, 22, 4.2], [14, -8, 4.2, 24, 4.2],
-      [-19, -18, 5.2, 28, 5.2], [19, -18, 5.2, 26, 5.2],
-      [-8, -26, 5.8, 32, 5.8], [8, -26, 5.8, 30, 5.8],
-    ];
-    for (const [x, z, w, h, d] of towers) {
-      const bldg = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
-      bldg.position.set(x, h / 2 - 0.4, z);
-      bldg.castShadow = true;
-      worldGroup.add(bldg);
-      for (let wy = 0; wy < 6; wy++) {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.34, d + 0.08), litMat);
-        band.position.set(x, 1.5 + wy * 3.1, z);
-        worldGroup.add(band);
-      }
-    }
-    const webMat = new THREE.LineBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.62 });
-    for (let i = 0; i < 6; i++) {
-      const y = 3.2 + i * 1.4;
-      const z = -6 - i * 3.5;
-      const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(-14, y + 1.5, z),
-        new THREE.Vector3(0, y - 0.9, z + 1.4),
-        new THREE.Vector3(14, y + 1.2, z)
-      );
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(22)), webMat);
-      worldGroup.add(line);
-    }
   } else if (skin === 'evangelion01') {
-    addFloor(new THREE.Color(0x161224), 0.5, 0.58);
-    const grid = new THREE.GridHelper(90, 45, 0xff8a1e, 0x3a2860);
-    grid.position.y = -0.29;
+    addFloor(new THREE.Color(0x161224), 0.5, 0.6);
+    const grid = new THREE.GridHelper(80, 40, 0xff8a1e, 0x3a2662);
+    grid.position.y = -4.25;
     worldGroup.add(grid);
-    const hexRingMat = new THREE.MeshStandardMaterial({
-      color: 0xff8a1e,
-      emissive: 0xff6a00,
-      emissiveIntensity: 0.75,
-      wireframe: true,
-    });
+    const hexMat = new THREE.MeshStandardMaterial({ color: 0xff8a1e, emissive: 0xff6a00, emissiveIntensity: 0.8, wireframe: true });
     for (let i = 0; i < 4; i++) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(5.5 + i * 2.5, 5.9 + i * 2.5, 8), hexRingMat);
-      ring.position.set(0, 5.2, -16 - i * 3.5);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(5 + i * 2.4, 5.4 + i * 2.4, 8), hexMat);
+      ring.position.set(0, 1.4, -10 - i * 3);
       ring.rotation.z = (i * Math.PI) / 8;
       worldGroup.add(ring);
-      worldAnimatedNodes.push({ node: ring, type: 'spinZ', speed: (i % 2 === 0 ? 1 : -1) * (0.14 + i * 0.04), audioGain: 0.4 });
+      worldAnimatedNodes.push({ node: ring, type: 'spinZ', speed: (i % 2 === 0 ? 1 : -1) * (0.15 + i * 0.04), audioGain: 0.42 });
     }
-    const pylonMat = new THREE.MeshStandardMaterial({
-      color: 0x2c3240,
-      map: cardTex || floorTex || null,
-      bumpMap: cardTex || floorTex || null,
-      bumpScale: 0.16,
-      roughness: 0.42,
-      metalness: 0.76,
-    });
-    const neonGreen = new THREE.MeshBasicMaterial({ color: 0x8dff2a });
-    const neonAmber = new THREE.MeshBasicMaterial({ color: 0xff8a1e });
+    const pylonMat = new THREE.MeshStandardMaterial({ color: 0x2c3240, map: cardTex || null, bumpMap: cardTex || null, bumpScale: 0.16, roughness: 0.4, metalness: 0.78 });
+    const greenStrip = new THREE.MeshBasicMaterial({ color: 0x8dff2a });
+    const amberStrip = new THREE.MeshBasicMaterial({ color: 0xff8a1e });
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.8, 13, 2.0), pylonMat);
-        pylon.position.set(side * (14 + i * 3.5), 6, -6 - i * 7);
+      for (let i = 0; i < 4; i++) {
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.6, 14, 2.0), pylonMat);
+        pylon.position.set(side * (11.5 + i * 2.0), 2.2, 0 - i * 5.8);
         pylon.castShadow = true;
         worldGroup.add(pylon);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 12.2, 2.06), i % 2 === 0 ? neonGreen : neonAmber);
-        strip.position.set(pylon.position.x - side * 0.88, 6, pylon.position.z);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 13.2, 2.06), i % 2 === 0 ? greenStrip : amberStrip);
+        strip.position.set(pylon.position.x - side * 0.78, 2.2, pylon.position.z);
         worldGroup.add(strip);
       }
     }
+  } else if (skin === 'spiderMan') {
+    addFloor(new THREE.Color(0x091630), 0.25, 0.75);
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x143570, map: floorTex || null, bumpMap: floorTex || null, bumpScale: 0.18, roughness: 0.18, metalness: 0.8, emissive: 0x0b1c3e, emissiveIntensity: 0.42 });
+    const litMat = new THREE.MeshBasicMaterial({ color: 0xffe099, transparent: true, opacity: 0.84 });
+    const towers = [[-11, 0, 3.8, 22, 3.8], [11, 0, 3.8, 24, 3.8], [-13, -9, 4.4, 26, 4.4], [13, -9, 4.4, 25, 4.4], [-9, -19, 5.2, 30, 5.2], [9, -19, 5.2, 29, 5.2]];
+    for (const [x, z, w, h, d] of towers) {
+      const bldg = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
+      bldg.position.set(x, h / 2 - 4.4, z);
+      worldGroup.add(bldg);
+      for (let wy = 0; wy < 6; wy++) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.34, d + 0.08), litMat);
+        band.position.set(x, -1.2 + wy * 2.8, z);
+        worldGroup.add(band);
+      }
+    }
+    const webMat = new THREE.LineBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.65 });
+    for (let i = 0; i < 8; i++) {
+      const y = -2.2 + i * 1.35;
+      const z = 3.5 - i * 2.4;
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-11.5, y + 1.5, z), new THREE.Vector3(0, y - 0.9, z + 1.1), new THREE.Vector3(11.5, y + 1.2, z));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(22)), webMat);
+      worldGroup.add(line);
+    }
   } else if (skin === 'beach') {
-    const waveGeo = new THREE.PlaneGeometry(110, 90, 42, 32);
+    const waveGeo = new THREE.PlaneGeometry(80, 58, 38, 28);
     waveGeo.rotateX(-Math.PI / 2);
     waveBasePos = new Float32Array(waveGeo.attributes.position.array);
-    const waveMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0x0d98be),
-      roughness: 0.18,
-      metalness: 0.36,
-      flatShading: true,
-    });
-    waveMesh = new THREE.Mesh(waveGeo, waveMat);
-    waveMesh.position.set(0, -0.45, -4);
-    waveMesh.receiveShadow = true;
+    waveMesh = new THREE.Mesh(waveGeo, new THREE.MeshStandardMaterial({ color: 0x0d98be, roughness: 0.16, metalness: 0.38, flatShading: true }));
+    waveMesh.position.set(0, -3.9, -2);
     worldGroup.add(waveMesh);
-
-    const sun = new THREE.Mesh(
-      new THREE.SphereGeometry(4.5, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffcc6e })
-    );
-    sun.position.set(12, 11, -34);
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(4.2, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffcc6e }));
+    sun.position.set(9.5, 7.2, -24);
     worldGroup.add(sun);
   } else if (skin === 'iceCream') {
-    addFloor(new THREE.Color(0xe9c492), 0.86, 0.05);
-    const grid = new THREE.GridHelper(96, 48, 0xb87b3e, 0xd49d60);
-    grid.position.y = -0.29;
+    addFloor(new THREE.Color(0xe9c492), 0.85, 0.05);
+    const grid = new THREE.GridHelper(72, 36, 0xb87b3e, 0xd49d60);
+    grid.position.y = -4.25;
     worldGroup.add(grid);
     const scoopColors = [0xffa6c9, 0x9ef0d4, 0xfff0a8, 0xd7b3ff];
     for (let i = 0; i < 8; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const scoop = new THREE.Mesh(
-        new THREE.SphereGeometry(1.8 + (i % 2) * 0.5, 20, 20),
-        new THREE.MeshStandardMaterial({ color: scoopColors[i % scoopColors.length], roughness: 0.62 })
-      );
-      scoop.position.set(side * (12 + (i % 3) * 3.2), 1.8 + (i % 3) * 1.4, -6 - Math.floor(i / 2) * 6);
-      scoop.castShadow = true;
+      const scoop = new THREE.Mesh(new THREE.SphereGeometry(1.5 + (i % 2) * 0.4, 20, 20), new THREE.MeshStandardMaterial({ color: scoopColors[i % scoopColors.length], roughness: 0.6 }));
+      scoop.position.set(side * (9 + (i % 3) * 2.4), -0.4 + (i % 3) * 1.8, 1 - Math.floor(i / 2) * 4.5);
       worldGroup.add(scoop);
       worldAnimatedNodes.push({ node: scoop, type: 'audioLift', baseY: scoop.position.y, audioGain: 0.5 });
     }
+    // Floating 3D rainbow candy sprinkles!
+    const spColors = [0xff4d94, 0x38d9a9, 0xffd43b, 0x748ffc];
+    for (let i = 0; i < 18; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const sp = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 8), new THREE.MeshStandardMaterial({ color: spColors[i % spColors.length], roughness: 0.35 }));
+      sp.position.set(side * (7.5 + (i % 4) * 1.9), -1.8 + (i % 5) * 1.5, 4 - i * 0.8);
+      sp.rotation.set(i * 0.6, i * 0.9, i * 0.4);
+      worldGroup.add(sp);
+      worldAnimatedNodes.push({ node: sp, type: 'spinY', speed: side * 0.45, audioGain: 0.3 });
+    }
   } else if (skin === 'helloKitty') {
     addFloor(new THREE.Color(0xffd7e6), 0.85, 0.05);
-    const knotMat = new THREE.MeshStandardMaterial({ color: 0xff4d88, roughness: 0.28, metalness: 0.12 });
-    const pearlMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0.28 });
+    const knotMat = new THREE.MeshStandardMaterial({ color: 0xff4d88, roughness: 0.25, metalness: 0.14 });
+    const pearlMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0.3 });
     for (const side of [-1, 1]) {
-      const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(2.2, 0.48, 48, 10, 2, 3), knotMat);
-      bow.position.set(side * 12, 4.5, -10);
-      bow.castShadow = true;
+      const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(2.0, 0.45, 48, 10, 2, 3), knotMat);
+      bow.position.set(side * 9.5, 2.2, -5);
       worldGroup.add(bow);
-      worldAnimatedNodes.push({ node: bow, type: 'spinY', speed: side * 0.22, audioGain: 0.26 });
+      worldAnimatedNodes.push({ node: bow, type: 'spinY', speed: side * 0.24, audioGain: 0.28 });
     }
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), pearlMat);
-      pearl.position.set(side * (10 + (i % 3) * 2.8), 1.2 + (i % 3) * 1.5, -4 - i * 2.2);
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), pearlMat);
+      pearl.position.set(side * (8 + (i % 3) * 2.2), -1 + (i % 4) * 1.8, 3 - i * 1.6);
       worldGroup.add(pearl);
-      worldAnimatedNodes.push({ node: pearl, type: 'audioLift', baseY: pearl.position.y, audioGain: 0.5 });
+      worldAnimatedNodes.push({ node: pearl, type: 'audioLift', baseY: pearl.position.y, audioGain: 0.55 });
+    }
+  } else if (skin === 'dark') {
+    addFloor(new THREE.Color(0x080d1a), 0.65, 0.35);
+    for (let i = 0; i < 3; i++) {
+      const arm = new THREE.Mesh(
+        new THREE.TorusGeometry(6.8 + i * 2.2, 0.08, 10, 64),
+        new THREE.MeshStandardMaterial({ color: i === 1 ? 0xfde047 : 0x88cfff, emissive: 0x3b82f6, emissiveIntensity: 0.48 })
+      );
+      arm.position.set(0, 1.8, -12);
+      arm.rotation.set(0.4 + i * 0.5, i * 0.7, 0);
+      worldGroup.add(arm);
+      worldAnimatedNodes.push({ node: arm, type: 'spinY', speed: (i % 2 ? -1 : 1) * 0.12, audioGain: 0.25 });
     }
   } else {
-    addFloor(cBg.clone().lerp(cHigh, isDarkTheme ? 0.12 : 0.2), 0.68, isDarkTheme ? 0.45 : 0.16);
-    const grid = new THREE.GridHelper(96, 48, cMain, cAlt1);
-    grid.position.y = -0.29;
+    addFloor(cBg.clone().lerp(cHigh, isDark ? 0.14 : 0.22), prof.rough, prof.metal);
+    const grid = new THREE.GridHelper(68, 34, cMain, cAlt1);
+    grid.position.y = -4.25;
     grid.material.transparent = true;
-    grid.material.opacity = isDarkTheme ? 0.4 : 0.22;
+    grid.material.opacity = isDark ? 0.42 : 0.24;
     worldGroup.add(grid);
 
-    if (skin === 'dark') {
-      for (let i = 0; i < 3; i++) {
-        const arm = new THREE.Mesh(
-          new THREE.TorusGeometry(8 + i * 2.6, 0.08, 10, 64),
-          new THREE.MeshStandardMaterial({ color: i === 1 ? 0xfde047 : 0x88cfff, emissive: 0x3b82f6, emissiveIntensity: 0.45 })
-        );
-        arm.position.set(0, 5.5, -16);
-        arm.rotation.set(0.4 + i * 0.5, i * 0.7, 0);
-        worldGroup.add(arm);
-        worldAnimatedNodes.push({ node: arm, type: 'spinY', speed: (i % 2 ? -1 : 1) * 0.11, audioGain: 0.22 });
+    const matA = new THREE.MeshStandardMaterial({ color: cMain, map: cardTex || null, bumpMap: cardTex || null, bumpScale: 0.16, roughness: prof.rough, metalness: prof.metal });
+    const matB = new THREE.MeshStandardMaterial({ color: cAccent, roughness: prof.rough * 0.85, metalness: prof.metal });
+    const geos = skin === 'comicBook' || skin === 'manga'
+      ? [new THREE.BoxGeometry(2.2, 7.2, 2.2), new THREE.BoxGeometry(1.7, 5, 1.7)]
+      : skin === 'arizonaTea'
+        ? [new THREE.OctahedronGeometry(1.2), new THREE.TorusGeometry(1.2, 0.22, 10, 24)]
+        : [new THREE.IcosahedronGeometry(1.5, 0), new THREE.CylinderGeometry(0.95, 1.15, 7.5, 8)];
+
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const rank = Math.floor(i / 2);
+      const geo = geos[i % geos.length].clone();
+      const mesh = new THREE.Mesh(geo, i % 2 === 0 ? matA : matB);
+      mesh.position.set(side * (9.5 + rank * 2.2), 0.6 + (rank % 2) * 1.4, 2 - rank * 5.2);
+      worldGroup.add(mesh);
+      if (skin === 'comicBook' || skin === 'manga') {
+        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x111115 })));
       }
-    } else {
-      const matA = new THREE.MeshStandardMaterial({ color: cMain, map: cardTex || null, bumpMap: cardTex || null, bumpScale: 0.14, roughness: 0.5, metalness: 0.24 });
-      const matB = new THREE.MeshStandardMaterial({ color: cAccent, roughness: 0.4, metalness: 0.22 });
-      for (let i = 0; i < 6; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const rank = Math.floor(i / 2);
-        const geo = skin === 'comicBook' || skin === 'manga'
-          ? new THREE.BoxGeometry(2.4, 7.5, 2.4)
-          : new THREE.OctahedronGeometry(1.8);
-        const mesh = new THREE.Mesh(geo, i % 2 === 0 ? matA : matB);
-        mesh.position.set(side * (13 + rank * 3.5), 3.4 + (rank % 2) * 1.4, -7 - rank * 6.5);
-        mesh.castShadow = true;
-        worldGroup.add(mesh);
-        if (skin === 'comicBook' || skin === 'manga') {
-          mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x111115 })));
-        }
-        worldAnimatedNodes.push({ node: mesh, type: i % 2 === 0 ? 'spinY' : 'audioLift', baseY: mesh.position.y, speed: side * 0.16, audioGain: 0.55 });
-      }
+      worldAnimatedNodes.push({ node: mesh, type: i % 2 === 0 ? 'spinY' : 'audioLift', baseY: mesh.position.y, speed: side * 0.16, audioGain: 0.55 });
     }
   }
 }
 
-/** Build a structural fingerprint so we rebuild 3D tracks/bars ONLY when musical structure changes */
-function computeStructureSignature(tracks, selTrack, selBar) {
-  return `${activeTheme}|${selTrack}:${selBar}|` + tracks.map((t) => (
-    `${t.muted ? 1 : 0}${t.solo ? 1 : 0}:` + (t.barSettings || []).map((b) => (
-      `${b.beats}x${b.subdivision}|r${(b.rests || []).join(',')}|v${JSON.stringify(b.velocities || {})}|s${JSON.stringify(b.beatSlices || {})}`
-    )).join(';')
-  )).join('||');
-}
-
-/** Build theme-styled 3D beat geometry (including sliced sub-pillars & ice-cream sandwich layers!) */
-function createBeatSculpture(skin, w, h, d, baseColor, accentColor, isRest, isAccent, sliceCount, btnTex, trackIndex, barIndex, beatIndex) {
+/** Build theme-authentic 3D unit-scaled sculpture for an individual IN-TRACK beat square */
+function createInTrackBeatMesh(skin, prof, baseColor, accentColor, isRest, isAccent, isMain, sliceCount, btnTex) {
   const group = new THREE.Group();
 
-  const makeHitBox = (mesh) => {
-    mesh.userData = { trackIndex, barIndex, beatIndex };
-    beatHitMeshes.push(mesh);
-    return mesh;
-  };
-
   if (sliceCount > 1 && !isRest) {
-    // Sliced beat -> split into distinct physical 3D sub-pillars!
+    // Multi-blade 3D sliced sub-pillars right inside the beat square!
     const blades = Math.min(6, sliceCount);
-    const gap = Math.min(0.06, w * 0.08);
-    const bladeW = Math.max(0.06, (w - gap * (blades - 1)) / blades);
+    const gap = 0.055;
+    const bw = Math.max(0.08, (1 - gap * (blades - 1)) / blades);
     const mat = new THREE.MeshStandardMaterial({
       color: accentColor,
       map: btnTex || null,
       emissive: accentColor,
       emissiveIntensity: 0.34,
-      roughness: 0.28,
-      metalness: 0.3,
+      roughness: prof.rough,
+      metalness: prof.metal,
     });
     for (let s = 0; s < blades; s++) {
-      const bx = -w / 2 + bladeW / 2 + s * (bladeW + gap);
-      const bladeH = h * (0.88 + (s % 2) * 0.18);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(bladeW, bladeH, d * 0.92), mat.clone());
-      m.position.set(bx, bladeH / 2, 0);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      makeHitBox(m);
+      const x = -0.5 + bw / 2 + s * (bw + gap);
+      const zScale = 0.85 + (s % 2) * 0.3;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.9, zScale), mat.clone());
+      m.position.set(x, 0, zScale / 2);
       group.add(m);
     }
     return group;
   }
 
   if (skin === 'iceCream' && !isRest) {
-    // Real 3-layer 3D Ice Cream Sandwich beat block!
-    const waferH = h * 0.26;
-    const creamH = h * 0.48;
-    const waferMat = new THREE.MeshStandardMaterial({ color: 0x4a2716, map: btnTex || null, roughness: 0.8 });
-    const creamMat = new THREE.MeshStandardMaterial({ color: baseColor, emissive: baseColor, emissiveIntensity: 0.14, roughness: 0.52 });
-    const bot = new THREE.Mesh(new THREE.BoxGeometry(w, waferH, d), waferMat);
-    bot.position.y = waferH / 2;
-    const mid = new THREE.Mesh(new THREE.BoxGeometry(w * 0.95, creamH, d * 0.95), creamMat);
-    mid.position.y = waferH + creamH / 2;
-    const top = new THREE.Mesh(new THREE.BoxGeometry(w, waferH, d), waferMat.clone());
-    top.position.y = waferH + creamH + waferH / 2;
-    [bot, mid, top].forEach((m) => { m.castShadow = true; m.receiveShadow = true; makeHitBox(m); group.add(m); });
+    // True 3-layer 3D Ice Cream Sandwich stacked vertically (Y) so chocolate wafers + thick pastel cream shine in 3D!
+    const waferMat = new THREE.MeshStandardMaterial({ color: 0x522c18, map: btnTex || null, roughness: 0.76 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: baseColor, emissive: baseColor, emissiveIntensity: 0.18, roughness: 0.45 });
+    const botWafer = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.24, 0.94), waferMat);
+    botWafer.position.set(0, -0.34, 0.47);
+    const cream = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.44, 0.9), creamMat);
+    cream.position.set(0, 0, 0.47);
+    const topWafer = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.24, 0.94), waferMat.clone());
+    topWafer.position.set(0, 0.34, 0.47);
+    group.add(botWafer, cream, topWafer);
     return group;
   }
 
   let geo;
   if (skin === 'helloKitty') {
-    geo = new THREE.CylinderGeometry(Math.min(w, d) * 0.46, Math.min(w, d) * 0.48, h, 20);
+    // Rounded glossy cushion cylinder facing the viewer
+    geo = new THREE.CylinderGeometry(0.46, 0.48, 0.92, 20);
+    geo.rotateX(Math.PI / 2);
   } else if (skin === 'evangelion01') {
-    geo = new THREE.CylinderGeometry(Math.min(w, d) * 0.48, Math.min(w, d) * 0.52, h, 6);
+    // Chamfered NERV hexagonal armor piston
+    geo = new THREE.CylinderGeometry(0.46, 0.5, 0.95, 6);
+    geo.rotateX(Math.PI / 2);
+  } else if (skin === 'colorblind' && !isRest) {
+    // Shape-redundant 3D beat geometry for colorblind accessibility!
+    geo = isAccent ? new THREE.OctahedronGeometry(0.54)
+      : isMain ? new THREE.BoxGeometry(0.92, 0.88, 0.95)
+      : new THREE.CylinderGeometry(0.4, 0.44, 0.75, 8);
+    if (!isAccent && !isMain) geo.rotateX(Math.PI / 2);
   } else {
-    geo = new THREE.BoxGeometry(w, h, d);
+    geo = new THREE.BoxGeometry(0.94, 0.9, 0.95);
   }
 
   const mat = new THREE.MeshStandardMaterial({
     color: baseColor,
     map: btnTex || null,
     bumpMap: btnTex || null,
-    bumpScale: 0.08,
+    bumpScale: 0.12,
     emissive: isRest ? new THREE.Color(0x000000) : baseColor,
     emissiveIntensity: isRest ? 0.02 : isAccent ? 0.36 : 0.16,
-    roughness: skin === 'spiderMan' ? 0.16 : skin === 'tuxedo' ? 0.22 : 0.42,
-    metalness: skin === 'spiderMan' || skin === 'gundam' || skin === 'evangelion01' ? 0.58 : 0.2,
+    roughness: prof.rough,
+    metalness: prof.metal,
     transparent: isRest,
-    opacity: isRest ? 0.45 : 1,
+    opacity: isRest ? 0.38 : 0.98,
   });
 
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = h / 2;
-  mesh.castShadow = !isRest;
-  mesh.receiveShadow = true;
-  makeHitBox(mesh);
+  mesh.position.z = 0.48;
   group.add(mesh);
 
-  if (skin === 'comicBook' || skin === 'manga' || skin === 'synthwave' || isAccent) {
+  // Crisp glowing/inked bevel wireframe edges for architectural clarity
+  if (skin === 'synthwave' || skin === 'comicBook' || skin === 'manga' || skin === 'evangelion01' || skin === 'hiVis' || isAccent) {
     const edgeColor = (skin === 'comicBook' || skin === 'manga') ? 0x111115 : accentColor;
     const edges = new THREE.LineSegments(
       new THREE.EdgesGeometry(geo),
-      new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: isRest ? 0.35 : 0.85 })
+      new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: isRest ? 0.3 : 0.88 })
     );
     mesh.add(edges);
   }
@@ -845,29 +685,27 @@ function createBeatSculpture(skin, w, h, d, baseColor, accentColor, isRest, isAc
   return group;
 }
 
-/** Rebuild the ENTIRE multi-track x multi-bar 3D sequencer architecture */
-export function sync3DBeatBlocks(force = false) {
-  if (!THREE || !sequencerGroup) return;
+function computeStructureSignature(tracks) {
+  return `${activeTheme}|` + tracks.map((t) => (
+    `${t.muted ? 1 : 0}${t.solo ? 1 : 0}:` + (t.barSettings || []).map((b) => (
+      `${b.beats}x${b.subdivision}|r${(b.rests || []).join(',')}|v${JSON.stringify(b.velocities || {})}|s${JSON.stringify(b.beatSlices || {})}`
+    )).join(';')
+  )).join('||');
+}
 
+/** Rebuild ALL in-track 3D beat sculptures across EVERY track & EVERY bar! */
+export function sync3DBeatBlocks(force = false) {
+  if (!THREE || !beatStageGroup) return;
   const tracks = AppState.getTracks?.() || [];
-  const selTrack = AppState.getSelectedTrackIndex?.() ?? 0;
-  const selBar = AppState.getSelectedBarIndexInContainer?.() ?? 0;
-  const sig = computeStructureSignature(tracks, selTrack, selBar);
+  const sig = computeStructureSignature(tracks);
   if (!force && sig === lastStructureSig) return;
   lastStructureSig = sig;
 
-  disposeGroup(sequencerGroup);
-  beatLookup.clear();
-  trackScanners.clear();
-  beatHitMeshes = [];
+  disposeGroup(beatStageGroup);
+  beatRegistry.clear();
+  scannerPool.clear();
 
-  if (!tracks.length) return;
-
-  const totalBars = tracks.reduce((sum, t) => sum + (t.barSettings?.length || 0), 0);
-  if (statusPillEl) {
-    statusPillEl.textContent = `3D Stage · ${tracks.length} ${tracks.length === 1 ? 'Track' : 'Tracks'} · ${totalBars} ${totalBars === 1 ? 'Bar' : 'Bars'}`;
-  }
-
+  const prof = getLightingProfile(activeTheme);
   const p = readThemePalette();
   const paletteCycle = [
     makeColor(p.main, 0x00b430),
@@ -879,183 +717,84 @@ export function sync3DBeatBlocks(force = false) {
   const cAccent = makeColor(p.accent, 0xff9800);
   const cHigh = makeColor(p.highlight, 0x90e0a0);
   const cBg = makeColor(p.bg, 0x181822);
-  const cardTex = loadThemeTexture(activeTheme, 'card', 2);
   const btnTex = loadThemeTexture(activeTheme, 'btn', 1);
-  const skin = activeTheme === 'random' ? (document.body.dataset.randomFx || 'random') : (activeTheme || 'default');
+  const skin = getThemeSkin(activeTheme);
   const anySolo = tracks.some((t) => t.solo);
-
-  // Dimensions for multi-bar & multi-track layout
-  const BAR_WIDTH = 4.6;
-  const BAR_GAP = 0.55;
-  const TRACK_DEPTH = 2.05;
-  const TRACK_GAP = 0.95;
-  const TRACK_STEP_Y = 0.58; // Stadium-riser elevation per track so back tracks are always visible!
-
-  const maxBars = Math.max(1, ...tracks.map((t) => t.barSettings?.length || 1));
-  const maxWidth = maxBars * BAR_WIDTH + (maxBars - 1) * BAR_GAP;
-  const totalZ = tracks.length * TRACK_DEPTH + (tracks.length - 1) * TRACK_GAP;
-
-  sceneSpan = {
-    width: Math.max(6, maxWidth),
-    depth: Math.max(3, totalZ),
-    height: Math.max(2.5, (tracks.length - 1) * TRACK_STEP_Y + 2.4),
-    centerY: ((tracks.length - 1) * TRACK_STEP_Y) * 0.45 + 0.5,
-  };
 
   for (let tIdx = 0; tIdx < tracks.length; tIdx++) {
     const track = tracks[tIdx];
     const bars = track.barSettings || [];
     const effMuted = Boolean(track.muted) || (anySolo && !track.solo);
     const trackColor = paletteCycle[tIdx % paletteCycle.length];
-    const trackZ = totalZ / 2 - TRACK_DEPTH / 2 - tIdx * (TRACK_DEPTH + TRACK_GAP);
-    const trackBaseY = tIdx * TRACK_STEP_Y + (effMuted ? -0.18 : track.solo ? 0.22 : 0);
-
-    const laneWidth = bars.length * BAR_WIDTH + Math.max(0, bars.length - 1) * BAR_GAP;
-    const laneStartX = -laneWidth / 2;
-
-    // Continuous 3D track bridge spine connecting all bars of this track
-    const spineGeo = new THREE.BoxGeometry(laneWidth + 0.7, 0.24, TRACK_DEPTH + 0.35);
-    const spineMat = new THREE.MeshStandardMaterial({
-      color: effMuted ? cBg.clone().multiplyScalar(0.5) : trackColor.clone().lerp(cBg, 0.55),
-      map: cardTex || null,
-      bumpMap: cardTex || null,
-      bumpScale: 0.12,
-      emissive: track.solo ? cAccent : trackColor,
-      emissiveIntensity: effMuted ? 0.02 : track.solo ? 0.35 : (tIdx === selTrack ? 0.16 : 0.06),
-      roughness: 0.46,
-      metalness: 0.35,
-    });
-    const spine = new THREE.Mesh(spineGeo, spineMat);
-    spine.position.set(0, trackBaseY, trackZ);
-    spine.castShadow = true;
-    spine.receiveShadow = true;
-    sequencerGroup.add(spine);
-
-    // Front color-coded track strip trim
-    const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(laneWidth + 0.74, 0.09, 0.08),
-      new THREE.MeshBasicMaterial({ color: effMuted ? 0x555566 : trackColor })
-    );
-    trim.position.set(0, trackBaseY + 0.1, trackZ + (TRACK_DEPTH + 0.35) / 2);
-    sequencerGroup.add(trim);
-
-    // Per-track 3D playhead laser scanner bar (hidden until playback hits this track!)
-    const scannerGeo = new THREE.BoxGeometry(0.12, 1.85, TRACK_DEPTH + 0.5);
-    const scannerMat = new THREE.MeshBasicMaterial({
-      color: cAccent,
-      transparent: true,
-      opacity: 0.72,
-    });
-    const scannerMesh = new THREE.Mesh(scannerGeo, scannerMat);
-    scannerMesh.position.set(laneStartX, trackBaseY + 0.95, trackZ);
-    scannerMesh.visible = false;
-    sequencerGroup.add(scannerMesh);
-    trackScanners.set(tIdx, { mesh: scannerMesh, trackBaseY, trackZ });
 
     for (let bIdx = 0; bIdx < bars.length; bIdx++) {
       const bar = bars[bIdx];
-      const barCenterX = laneStartX + bIdx * (BAR_WIDTH + BAR_GAP) + BAR_WIDTH / 2;
-      const isSelectedBar = tIdx === selTrack && bIdx === selBar;
+      const barEl = document.querySelector(`.bar-visual[data-container-index="${tIdx}"][data-bar-index="${bIdx}"]`);
+      if (!barEl) continue;
 
-      // Distinct beveled 3D Measure Platform for EACH bar
-      const trayGeo = new THREE.BoxGeometry(BAR_WIDTH, 0.22, TRACK_DEPTH - 0.15);
-      const trayMat = new THREE.MeshStandardMaterial({
-        color: isSelectedBar ? trackColor.clone().lerp(cHigh, 0.32) : cBg.clone().lerp(trackColor, 0.28),
-        map: cardTex || null,
-        roughness: 0.5,
-        metalness: 0.24,
-        emissive: isSelectedBar ? cAccent : trackColor,
-        emissiveIntensity: effMuted ? 0.01 : isSelectedBar ? 0.22 : 0.05,
-      });
-      const tray = new THREE.Mesh(trayGeo, trayMat);
-      tray.position.set(barCenterX, trackBaseY + 0.22, trackZ);
-      tray.castShadow = true;
-      tray.receiveShadow = true;
-      sequencerGroup.add(tray);
+      // Per-bar glowing 3D playhead laser scanner bar
+      const scanMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(5, 1, 1),
+        new THREE.MeshBasicMaterial({ color: cAccent, transparent: true, opacity: 0.85 })
+      );
+      scanMesh.visible = false;
+      beatStageGroup.add(scanMesh);
+      scannerPool.set(`${tIdx}:${bIdx}`, { mesh: scanMesh, barEl, beatKey: null });
 
-      if (isSelectedBar) {
-        tray.add(new THREE.LineSegments(
-          new THREE.EdgesGeometry(trayGeo),
-          new THREE.LineBasicMaterial({ color: cAccent })
-        ));
-      }
-
-      // Glowing 3D Bar-Divider Gate between consecutive bars!
-      if (bIdx > 0) {
-        const divX = barCenterX - BAR_WIDTH / 2 - BAR_GAP / 2;
-        const gate = new THREE.Mesh(
-          new THREE.BoxGeometry(0.1, 0.85, TRACK_DEPTH + 0.1),
-          new THREE.MeshStandardMaterial({
-            color: cAccent,
-            emissive: cAccent,
-            emissiveIntensity: effMuted ? 0.05 : 0.45,
-            roughness: 0.3,
-            metalness: 0.5,
-          })
-        );
-        gate.position.set(divX, trackBaseY + 0.42, trackZ);
-        gate.castShadow = true;
-        sequencerGroup.add(gate);
-      }
-
-      // Individual 3D Beats inside this bar
       const slots = getVisualBeatSlots(bar);
-      const count = Math.max(1, Math.min(32, slots.length));
-      const padMargin = 0.22;
-      const innerW = BAR_WIDTH - padMargin * 2;
-      const stepX = innerW / count;
-      const beatW = Math.max(0.1, stepX * 0.78);
-      const beatD = Math.min(1.18, TRACK_DEPTH - 0.55);
       const rests = new Set(bar.rests || []);
       const velocities = bar.velocities || {};
       const slices = bar.beatSlices || {};
 
-      for (let i = 0; i < count; i++) {
-        const slot = slots[i];
+      for (const slot of slots) {
         const beatIdx = slot.index;
+        const beatEl = barEl.querySelector(`.beat-square[data-beat-index="${beatIdx}"]`);
+        if (!beatEl) continue;
+
         const isRest = rests.has(beatIdx);
         const vel = velocities[beatIdx] ?? (slot.mainBeat ? 0.9 : 0.65);
         const isAccent = !isRest && vel >= 0.95;
         const sliceCount = Number(slices[beatIdx]) || 1;
 
-        const baseH = isRest ? 0.12 : isAccent ? 1.15 : slot.mainBeat ? 0.78 : 0.5;
-        const bColor = effMuted
-          ? new THREE.Color(0x505568)
+        const baseColor = effMuted
+          ? new THREE.Color(0x525868)
           : isRest
-            ? cBg.clone().lerp(new THREE.Color(0x555566), 0.5)
+            ? cBg.clone().lerp(new THREE.Color(0x666678), 0.52)
             : isAccent
               ? cAccent
               : slot.mainBeat
                 ? trackColor
-                : trackColor.clone().lerp(cHigh, 0.45);
+                : trackColor.clone().lerp(cHigh, 0.44);
 
-        const sculpture = createBeatSculpture(
-          skin, beatW, baseH, beatD, bColor, cAccent, isRest, isAccent, sliceCount, btnTex,
-          tIdx, bIdx, beatIdx
+        const group = createInTrackBeatMesh(
+          skin, prof, baseColor, cAccent, isRest, isAccent, Boolean(slot.mainBeat), sliceCount, btnTex
         );
-        const bx = barCenterX - innerW / 2 + stepX * (i + 0.5);
-        const baseY = trackBaseY + 0.34;
-        sculpture.position.set(bx, baseY, trackZ);
-        sequencerGroup.add(sculpture);
+        group.visible = false;
+        beatStageGroup.add(group);
 
-        beatLookup.set(`${tIdx}:${bIdx}:${beatIdx}`, {
-          group: sculpture,
-          baseY,
-          x: bx,
-          z: trackZ,
+        const key = `${tIdx}:${bIdx}:${beatIdx}`;
+        beatRegistry.set(key, {
+          key,
+          trackIndex: tIdx,
+          barIndex: bIdx,
+          beatIndex: beatIdx,
+          group,
+          el: beatEl,
           pulse: 0,
+          hoverAmt: 0,
+          pressAmt: 0,
           isRest,
+          isAccent,
           accentColor: isAccent ? cAccent : trackColor,
         });
       }
     }
   }
-
   wake(24);
 }
 
 function schedule3DSequencerSync(force = false) {
-  if (depthPct <= 0 || !renderer) return;
+  if (depthPct <= 0 || !beatRenderer) return;
   if (force) lastStructureSig = '';
   if (syncQueued) return;
   syncQueued = true;
@@ -1065,48 +804,102 @@ function schedule3DSequencerSync(force = false) {
   });
 }
 
-function spawnBeatShockwave(x, y, z, color) {
-  if (!THREE || !shockwaveGroup) return;
-  if (shockwaves.length >= 10) {
-    const oldest = shockwaves.shift();
-    shockwaveGroup.remove(oldest.mesh);
-    oldest.mesh.geometry.dispose();
-    oldest.mesh.material.dispose();
+/** Spawn a theme-specific 3D flair burst right off the active in-track beat square! */
+function spawnThemeBeatFlair(x, y, z, color) {
+  if (!THREE || !flairGroup) return;
+  if (flairBursts.length >= 16) {
+    const oldest = flairBursts.shift();
+    flairGroup.remove(oldest.mesh);
+    oldest.mesh.traverse?.((n) => { n.geometry?.dispose?.(); n.material?.dispose?.(); });
   }
-  const geo = new THREE.RingGeometry(0.28, 0.46, 24);
-  const mat = new THREE.MeshBasicMaterial({
-    color,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.85,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(x, y + 0.04, z);
-  shockwaveGroup.add(mesh);
-  shockwaves.push({ mesh, life: 1 });
+
+  const prof = getLightingProfile(activeTheme);
+  let mesh;
+
+  if (prof.flair === 'atfield') {
+    // Robot: glowing octagonal AT-Field energy burst!
+    mesh = new THREE.Mesh(
+      new THREE.RingGeometry(12, 16, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff8a1e, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+    );
+  } else if (prof.flair === 'laser' || prof.flair === 'slash') {
+    // Synthwave / Manga: sharp glowing X-cross / katana flare!
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: prof.flair === 'slash' ? 0xdc143c : 0x00f5ff, transparent: true, opacity: 0.92 });
+    const a = new THREE.Mesh(new THREE.BoxGeometry(38, 3, 2), mat);
+    a.rotation.z = 0.55;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(38, 3, 2), mat.clone());
+    b.rotation.z = -0.55;
+    g.add(a, b);
+    mesh = g;
+  } else if (prof.flair === 'sparkle' || prof.flair === 'star' || prof.flair === 'gold' || prof.flair === 'burst') {
+    // Hello Kitty / Dark / Tuxedo / Comic: 4-point faceted star flare!
+    mesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(12, 0),
+      new THREE.MeshBasicMaterial({ color, wireframe: prof.flair === 'burst', transparent: true, opacity: 0.9 })
+    );
+  } else if (prof.flair === 'silk') {
+    // Spider: radial 6-spoke silk glint!
+    mesh = new THREE.Mesh(
+      new THREE.RingGeometry(10, 14, 6),
+      new THREE.MeshBasicMaterial({ color: 0xeaf6ff, wireframe: true, transparent: true, opacity: 0.92 })
+    );
+  } else {
+    // Beach / Pistachio / Ice Cream / Gundam / default: crisp expanding 3D halo ring
+    mesh = new THREE.Mesh(
+      new THREE.RingGeometry(12, 17, 28),
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+    );
+  }
+
+  mesh.position.set(x, y, z + 10);
+  flairGroup.add(mesh);
+  flairBursts.push({ mesh, life: 1, flair: prof.flair });
 }
 
 function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
   if (depthPct <= 0 || isSuppressed()) return;
-  const entry = beatLookup.get(`${trackIndex}:${barIndex}:${beatIndex}`);
-  const scanner = trackScanners.get(trackIndex);
-  if (entry) {
-    if (scanner) {
-      scanner.mesh.visible = true;
-      scanner.mesh.position.set(entry.x, scanner.trackBaseY + 0.95, scanner.trackZ);
-    }
-    if (!entry.isRest) {
-      entry.pulse = 1;
-      spawnBeatShockwave(entry.x, entry.baseY, entry.z, entry.accentColor);
-    }
-    wake(40);
+  const key = `${trackIndex}:${barIndex}:${beatIndex}`;
+  const entry = beatRegistry.get(key);
+  const scanner = scannerPool.get(`${trackIndex}:${barIndex}`);
+  if (scanner) {
+    scanner.beatKey = key;
+    scanner.mesh.visible = true;
   }
+  if (entry && !entry.isRest) {
+    entry.pulse = 1;
+    if (entry.group.visible) {
+      spawnThemeBeatFlair(entry.group.position.x, entry.group.position.y, entry.group.position.z + 24, entry.accentColor);
+    }
+  }
+  wake(42);
 }
 
 function clear3DPlayheads() {
-  for (const sc of trackScanners.values()) sc.mesh.visible = false;
+  for (const sc of scannerPool.values()) {
+    sc.mesh.visible = false;
+    sc.beatKey = null;
+  }
   wake(12);
+}
+
+/** Compute the safe vertical scissor boundary strictly below active sticky top bars! */
+function getStickyClipTopPx() {
+  let clipTop = 0;
+  const stickyIds = ['sticky-mobile-controls', 'sticky-edit-filter-bar', 'mt-workspace-bar'];
+  for (const id of stickyIds) {
+    const el = document.getElementById(id);
+    if (!el || el.hidden) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    if (cs.position === 'fixed' || cs.position === 'sticky') {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top >= -4 && r.bottom < window.innerHeight * 0.45) {
+        clipTop = Math.max(clipTop, Math.ceil(r.bottom));
+      }
+    }
+  }
+  return clipTop;
 }
 
 function applyDepthCSS() {
@@ -1115,6 +908,7 @@ function applyDepthCSS() {
   root.style.setProperty('--theme-3d-depth', norm.toFixed(3));
   root.style.setProperty('--theme-3d-tilt-lock', tiltLocked ? '0' : '1');
   document.body?.classList.toggle('theme-3d-active', norm > 0);
+  document.body?.classList.toggle('theme-3d-beats-gl', norm > 0 && !webglFailed);
   document.body?.classList.toggle('theme-3d-tilt-locked', tiltLocked);
   document.body.dataset.theme3dDepth = String(Math.round(norm * 100));
 
@@ -1127,21 +921,21 @@ function applyDepthCSS() {
     root.style.setProperty('--d3-ly', '18%');
   }
 
-  if (dockEl) {
-    const show = norm > 0 && !webglFailed;
-    dockEl.hidden = !show;
-    if (show && !expandedStage) {
-      // Smoothly scale stage height from 165px (1%) -> 340px (100%)
-      const h = Math.round(165 + norm * 175);
-      dockEl.style.setProperty('--stage-3d-h', `${h}px`);
-    }
+  const show = norm > 0 && !webglFailed;
+  if (worldCanvas) {
+    worldCanvas.style.display = show ? 'block' : 'none';
+    worldCanvas.style.opacity = show ? String(Math.min(1, 0.35 + norm * 0.65)) : '0';
+  }
+  if (beatCanvas) {
+    beatCanvas.style.display = show ? 'block' : 'none';
+    beatCanvas.style.opacity = show ? String(Math.min(1, 0.25 + norm * 0.75)) : '0';
   }
 }
 
 function updateUnifiedLightCSS(norm) {
   const root = document.documentElement;
   const tiltMul = tiltLocked ? 0 : 1;
-  const cardRx = ((4.0 * norm) + (0.5 - smoothNy) * 10 * norm) * tiltMul;
+  const cardRx = ((4.2 * norm) + (0.5 - smoothNy) * 10 * norm) * tiltMul;
   const cardRy = ((smoothNx - 0.5) * 12 * norm) * tiltMul;
   const sx = (0.5 - smoothNx) * 1.8;
   const sy = 0.85 + (0.5 - smoothNy) * 0.9;
@@ -1198,54 +992,35 @@ function renderLoop(now) {
   smoothNy += (targetNy - smoothNy) * Math.min(1, dt * 7);
   updateUnifiedLightCSS(norm);
 
-  let anyBeatMoving = false;
-  let anyShockwave = false;
+  const motionScale = audio.isPlaying ? (1 + realEnergy * 1.4) : 0.24;
+  phaseSec += dt * motionScale;
 
-  if (renderer && scene && camera) {
-    if (autoOrbit) targetYaw += dt * 0.32;
-    orbitYaw += (targetYaw - orbitYaw) * Math.min(1, dt * 8);
-    orbitPitch += (targetPitch - orbitPitch) * Math.min(1, dt * 8);
-    orbitZoom += (targetZoom - orbitZoom) * Math.min(1, dt * 8);
+  // --- 1. Render Full-Viewport 3D Theme World Backdrop ---
+  if (worldRenderer && worldScene && worldCamera) {
+    const camOffX = tiltLocked ? 0 : (smoothNx - 0.5) * 4.6 * norm;
+    const camOffY = tiltLocked ? 0 : (0.5 - smoothNy) * 2.5 * norm;
+    worldCamera.fov = 40 + norm * 16;
+    worldCamera.updateProjectionMatrix();
+    worldCamera.position.set(camOffX, 9.2 - norm * 4.8 + camOffY, 16.0 - norm * 3.6);
+    worldCamera.lookAt(0, -1.1 + norm * 0.9, -2.5);
 
-    // Auto-frame ALL tracks and ALL bars dynamically!
-    const fovRad = (camera.fov * Math.PI) / 180;
-    const fitSpan = Math.max(sceneSpan.width / Math.max(0.9, camera.aspect * 1.15), sceneSpan.depth * 1.45, 7.2);
-    const radius = ((fitSpan * 0.62) / Math.tan(fovRad / 2) + 3.2) * orbitZoom;
-
-    const parallaxYaw = (tiltLocked || dragState) ? 0 : (smoothNx - 0.5) * 0.22 * norm;
-    const parallaxPitch = (tiltLocked || dragState) ? 0 : (0.5 - smoothNy) * 0.12 * norm;
-    const yaw = orbitYaw + parallaxYaw;
-    const pitch = Math.max(0.14, Math.min(1.44, orbitPitch + parallaxPitch));
-
-    const cx = Math.sin(yaw) * Math.cos(pitch) * radius;
-    const cy = sceneSpan.centerY + Math.sin(pitch) * radius;
-    const cz = Math.cos(yaw) * Math.cos(pitch) * radius;
-    camera.position.set(cx, cy, cz);
-    camera.lookAt(0, sceneSpan.centerY, 0);
-
-    if (keyLight) {
-      keyLight.position.set((smoothNx - 0.5) * 24, 16 + (0.5 - smoothNy) * 6, 12);
+    if (worldKey) worldKey.position.set((smoothNx - 0.5) * 26, 15 + (0.5 - smoothNy) * 6, 12);
+    if (worldSpot) {
+      worldSpot.target.position.set((smoothNx - 0.5) * 14, -2, -4);
+      worldSpot.intensity = (1.5 + realEnergy * 2.2) * (0.55 + norm * 0.45);
     }
 
-    const motionScale = audio.isPlaying ? (1 + realEnergy * 1.4) : 0.22;
-    phaseSec += dt * motionScale;
-
     for (const item of worldAnimatedNodes) {
-      if (item.type === 'spinZ') {
-        item.node.rotation.z += dt * item.speed * (0.4 + realEnergy * item.audioGain * 4.2);
-      } else if (item.type === 'spinY') {
-        item.node.rotation.y += dt * item.speed * (0.4 + realEnergy * item.audioGain * 4.2);
-      } else if (item.type === 'audioLift') {
-        item.node.position.y = item.baseY + realLow * item.audioGain * norm * 2.0;
-      } else if (item.type === 'pulseScale') {
-        const s = item.baseScale + realLow * item.audioGain * norm;
-        item.node.scale.set(s, s, 1);
-      }
+      if (item.type === 'spinZ') item.node.rotation.z += dt * item.speed * (0.4 + realEnergy * item.audioGain * 4.2);
+      else if (item.type === 'spinY') item.node.rotation.y += dt * item.speed * (0.4 + realEnergy * item.audioGain * 4.2);
+      else if (item.type === 'audioLift') item.node.position.y = item.baseY + realLow * item.audioGain * norm * 2.1;
+      else if (item.type === 'pulseScale') { const s = item.baseScale + realLow * item.audioGain * norm; item.node.scale.set(s, s, 1); }
+      else if (item.type === 'swayZ') item.node.rotation.z = item.baseRot + Math.sin(phaseSec * item.speed) * item.amp * (1 + realLow * item.audioGain);
     }
 
     if (waveMesh && waveBasePos) {
       const pos = waveMesh.geometry.attributes.position;
-      const amp = (0.24 + realLow * 1.0) * norm;
+      const amp = (0.24 + realLow * 1.05) * norm;
       for (let i = 0; i < pos.count; i++) {
         const bx = waveBasePos[i * 3];
         const bz = waveBasePos[i * 3 + 2];
@@ -1255,54 +1030,149 @@ function renderLoop(now) {
       waveMesh.geometry.computeVertexNormals();
     }
 
-    // Animate every launched 3D beat across all tracks & bars
-    for (const st of beatLookup.values()) {
+    worldRenderer.render(worldScene, worldCamera);
+  }
+
+  // --- 2. Render In-Track DOM-Synced 3D Beat Sculptures & Per-Theme Flair ---
+  let anyBeatMoving = false;
+  let anyFlair = false;
+
+  if (beatRenderer && beatScene && beatCamera) {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    const baseDist = beatCamera.userData.baseDist || (h / 2) / Math.tan((beatCamera.fov * Math.PI) / 360);
+
+    // Subtle synchronized camera parallax so you see the extruded 3D side-walls of EVERY beat inside every track!
+    const tiltMul = tiltLocked ? 0 : 1;
+    const camShiftX = (smoothNx - 0.5) * 145 * norm * tiltMul;
+    const camShiftY = (0.5 - smoothNy) * 115 * norm * tiltMul;
+    beatCamera.position.set(camShiftX, camShiftY, baseDist);
+    beatCamera.lookAt(0, 0, 0);
+
+    if (beatKey) beatKey.position.set((smoothNx - 0.5) * 850, 320 + (0.5 - smoothNy) * 350, 680);
+    if (beatRim) beatRim.intensity = (1.3 + realEnergy * 1.8) * (0.55 + norm * 0.45);
+
+    const extrudeBaseZ = 10 + norm * 28;
+    const baseTiltX = (0.12 + (0.5 - smoothNy) * 0.22) * norm * tiltMul;
+    const baseTiltY = ((smoothNx - 0.5) * 0.26) * norm * tiltMul;
+
+    // Position every 3D beat sculpture pixel-for-pixel inside its exact .beat-square DOM rect!
+    for (const st of beatRegistry.values()) {
+      const el = st.el;
+      if (!el?.isConnected) {
+        st.group.visible = false;
+        continue;
+      }
+      const r = el.getBoundingClientRect();
+      if (r.width < 3 || r.height < 3 || r.bottom < 0 || r.top > h || r.right < 0 || r.left > w) {
+        st.group.visible = false;
+        continue;
+      }
+
+      // Smooth beat launch spring + hover/press mechanical physics
       if (st.pulse > 0.004) {
-        st.pulse *= Math.pow(0.038, dt);
+        st.pulse *= Math.pow(0.032, dt);
         anyBeatMoving = true;
       } else if (st.pulse !== 0) {
         st.pulse = 0;
       }
-      const lift = st.pulse * (1.1 + norm * 0.9);
-      const scaleY = 1 + st.pulse * (0.55 + norm * 0.55);
-      st.group.position.y = st.baseY + lift;
-      st.group.scale.set(1 + st.pulse * 0.14, scaleY, 1 + st.pulse * 0.14);
+
+      const hoverTarget = hoveredKey === st.key ? 1 : 0;
+      const pressTarget = pressedKey === st.key ? 1 : 0;
+      if (Math.abs(hoverTarget - st.hoverAmt) > 0.01) {
+        st.hoverAmt += (hoverTarget - st.hoverAmt) * Math.min(1, dt * 14);
+        anyBeatMoving = true;
+      } else st.hoverAmt = hoverTarget;
+      if (Math.abs(pressTarget - st.pressAmt) > 0.01) {
+        st.pressAmt += (pressTarget - st.pressAmt) * Math.min(1, dt * 20);
+        anyBeatMoving = true;
+      } else st.pressAmt = pressTarget;
+
+      const cx = (r.left + r.width / 2) - w / 2;
+      const cy = h / 2 - (r.top + r.height / 2);
+      const restMul = st.isRest ? 0.24 : st.isAccent ? 1.28 : 1.0;
+      const depthZ = Math.max(4, extrudeBaseZ * restMul * (1 - st.pressAmt * 0.55) + st.hoverAmt * 8 * norm + st.pulse * (28 + norm * 34));
+      const popZ = (st.isRest ? -4 : st.isAccent ? 6 : 0) * norm + st.hoverAmt * 7 * norm - st.pressAmt * 9 * norm + st.pulse * (22 + norm * 28);
+
+      st.group.visible = true;
+      st.group.position.set(cx, cy, popZ);
+      st.group.scale.set(
+        r.width * (1 + st.pulse * 0.08 - st.pressAmt * 0.04),
+        r.height * (1 + st.pulse * 0.1 - st.pressAmt * 0.04),
+        depthZ
+      );
+      st.group.rotation.set(
+        baseTiltX - st.pulse * 0.22 * norm,
+        baseTiltY + st.pulse * 0.14 * norm,
+        0
+      );
+
       st.group.traverse((child) => {
         if (child.isMesh && child.material && !st.isRest && child.material.emissiveIntensity !== undefined) {
-          child.material.emissiveIntensity = 0.18 + st.pulse * 1.35 + realEnergy * 0.22;
+          child.material.emissiveIntensity = (st.isAccent ? 0.34 : 0.16) + st.hoverAmt * 0.22 + st.pulse * 1.35 + realEnergy * 0.18;
         }
       });
     }
 
-    // Animate expanding shockwave rings
-    for (let i = shockwaves.length - 1; i >= 0; i--) {
-      const sw = shockwaves[i];
-      sw.life -= dt * 2.2;
-      if (sw.life <= 0) {
-        shockwaveGroup.remove(sw.mesh);
-        sw.mesh.geometry.dispose();
-        sw.mesh.material.dispose();
-        shockwaves.splice(i, 1);
+    // Align per-bar 3D playhead scanners
+    for (const sc of scannerPool.values()) {
+      if (!sc.mesh.visible || !sc.beatKey) continue;
+      const beatSt = beatRegistry.get(sc.beatKey);
+      if (!beatSt || !beatSt.group.visible) { sc.mesh.visible = false; continue; }
+      sc.mesh.position.set(beatSt.group.position.x, beatSt.group.position.y, 18 * norm + 14);
+      sc.mesh.scale.set(1, beatSt.group.scale.y * 1.25, 22 * norm + 12);
+    }
+
+    // Animate theme-specific 3D flair bursts
+    for (let i = flairBursts.length - 1; i >= 0; i--) {
+      const fb = flairBursts[i];
+      fb.life -= dt * 2.4;
+      if (fb.life <= 0) {
+        flairGroup.remove(fb.mesh);
+        fb.mesh.traverse?.((n) => { n.geometry?.dispose?.(); n.material?.dispose?.(); });
+        flairBursts.splice(i, 1);
       } else {
-        anyShockwave = true;
-        const sc = 1 + (1 - sw.life) * 4.5;
-        sw.mesh.scale.set(sc, sc, 1);
-        sw.mesh.material.opacity = sw.life * 0.8;
+        anyFlair = true;
+        const t = 1 - fb.life;
+        const s = 0.8 + t * (2.6 + norm * 1.8);
+        fb.mesh.scale.set(s, s, s);
+        fb.mesh.rotation.z += dt * (fb.flair === 'atfield' ? 2.2 : 3.4);
+        fb.mesh.position.z += dt * 75;
+        fb.mesh.traverse?.((n) => {
+          if (n.material && n.material.opacity !== undefined) n.material.opacity = fb.life * 0.9;
+        });
       }
     }
 
-    if (rimLight) rimLight.intensity = (1.2 + realEnergy * 1.7) * (0.6 + norm * 0.4);
-    renderer.render(scene, camera);
+    // Scissor-clip the 3D beat overlay strictly below sticky top bars so beats NEVER bleed over toolbars!
+    const clipTop = getStickyClipTopPx();
+    const openModal = Boolean(
+      document.querySelector('.modal[style*="display: flex"], .modal[style*="display: block"], #theme-menu:not([hidden]), .subdivision-options-container.visible')
+    );
+    if (openModal) {
+      beatRenderer.setScissorTest(false);
+      beatRenderer.clear();
+    } else {
+      const visH = Math.max(0, h - clipTop);
+      beatRenderer.setScissorTest(true);
+      beatRenderer.setScissor(0, 0, w, visH);
+      beatRenderer.render(beatScene, beatCamera);
+      beatRenderer.setScissorTest(false);
+    }
   }
 
-  const camSettling = Math.abs(targetYaw - orbitYaw) > 0.002
-    || Math.abs(targetPitch - orbitPitch) > 0.002
-    || Math.abs(targetZoom - orbitZoom) > 0.002;
-  const lightSettling = Math.abs(targetNx - smoothNx) > 0.003 || Math.abs(targetNy - smoothNy) > 0.003;
+  const settling = Math.abs(targetNx - smoothNx) > 0.003 || Math.abs(targetNy - smoothNy) > 0.003;
   if (dirtyFrames > 0) dirtyFrames--;
-  if (audio.isPlaying || autoOrbit || anyBeatMoving || anyShockwave || camSettling || lightSettling || dirtyFrames > 0 || (waveMesh && norm > 0)) {
+  if (audio.isPlaying || anyBeatMoving || anyFlair || settling || dirtyFrames > 0 || (waveMesh && norm > 0)) {
     rafId = requestAnimationFrame(renderLoop);
   }
+}
+
+function resolveBeatKeyFromTarget(target) {
+  const sq = target?.closest?.('.beat-square[data-beat-index]');
+  const bar = sq?.closest?.('.bar-visual');
+  if (!sq || !bar) return null;
+  return `${bar.dataset.containerIndex}:${bar.dataset.barIndex}:${sq.dataset.beatIndex}`;
 }
 
 function bindGlobalListeners() {
@@ -1310,10 +1180,45 @@ function bindGlobalListeners() {
   listenersBound = true;
 
   window.addEventListener('resize', () => {
-    resizeRenderer();
-    if (depthPct > 0) wake(12);
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    const dpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+    if (worldRenderer && worldCamera) {
+      worldRenderer.setPixelRatio(dpr);
+      worldRenderer.setSize(w, h, false);
+      worldCamera.aspect = w / h;
+      worldCamera.updateProjectionMatrix();
+    }
+    if (beatRenderer && beatCamera) {
+      beatRenderer.setPixelRatio(dpr);
+      beatRenderer.setSize(w, h, false);
+      updateBeatCameraFrustum(w, h);
+    }
+    if (depthPct > 0) wake(14);
   }, { passive: true });
 
+  const onScrollSync = () => { if (depthPct > 0 && !isSuppressed()) wake(14); };
+  window.addEventListener('scroll', onScrollSync, { passive: true });
+  document.querySelector('.main-container')?.addEventListener('scroll', onScrollSync, { passive: true });
+
+  // Track pointer hover & press on real .beat-square elements for tactile 3D lift & depress!
+  document.addEventListener('pointerover', (e) => {
+    if (depthPct <= 0) return;
+    const k = resolveBeatKeyFromTarget(e.target);
+    if (k !== hoveredKey) { hoveredKey = k; wake(18); }
+  }, true);
+  document.addEventListener('pointerdown', (e) => {
+    if (depthPct <= 0) return;
+    const k = resolveBeatKeyFromTarget(e.target);
+    if (k) { pressedKey = k; wake(18); }
+  }, true);
+  ['pointerup', 'pointercancel'].forEach((ev) => {
+    document.addEventListener(ev, () => {
+      if (pressedKey) { pressedKey = null; wake(18); }
+    }, true);
+  });
+
+  // Optional passive gyroscope tilt on mobile devices
   window.addEventListener('deviceorientation', (e) => {
     if (depthPct <= 0 || tiltLocked || isSuppressed()) return;
     if (typeof e.gamma !== 'number' || typeof e.beta !== 'number') return;
@@ -1331,7 +1236,7 @@ function bindGlobalListeners() {
   document.addEventListener('themeapplied', (e) => {
     activeTheme = e.detail?.themeName || AppState.getCurrentTheme?.() || 'default';
     applyDepthCSS();
-    if (depthPct > 0 && !isSuppressed() && renderer) {
+    if (depthPct > 0 && !isSuppressed() && worldRenderer && beatRenderer) {
       buildThemeWorld(activeTheme);
       sync3DBeatBlocks(true);
       wake(24);
@@ -1344,24 +1249,27 @@ function bindGlobalListeners() {
     trigger3DBeatPulse(d.trackIndex, d.bar, d.beat);
   });
 
-  for (const ev of ['trackselectionchanged', 'barstructurechanged', 'historyapplied', 'appstatechange']) {
+  for (const ev of ['trackselectionchanged', 'barstructurechanged', 'historyapplied', 'appstatechange', 'editmodechanged']) {
     document.addEventListener(ev, () => schedule3DSequencerSync());
   }
   AppState.subscribeMusicalMutations?.(() => schedule3DSequencerSync());
 
-  // Observe track wrapper DOM mutations so ANY added track, bar, or beat syncs immediately!
+  // Observe track wrapper DOM mutations so ANY added track, bar, or beat spawns its 3D beats immediately!
   const tracksRoot = document.getElementById('all-tracks-wrapper');
   if (tracksRoot && typeof MutationObserver !== 'undefined') {
     const mo = new MutationObserver(() => schedule3DSequencerSync());
     mo.observe(tracksRoot, { childList: true, subtree: true });
   }
 
+  // Wake overlay cleanly whenever modals/theme-menu open or close so scissor/clear updates immediately
+  document.addEventListener('click', () => { if (depthPct > 0) wake(10); }, true);
+
   visualBus.subscribePointer(() => {
     gyroActive = false;
-    if (depthPct > 0 && !isSuppressed()) wake(18);
+    if (depthPct > 0 && !isSuppressed()) wake(20);
   });
   visualBus.subscribeBeat(() => {
-    if (depthPct > 0 && !isSuppressed()) wake(24);
+    if (depthPct > 0 && !isSuppressed()) wake(26);
   });
 }
 
@@ -1379,17 +1287,16 @@ export async function set3DDepth(nextPct, { persist = true } = {}) {
 
   updateUnifiedLightCSS(depthPct / 100);
   const mod = await ensureThree();
-  if (!mod || !ensureRenderer()) {
+  if (!mod || !ensureRenderers()) {
     applyDepthCSS();
     wake(16);
     return depthPct;
   }
 
-  applyDepthCSS();
-  requestAnimationFrame(() => resizeRenderer());
   buildThemeWorld(activeTheme);
   sync3DBeatBlocks(true);
-  wake(30);
+  applyDepthCSS();
+  wake(28);
   return depthPct;
 }
 
@@ -1519,11 +1426,10 @@ if (typeof window !== 'undefined') {
     get3DDepth,
     sync3DBeatBlocks,
     getStats: () => ({
-      tracks: trackScanners.size,
-      beats: beatLookup.size,
-      hitMeshes: beatHitMeshes.length,
-      cameraPreset: activeCamPreset,
-      expanded: expandedStage,
+      tracks: new Set([...beatRegistry.values()].map((v) => v.trackIndex)).size,
+      bars: scannerPool.size,
+      beats: beatRegistry.size,
+      flair: getLightingProfile(activeTheme).flair,
     }),
   };
 }
