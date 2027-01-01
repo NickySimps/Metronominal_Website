@@ -42,13 +42,13 @@ const PRESETS = [
 
 // Theme IDs mapped directly to GPU shader uniforms + 3D beat shape/lighting/flair profiles
 const THEME_PROFILES = {
-  default:      { id: 0,  shape: 0, style: 0, flair: 0, key: [1.00, 0.95, 0.80], fill: [0.13, 0.77, 0.37], rim: [0.96, 0.62, 0.04], skyTop: [0.76, 0.95, 0.82], skyBot: [0.92, 0.99, 0.93], floor: [0.46, 0.34, 0.21], grid: [0.10, 0.62, 0.26], spec: 0.48, rough: 28 },
+  default:      { id: 0,  shape: 0, style: 0, flair: 0, key: [1.00, 0.94, 0.78], fill: [0.22, 0.72, 0.34], rim: [0.96, 0.68, 0.18], skyTop: [0.94, 0.84, 0.68], skyBot: [0.98, 0.91, 0.76], floor: [0.64, 0.48, 0.30], grid: [0.16, 0.56, 0.24], spec: 0.52, rough: 32 },
   synthwave:    { id: 1,  shape: 0, style: 1, flair: 1, key: [1.00, 0.38, 0.90], fill: [0.00, 0.96, 1.00], rim: [1.00, 0.16, 0.83], skyTop: [0.04, 0.01, 0.12], skyBot: [0.18, 0.03, 0.32], floor: [0.05, 0.01, 0.14], grid: [0.00, 0.96, 1.00], spec: 0.95, rough: 64 },
   evangelion01: { id: 2,  shape: 1, style: 1, flair: 2, key: [1.00, 0.64, 0.20], fill: [0.55, 1.00, 0.18], rim: [1.00, 0.48, 0.04], skyTop: [0.20, 0.06, 0.42], skyBot: [0.38, 0.13, 0.64], floor: [0.24, 0.08, 0.48], grid: [1.00, 0.54, 0.12], spec: 0.88, rough: 48 },
   spiderMan:    { id: 3,  shape: 0, style: 4, flair: 3, key: [1.00, 0.88, 0.64], fill: [0.16, 0.48, 1.00], rim: [0.92, 0.12, 0.18], skyTop: [0.03, 0.08, 0.20], skyBot: [0.09, 0.20, 0.42], floor: [0.04, 0.10, 0.22], grid: [0.40, 0.72, 1.00], spec: 1.00, rough: 80 },
   nierAutomata: { id: 4,  shape: 0, style: 0, flair: 0, key: [1.00, 0.97, 0.90], fill: [0.78, 0.72, 0.54], rim: [0.85, 0.70, 0.32], skyTop: [0.79, 0.76, 0.68], skyBot: [0.88, 0.86, 0.78], floor: [0.72, 0.69, 0.60], grid: [0.34, 0.32, 0.27], spec: 0.44, rough: 26 },
-  iceCream:     { id: 5,  shape: 0, style: 2, flair: 4, key: [1.00, 0.94, 0.84], fill: [1.00, 0.58, 0.78], rim: [0.48, 0.92, 0.82], skyTop: [0.98, 0.89, 0.80], skyBot: [0.96, 0.85, 0.74], floor: [0.88, 0.72, 0.50], grid: [0.68, 0.44, 0.20], spec: 0.42, rough: 22 },
-  helloKitty:   { id: 6,  shape: 2, style: 4, flair: 4, key: [1.00, 0.96, 0.98], fill: [1.00, 0.42, 0.66], rim: [0.45, 0.78, 1.00], skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], spec: 0.86, rough: 56 },
+  iceCream:     { id: 5,  shape: 0, style: 2, flair: 4, key: [1.00, 0.97, 0.90], fill: [1.00, 0.54, 0.76], rim: [0.48, 0.92, 0.88], skyTop: [0.98, 0.89, 0.80], skyBot: [0.96, 0.85, 0.74], floor: [0.88, 0.72, 0.50], grid: [0.68, 0.44, 0.20], spec: 1.18, rough: 78 },
+  helloKitty:   { id: 6,  shape: 2, style: 4, flair: 4, key: [1.00, 0.95, 0.98], fill: [1.00, 0.44, 0.68], rim: [1.00, 0.88, 0.94], skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], spec: 0.24, rough: 14 },
   beach:        { id: 7,  shape: 0, style: 0, flair: 0, key: [1.00, 0.84, 0.50], fill: [0.06, 0.76, 0.86], rim: [1.00, 0.52, 0.32], skyTop: [0.56, 0.85, 0.98], skyBot: [0.99, 0.88, 0.66], floor: [0.05, 0.58, 0.74], grid: [0.45, 0.92, 0.98], spec: 0.92, rough: 68 },
   dark:         { id: 8,  shape: 0, style: 1, flair: 4, key: [0.86, 0.94, 1.00], fill: [0.36, 0.66, 1.00], rim: [0.99, 0.88, 0.28], skyTop: [0.02, 0.04, 0.09], skyBot: [0.05, 0.09, 0.20], floor: [0.03, 0.05, 0.11], grid: [0.48, 0.76, 1.00], spec: 0.88, rough: 64 },
   gundam:       { id: 9,  shape: 0, style: 1, flair: 1, key: [1.00, 1.00, 1.00], fill: [0.00, 0.40, 0.82], rim: [0.92, 0.10, 0.15], skyTop: [0.82, 0.86, 0.91], skyBot: [0.92, 0.94, 0.97], floor: [0.76, 0.80, 0.85], grid: [0.00, 0.36, 0.72], spec: 0.88, rough: 54 },
@@ -170,7 +170,7 @@ void main() {
     // PISTACHIO: True 5-Layer GPU Parallax Forest + Sunlit God-Rays + Swaying Boughs!
     vec2 sunPos = vec2(0.22 - camShift.x * 0.18, 0.34 - camShift.y * 0.15);
     float sr = length(p - sunPos);
-    col = mix(vec3(0.94, 0.99, 0.88), vec3(0.68, 0.92, 0.78), clamp(p.y + 0.45, 0.0, 1.0));
+    col = mix(vec3(0.98, 0.90, 0.75), vec3(0.86, 0.74, 0.54), clamp(p.y + 0.45, 0.0, 1.0));
     col += vec3(1.0, 0.97, 0.72) * (smoothstep(0.13, 0.07, sr) * 0.90 + exp(-sr * 3.4) * 0.50);
     float rayA = (p.x - sunPos.x) * 7.5 - (p.y - sunPos.y) * 3.6;
     float godRays = pow(0.5 + 0.5 * sin(rayA * 2.2 + sin(rayA * 0.85)), 3.0) * smoothstep(1.25, 0.0, sr);
@@ -850,6 +850,7 @@ uniform vec3 uKeyCol;
 uniform vec3 uFillCol;
 uniform vec3 uRimCol;
 uniform vec3 uLightPos;
+uniform vec2 uCamTilt;
 uniform float uStyle;
 uniform float uDepth;
 uniform float uTime;
@@ -903,46 +904,75 @@ void main() {
   // SPECIALIZED PER-THEME BEAT MATERIAL SHADER (0 DEAD BRANCHES!)
   // ========================================================================
 #if THEME_ID == 7
+    // BEACH: Partially-filled Clear Glass Tanks with Live Tilt-Reactive Sloshing Ocean Water!
+    float yFill = clamp(vLocalPos.y + 0.5, 0.0, 1.0);
+    float baseFill = vRest > 0.5 ? 0.17 : (vGhost > 0.5 ? 0.40 : (vAccent > 0.5 ? 0.79 : 0.60));
+    float tiltSlope = clamp(uCamTilt.x / 145.0, -1.0, 1.0) * 0.28;
+    float sloshAmp = 0.042 + abs(tiltSlope) * 0.16 + vPulse * 0.13 + uAudio * 0.035;
+    float slosh = sin(uTime * 3.1 + vLocalPos.x * 5.6 + vLocalPos.z * 3.2) * sloshAmp
+                + cos(uTime * 4.8 - vLocalPos.x * 8.4 + vLocalPos.z * 2.1) * (0.018 + vPulse * 0.065);
+    float surfY = clamp(baseFill - vLocalPos.x * tiltSlope + slosh, 0.07, 0.93);
+
+    float waterMask = smoothstep(surfY + 0.030, surfY - 0.018, yFill);
+    float meniscus = exp(-pow((yFill - surfY) / 0.032, 2.0));
+    float foamLine = exp(-pow((yFill - surfY) / 0.018, 2.0)) * (0.68 + 0.32 * sin(vLocalPos.x * 26.0 + uTime * 5.0) + vPulse * 0.45);
+    float glassBase = smoothstep(0.085, 0.0, yFill);
+
+    vec2 eDist = abs(vUv - 0.5);
+    float edgeMask = smoothstep(0.36, 0.495, max(eDist.x, eDist.y));
+    float bevelRim = 1.0 - smoothstep(0.84, 0.98, abs(N.z));
+
+    // Perturbed water normal below waterline vs crisp flat glass pane above
     float eps = 0.018;
     float h0 = waterHeight(vUv, uTime, vPulse);
     float hx = waterHeight(vUv + vec2(eps, 0.0), uTime, vPulse);
     float hy = waterHeight(vUv + vec2(0.0, eps), uTime, vPulse);
-    vec3 wN = normalize(N + vec3((h0 - hx) * 1.45, (h0 - hy) * 1.45, 0.0));
+    vec3 wN = normalize(N + vec3((h0 - hx) * 1.35, (h0 - hy) * 1.35, 0.0) * waterMask);
 
-    float ndv = max(dot(wN, V), 0.0);
-    float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 3.0);
+    float ndv = max(dot(N, V), 0.0);
+    float glassFresnel = 0.08 + 0.92 * pow(1.0 - ndv, 2.8);
 
+    // Underwater volume: turquoise-to-deep-cerulean depth + animated caustics + rising bubbles
     vec3 refr = refract(-V, wN, 0.75);
-    vec2 refrUv = vUv + refr.xy * 0.36;
+    vec2 refrUv = vUv + refr.xy * 0.32;
     float caust = causticWeb(refrUv, uTime);
+    float depthT = clamp((surfY - yFill) / max(0.15, surfY), 0.0, 1.0);
+    vec3 shallowAqua = vec3(0.34, 0.96, 0.98);
+    vec3 deepCerulean = vAccent > 0.5 ? vec3(0.02, 0.50, 0.80) : vec3(0.05, 0.64, 0.84);
+    vec3 waterBody = mix(shallowAqua, deepCerulean, depthT * 0.84);
+    waterBody += vec3(0.68, 0.99, 1.0) * caust * (0.58 + vPulse * 0.48);
 
-    vec2 eDist = abs(vUv - 0.5);
-    float edgeMask = smoothstep(0.32, 0.495, max(eDist.x, eDist.y));
-    float centerDepth = 1.0 - edgeMask;
-    vec3 shallowAqua = vec3(0.38, 0.95, 0.98);
-    vec3 deepCerulean = vAccent > 0.5 ? vec3(0.02, 0.56, 0.82) : vec3(0.05, 0.68, 0.84);
-    vec3 waterBody = mix(shallowAqua, deepCerulean, clamp(centerDepth * 0.82, 0.0, 1.0));
-
-    waterBody += vec3(0.62, 0.98, 1.0) * caust * (0.58 + vPulse * 0.45);
-    vec2 bubUv = vec2(vUv.x * 11.0, vUv.y * 8.0 - uTime * 0.65);
+    // Rising sparkling micro-bubbles strictly inside the water volume
+    vec2 bubUv = vec2(vUv.x * 11.0, vUv.y * 8.0 - uTime * (0.75 + vPulse * 0.8));
     float bRnd = bHash(floor(bubUv));
-    float bubble = step(0.84, bRnd) * smoothstep(0.22, 0.06, length(fract(bubUv) - 0.5));
-    waterBody += vec3(0.92, 0.99, 1.0) * bubble * 0.55;
+    float bubble = step(0.83 - vPulse * 0.08, bRnd) * smoothstep(0.22, 0.05, length(fract(bubUv) - 0.5)) * waterMask;
+    waterBody += vec3(0.95, 1.0, 1.0) * bubble * 0.65;
 
-    vec3 skyRefl = mix(vec3(0.54, 0.88, 1.0), vec3(1.0, 0.93, 0.74), clamp(wN.y * 0.5 + 0.5, 0.0, 1.0));
+    // Hollow clear glass air space above waterline + diagonal glass window glint
+    float diagGlint = exp(-pow(((vUv.x * 0.75 - vUv.y * 0.55) + 0.16) / 0.09, 2.0)) * 0.42
+                    + exp(-pow(((vUv.x * 0.75 - vUv.y * 0.55) - 0.04) / 0.035, 2.0)) * 0.28;
+    vec3 skyRefl = mix(vec3(0.72, 0.92, 1.0), vec3(1.0, 0.96, 0.86), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
     vec3 H1 = normalize(L1 + V);
     vec3 H2 = normalize(L2 + V);
-    float sunGlint = pow(max(dot(wN, H1), 0.0), 72.0) * 1.45 + pow(max(dot(wN, H2), 0.0), 40.0) * 0.55;
-    float crestFoam = smoothstep(0.46, 0.78, h0) * 0.55 + edgeMask * 0.55;
+    float glassSpec = pow(max(dot(N, H1), 0.0), 96.0) * 1.55 + pow(max(dot(N, H2), 0.0), 48.0) * 0.55;
+    float waterSpec = pow(max(dot(wN, H1), 0.0), 60.0) * 1.25 * waterMask;
 
-    vec3 lit = mix(waterBody, skyRefl, fresnel * 0.72)
-             + vec3(1.0, 0.97, 0.84) * sunGlint
-             + vec3(0.94, 0.99, 1.0) * crestFoam * 0.42
-             + shallowAqua * (vEmissive * 0.34 + uAudio * 0.10);
+    vec3 glassShell = mix(vec3(0.82, 0.96, 0.99), skyRefl, 0.55) * (glassFresnel * 0.78 + edgeMask * 0.58 + bevelRim * 0.48 + glassBase * 0.42)
+                    + vec3(1.0, 0.99, 0.94) * (glassSpec + diagGlint * (0.45 + 0.35 * (1.0 - waterMask)));
 
-    float activeAlpha = clamp(0.54 + fresnel * 0.38 + crestFoam * 0.28 + sunGlint * 0.40 + edgeMask * 0.24, 0.54, 0.98);
-    float alpha = vRest > 0.5 ? clamp(activeAlpha * 0.48, 0.26, 0.52) : (vGhost > 0.5 ? clamp(activeAlpha * 0.68, 0.38, 0.72) : activeAlpha);
-    if (vGhost > 0.5) lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.59, 0.11))), 0.32) * 0.78;
+    vec3 lit = mix(glassShell * 0.55, waterBody, waterMask)
+             + glassShell * 0.65
+             + vec3(0.86, 0.99, 1.0) * meniscus * 0.44
+             + vec3(0.98, 1.0, 1.0) * clamp(foamLine, 0.0, 1.2) * 0.62
+             + vec3(1.0, 0.98, 0.88) * waterSpec
+             + shallowAqua * (vEmissive * 0.28 + uAudio * 0.08) * (0.35 + 0.65 * waterMask);
+
+    // Upper air chamber stays genuinely transparent glass (~0.18-0.32), edges & liquid volume read solid & crisp!
+    float airAlpha = clamp(0.18 + glassFresnel * 0.42 + edgeMask * 0.44 + bevelRim * 0.36 + diagGlint * 0.30 + glassSpec * 0.35, 0.18, 0.88);
+    float liquidAlpha = clamp(0.68 + glassFresnel * 0.26 + edgeMask * 0.24 + clamp(foamLine, 0.0, 1.0) * 0.30 + glassBase * 0.24, 0.68, 0.98);
+    float activeAlpha = mix(airAlpha, liquidAlpha, waterMask);
+    float alpha = vGhost > 0.5 ? clamp(activeAlpha * 0.82, 0.22, 0.84) : activeAlpha;
+    if (vGhost > 0.5) lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.59, 0.11))), 0.28) * 0.82;
     fragColor = vec4(lit * alpha, alpha);
     return;
 
@@ -1010,71 +1040,170 @@ void main() {
   float opticalBoost = 0.0;
 
 #if THEME_ID == 0
-    float ring = sin(vUv.x * 18.0 + sin(vUv.y * 10.0) * 1.5 + vLocalPos.z * 12.0) * 0.5 + 0.5;
-    float fiber = bHash(vec2(floor(vUv.x * 64.0), floor(vUv.y * 10.0)));
-    base = mix(base * 0.74, base * 1.12, ring * 0.78 + fiber * 0.22);
+    // PISTACHIO: Carved Warm Timber Woodblock / Marimba Percussion Tile with End-Grain Bevels & Inlaid Pip
+    float ring = sin(vUv.x * 20.0 + sin(vUv.y * 9.0) * 1.8 + vLocalPos.z * 14.0) * 0.5 + 0.5;
+    float fiber = bNoise(vec2(vUv.x * 68.0, vUv.y * 11.0));
+    vec3 warmWood = mix(vec3(0.76, 0.58, 0.36), vec3(0.95, 0.82, 0.60), ring * 0.68 + fiber * 0.32);
+    vec3 endGrain = vec3(0.48, 0.33, 0.18) * (0.86 + 0.24 * fiber);
+    float sideMask = 1.0 - smoothstep(0.75, 0.96, abs(N.z));
+    base = mix(mix(warmWood, base, vAccent > 0.5 ? 0.55 : 0.42), endGrain, sideMask * 0.68);
+    // Recessed brass/pistachio percussion resonance pip at center
+    float pipDist = length(vUv - 0.5);
+    float pip = smoothstep(0.11, 0.075, pipDist) * (1.0 - vRest);
+    base = mix(base, vAccent > 0.5 ? vec3(0.96, 0.78, 0.28) : vec3(0.08, 0.74, 0.28), pip * 0.72);
+    specMul = 1.15;
 
 #elif THEME_ID == 1
+    // SYNTHWAVE: Smoked-Acrylic Translucent Synth Key with Neon Edge Lightpipes & Internal CRT Scanlines
     vec3 refr = refract(-V, N, 0.68);
-    float refl = smoothstep(0.42, 0.58, vUv.y + refr.y * 0.45 + N.y * 0.30);
-    base = mix(base, mix(vec3(1.0, 0.18, 0.72), vec3(0.0, 0.96, 1.0), refl), 0.34);
-    float scan = smoothstep(0.22, 0.04, abs(fract((vUv.y + refr.y * 0.2) * 8.0) - 0.5));
-    base += vec3(0.0, 0.92, 1.0) * scan * 0.16;
-    opticalBoost = scan * 0.14;
-    specMul = 1.45;
+    float refl = smoothstep(0.38, 0.62, vUv.y + refr.y * 0.48 + N.y * 0.30);
+    base = mix(base * 0.72, mix(vec3(1.0, 0.14, 0.72), vec3(0.0, 0.96, 1.0), refl), 0.42);
+    float scan = smoothstep(0.22, 0.04, abs(fract((vUv.y + refr.y * 0.22) * 9.0) - 0.5));
+    vec2 lp = abs(vUv - 0.5);
+    float lightpipe = smoothstep(0.36, 0.42, max(lp.x, lp.y)) * (1.0 - smoothstep(0.43, 0.47, max(lp.x, lp.y)));
+    base += vec3(0.0, 0.94, 1.0) * scan * 0.20 + mix(vec3(0.0, 0.98, 1.0), vec3(1.0, 0.18, 0.82), vAccent) * lightpipe * (0.65 + vPulse * 0.6);
+    opticalBoost = scan * 0.16 + lightpipe * 0.32;
+    specMul = 1.55;
 
 #elif THEME_ID == 2
+    // ROBOT (EVA-01): Translucent NERV Entry-Plug / AT-Field Containment Cell with LCL Amber Fluid & Synch Trace
     vec3 refr = refract(-V, N, 0.65);
     vec2 rp = (vUv - 0.5 + refr.xy * 0.28) * 2.0;
-    float ang = atan(rp.y, rp.x) + uTime * 0.35;
+    float ang = atan(rp.y, rp.x) + uTime * 0.38;
     float oct = cos(floor(0.5 + ang / 0.785398) * 0.785398 - ang) * length(rp);
-    float atRings = smoothstep(0.08, 0.0, abs(fract(oct * 3.8 - uTime * 0.4) - 0.5) - 0.06);
+    float atRings = smoothstep(0.08, 0.0, abs(fract(oct * 3.8 - uTime * 0.45) - 0.5) - 0.06);
     vec2 g = abs(fract(vUv * 3.0) - 0.5);
     float seam = smoothstep(0.44, 0.49, max(g.x, g.y));
-    base = mix(base, vec3(0.42, 0.14, 0.76), 0.26);
-    base += vec3(1.0, 0.58, 0.12) * atRings * (0.48 + vPulse * 0.5);
-    base = mix(base, vec3(0.55, 1.0, 0.18), seam * (vAccent > 0.5 ? 0.65 : 0.28));
-    opticalBoost = atRings * 0.26 + seam * 0.18;
-    specMul = 1.40;
+    float synchWave = exp(-pow((vUv.y - 0.5 - sin(vUv.x * 16.0 - uTime * 8.0) * (0.06 + vPulse * 0.14)) / 0.032, 2.0));
+    base = mix(base, vec3(0.95, 0.48, 0.08), 0.36);
+    base += vec3(1.0, 0.62, 0.14) * atRings * (0.52 + vPulse * 0.55);
+    base += vec3(0.52, 1.0, 0.18) * (seam * (vAccent > 0.5 ? 0.62 : 0.28) + synchWave * (0.22 + vPulse * 0.75));
+    opticalBoost = atRings * 0.28 + seam * 0.18 + synchWave * 0.22;
+    specMul = 1.45;
 
 #elif THEME_ID == 3
-    vec2 h = fract(vUv * vec2(12.0, 8.0)) - 0.5;
+    // SPIDER: Opaque Raised Spider-Suit Textured Tile with Glossy Black 3D Webbing Ridges & Metallic Bevels
+    vec2 wp = (vUv - 0.5) * 2.0;
+    float wr = length(wp);
+    float wang = atan(wp.y, wp.x);
+    float spoke = smoothstep(0.075, 0.015, abs(fract(wang * 1.2732 + 0.25) - 0.5) * max(0.35, wr));
+    float ringWeb = smoothstep(0.055, 0.012, abs(fract(wr * 3.2) - 0.5));
+    float webLine = clamp(max(spoke, ringWeb), 0.0, 1.0);
+    vec2 h = fract(vUv * vec2(14.0, 10.0)) - 0.5;
     float weave = smoothstep(0.36, 0.12, length(h));
-    base *= (0.88 + 0.16 * weave);
-    specMul = 1.25;
+    base *= (0.86 + 0.18 * weave);
+    base = mix(base, vec3(0.07, 0.08, 0.12), webLine * 0.76);
+    specMul = 1.28 + webLine * 0.65;
 
 #elif THEME_ID == 4
-    float groove = smoothstep(0.025, 0.0, abs(vUv.y - 0.72)) + smoothstep(0.02, 0.0, abs(vUv.x - 0.18));
-    base = mix(base, vec3(0.24, 0.22, 0.18), clamp(groove, 0.0, 1.0) * 0.58);
+    // AUTOMATA: YoRHa Plug-in Chip Installation Matrix!
+    // Rest = empty recessed dark motherboard socket; Active = matte beige memory cartridge with PCB pins & ♦ cost pips!
+    vec2 fUv = vUv;
+    float bezel = smoothstep(0.44, 0.485, max(abs(fUv.x - 0.5), abs(fUv.y - 0.5)));
+    if (vRest > 0.5) {
+      vec3 slotBg = vec3(0.20, 0.19, 0.16);
+      float slotCross = smoothstep(0.018, 0.0, abs(fUv.x - 0.5)) * step(abs(fUv.y - 0.5), 0.16)
+                      + smoothstep(0.018, 0.0, abs(fUv.y - 0.5)) * step(abs(fUv.x - 0.5), 0.16);
+      float slotInner = smoothstep(0.36, 0.40, max(abs(fUv.x - 0.5), abs(fUv.y - 0.5))) * (1.0 - bezel);
+      base = mix(slotBg, vec3(0.36, 0.34, 0.28), clamp(slotCross * 0.45 + slotInner * 0.55, 0.0, 1.0));
+      base = mix(base, vec3(0.12, 0.11, 0.09), bezel * 0.85);
+    } else {
+      float brush = (bNoise(vec2(fUv.x * 8.0, fUv.y * 64.0)) - 0.5) * 0.05;
+      vec3 chipBody = mix(vec3(0.84, 0.81, 0.71), vec3(0.76, 0.73, 0.62), fUv.y * 0.45) + brush;
+      // Left-edge segmented gold/olive PCB connector pins
+      float pinZone = step(fUv.x, 0.14) * step(0.10, fUv.y) * step(fUv.y, 0.90);
+      float pinTooth = step(0.35, fract(fUv.y * 6.0));
+      vec3 pinCol = mix(vec3(0.32, 0.30, 0.25), vec3(0.74, 0.64, 0.36), pinTooth);
+      base = mix(chipBody, pinCol, pinZone * 0.88);
+      // Recessed memory circuit header stripe
+      float headerBar = step(0.17, fUv.x) * step(fUv.x, 0.92) * smoothstep(0.025, 0.0, abs(fUv.y - 0.74));
+      base = mix(base, vec3(0.28, 0.26, 0.22), headerBar * 0.65);
+      // Top-right diamond memory-cost pip ♦ (double diamond on Accents!)
+      vec2 d1 = (fUv - vec2(0.82, 0.84)) * vec2(1.0, 1.0);
+      float dia1 = smoothstep(0.068, 0.048, abs(d1.x) + abs(d1.y));
+      vec2 d2 = (fUv - vec2(0.68, 0.84)) * vec2(1.0, 1.0);
+      float dia2 = smoothstep(0.068, 0.048, abs(d2.x) + abs(d2.y)) * vAccent;
+      vec3 pipCol = vAccent > 0.5 ? vec3(0.76, 0.26, 0.20) : vec3(0.27, 0.25, 0.21);
+      base = mix(base, pipCol, clamp(dia1 + dia2, 0.0, 1.0));
+      // Bottom equipped LED indicator bar + diagnostic bus-scanline flash on beat hit!
+      float ledBar = step(0.20, fUv.x) * step(fUv.x, 0.88) * step(0.10, fUv.y) * step(fUv.y, 0.19);
+      vec3 ledCol = vAccent > 0.5 ? vec3(0.86, 0.28, 0.20) : vec3(0.36, 0.34, 0.28);
+      base = mix(base, ledCol * (1.0 + vPulse * 0.9), ledBar);
+      float busScan = exp(-pow((fUv.x - fract(uTime * 1.6)) / 0.07, 2.0)) * vPulse;
+      base += vec3(0.96, 0.84, 0.56) * busScan * 0.45;
+      base = mix(base, vec3(0.24, 0.22, 0.19), bezel * 0.88);
+    }
+    specMul = 0.72;
 
 #elif THEME_ID == 5
-    if (vRest < 0.5) {
-      float ay = abs(vLocalPos.y);
-      if (ay > 0.24) {
-        float dimple = sin(vLocalPos.x * 28.0) * sin(vLocalPos.z * 28.0) * 0.08;
-        base = vec3(0.28, 0.14, 0.07) + dimple;
-      } else {
-        base = mix(vBaseCol, vec3(1.0, 0.96, 0.92), 0.22);
-        vec2 spCell = floor(vUv * vec2(18.0, 6.0));
-        float spRnd = bHash(spCell);
-        if (spRnd > 0.84) {
-          vec2 sf = fract(vUv * vec2(18.0, 6.0)) - 0.5;
-          if (length(sf) < 0.22) {
-            base = 0.55 + 0.45 * cos(spRnd * 18.0 + vec3(0.0, 2.1, 4.2));
-          }
-        }
+    // ICE CREAM: Ultra-Glossy Melting Dipped Ice-Cream Glaze Dripping Over Waffle/Wafer + Candy Sprinkles!
+    float dripCurve = 0.52
+      + 0.16 * sin(vUv.x * 16.0 + 0.5)
+      + 0.09 * sin(vUv.x * 29.0 - 1.3)
+      + 0.05 * cos(vUv.x * 46.0 + 0.4);
+    float glazeMask = smoothstep(dripCurve - 0.035, dripCurve + 0.025, vUv.y);
+    float dripShadow = smoothstep(dripCurve - 0.095, dripCurve - 0.02, vUv.y) * (1.0 - glazeMask);
+    // Waffle / chocolate-sandwich wafer base underneath the melted drips
+    vec2 wf = abs(fract(vec2(vUv.x + vUv.y, vUv.x - vUv.y) * 5.5) - 0.5);
+    float wfGrid = smoothstep(0.14, 0.04, min(wf.x, wf.y));
+    vec3 waferCol = vRest > 0.5
+      ? mix(vec3(0.36, 0.22, 0.13), vec3(0.24, 0.13, 0.07), wfGrid)
+      : mix(vec3(0.86, 0.68, 0.42), vec3(0.62, 0.40, 0.18), wfGrid * 0.65);
+    waferCol *= (1.0 - dripShadow * 0.36);
+    // Lush glossy melted ice-cream scoop glaze on top + bright candy sprinkles
+    vec3 glazeCol = mix(vBaseCol, vec3(1.0, 0.96, 0.98), 0.16);
+    vec2 spCell = floor(vUv * vec2(14.0, 8.0));
+    float spRnd = bHash(spCell);
+    if (spRnd > 0.78 && glazeMask > 0.5) {
+      vec2 sf = fract(vUv * vec2(14.0, 8.0)) - 0.5;
+      float sAng = spRnd * 6.283;
+      vec2 rsf = vec2(sf.x * cos(sAng) - sf.y * sin(sAng), sf.x * sin(sAng) + sf.y * cos(sAng));
+      if (abs(rsf.x) < 0.26 && abs(rsf.y) < 0.09) {
+        glazeCol = 0.56 + 0.44 * cos(spRnd * 22.0 + vec3(0.0, 2.09, 4.18));
       }
     }
+    // Wet liquid sheen ribbon right along the top curve & bottom tip of each drip
+    float wetArc = exp(-pow((vUv.y - 0.84) / 0.075, 2.0)) * smoothstep(0.46, 0.10, abs(vUv.x - 0.5)) * glazeMask;
+    float dripBeadSheen = exp(-pow((vUv.y - (dripCurve + 0.04)) / 0.032, 2.0)) * glazeMask * 0.55;
+    base = mix(waferCol, glazeCol, glazeMask);
+    base += vec3(1.0, 0.99, 1.0) * (wetArc * 0.42 + dripBeadSheen * 0.30);
+    specMul = mix(0.45, 2.45, glazeMask);
+    matRough = mix(18.0, 96.0, glazeMask);
 
 #elif THEME_ID == 6
-    vec2 q = abs(fract(vec2(vUv.x + vUv.y, vUv.x - vUv.y) * 3.0) - 0.5);
-    float stitch = smoothstep(0.42, 0.49, max(q.x, q.y));
-    base = mix(base, vec3(1.0, 0.94, 0.98), (1.0 - stitch) * 0.14);
-    base = mix(base, vec3(0.92, 0.34, 0.62), stitch * 0.28);
+    // HELLO KITTY: Plush Furry 3D Buttons! (Soft convex pillow dome + micro-fur pile + velvety fuzz rim + 4 stitched buttonholes)
+    vec2 bp = vUv - 0.5;
+    float br = length(bp);
+    // Soft puffy button dome normal perturbation for plush rounded volume
+    N = normalize(N + vec3(bp.x, bp.y, 0.0) * 0.72 * smoothstep(0.52, 0.08, br));
+    // Multi-directional micro-fur fiber texture
+    float fur1 = bNoise(vUv * vec2(54.0, 16.0) + vec2(0.0, sin(vUv.x * 18.0) * 1.4));
+    float fur2 = bNoise(vUv * vec2(18.0, 56.0) + vec2(cos(vUv.y * 18.0) * 1.4, 0.0));
+    float furGrain = (fur1 * 0.55 + fur2 * 0.45) - 0.5;
+    vec3 plushCol = mix(base, vec3(1.0, 0.86, 0.93), 0.24) * (1.0 + furGrain * 0.22);
+    // Velvety grazing-angle "peach fuzz" sheen halo (classic plush fabric rim scatter!)
+    float fuzzRim = pow(1.0 - max(dot(N, V), 0.0), 2.1);
+    plushCol = mix(plushCol, vec3(1.0, 0.95, 0.98), fuzzRim * 0.58);
+    // Soft stitched outer button ridge ring
+    float rimGroove = exp(-pow((br - 0.36) / 0.032, 2.0));
+    plushCol = mix(plushCol, vec3(0.86, 0.32, 0.58), rimGroove * 0.34);
+    // 4 stitched buttonhole dimples + criss-cross thread stitch in the center!
+    vec2 bh = abs(bp) - vec2(0.095, 0.095);
+    float hole = smoothstep(0.044, 0.022, length(bh));
+    float threadX = smoothstep(0.018, 0.005, abs(bp.x - bp.y)) * step(br, 0.135);
+    float threadY = smoothstep(0.018, 0.005, abs(bp.x + bp.y)) * step(br, 0.135);
+    float stitchCross = clamp(threadX + threadY, 0.0, 1.0);
+    plushCol = mix(plushCol, vec3(0.68, 0.18, 0.42), hole * 0.72);
+    plushCol = mix(plushCol, vAccent > 0.5 ? vec3(1.0, 0.22, 0.46) : vec3(1.0, 0.97, 0.99), stitchCross * 0.88);
+    base = plushCol;
+    specMul = 0.22;
+    matRough = 12.0;
 
 #elif THEME_ID == 8
+    // DARK: Deep-Space Obsidian Glass Lenses with Tilt-Parallax Star-Clusters & Swirling Nebula Wisps
     vec3 refr = refract(-V, N, 0.66);
-    vec2 starUv = vUv + refr.xy * 0.42;
+    vec2 tiltShift = clamp(uCamTilt / 145.0, -1.0, 1.0) * 0.18;
+    vec2 starUv = vUv + refr.xy * 0.42 + tiltShift;
     base = max(base, vec3(0.07, 0.13, 0.28));
     float neb = bNoise(starUv * 5.5 + vec2(uTime * 0.12, -uTime * 0.08));
     base = mix(base, vec3(0.20, 0.36, 0.78), neb * 0.46);
@@ -1090,10 +1219,15 @@ void main() {
     specMul = 1.55;
 
 #elif THEME_ID == 9
+    // GUNDAM: Opaque Weathered Mobile-Suit Armor Plate with Panel Seams, Hex Bolts, Hazard Ticks & Edge Paint Wear
     float panel = smoothstep(0.022, 0.0, abs(vUv.x - 0.22)) + smoothstep(0.022, 0.0, abs(vUv.y - 0.78));
     vec2 corner = min(abs(vUv - 0.12), abs(vUv - 0.88));
     float bolt = smoothstep(0.045, 0.02, length(corner));
+    float edgeWear = smoothstep(0.38, 0.49, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5))) * step(0.56, bNoise(vUv * 26.0));
+    float hazBand = step(vUv.y, 0.14) * step(0.24, vUv.x) * step(vUv.x, 0.86) * step(0.5, fract((vUv.x + vUv.y) * 14.0));
     base = mix(base, vec3(0.18, 0.24, 0.32), clamp(panel * 0.58 + bolt * 0.48, 0.0, 0.88));
+    base = mix(base, vec3(0.95, 0.76, 0.12), hazBand * (vAccent > 0.5 ? 0.72 : 0.24));
+    base = mix(base, vec3(0.58, 0.62, 0.68), edgeWear * 0.45);
 
 #elif THEME_ID == 10
     vec3 refr = refract(-V, N, 0.66);
@@ -1118,8 +1252,23 @@ void main() {
     specMul = 1.25;
 
 #elif THEME_ID == 13
+    // COLORBLIND: Matte Architectural Drafting Block with Redundant Embossed Geometric Beat-State Symbols!
     float dLine = smoothstep(0.06, 0.0, abs(fract((vUv.x + vUv.y) * 6.0) - 0.5));
-    base = mix(base, base * 1.14, dLine * 0.35);
+    base = mix(base, base * 1.12, dLine * 0.28);
+    vec2 cp = vUv - 0.5;
+    float sym = 0.0;
+    if (vRest > 0.5) {
+      // Hollow recessed outline square for Rest
+      float box = max(abs(cp.x), abs(cp.y));
+      sym = smoothstep(0.18, 0.15, box) * smoothstep(0.10, 0.13, box);
+    } else if (vAccent > 0.5) {
+      // Bold embossed diamond for Accent
+      sym = smoothstep(0.22, 0.18, abs(cp.x) + abs(cp.y));
+    } else {
+      // Crisp embossed circle dot for normal beats
+      sym = smoothstep(0.15, 0.12, length(cp));
+    }
+    base = mix(base, vRest > 0.5 ? vec3(0.15, 0.18, 0.24) : vec3(0.98, 0.99, 1.0), sym * 0.65);
 
 #elif THEME_ID == 16
     vec3 refr = refract(-V, N, 0.74);
@@ -1138,8 +1287,11 @@ void main() {
     specMul = 1.45;
 
 #elif THEME_ID == 17
-    float weave = (sin(vUv.x * 38.0) * sin(vUv.y * 38.0)) * 0.06;
-    base *= (1.0 + weave);
+    // RANDOM: Tactile Impasto Oil-Canvas Relief Block
+    float stroke1 = bNoise(vec2(vUv.x * 26.0, vUv.y * 6.0));
+    float stroke2 = bNoise(vec2(vUv.x * 8.0, vUv.y * 28.0));
+    float weave = (sin(vUv.x * 38.0) * sin(vUv.y * 38.0)) * 0.05;
+    base *= (0.90 + 0.18 * stroke1 + 0.08 * stroke2 + weave);
 #endif
 
   float diff1 = max(dot(N, L1), 0.0);

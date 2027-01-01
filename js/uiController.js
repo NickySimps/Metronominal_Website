@@ -15,7 +15,7 @@ import MetronomeEngine from './metronomeEngine.js'; // For stopping engine on re
 import TempoController from './tempoController.js'; // For updating tempo display on reset
 import VolumeController from './volumeController.js';
 import UserInteraction from './userInteraction.js';
-import { enablePlayback, sendState, getDesiredHostPlaybackState } from './webrtc.js';
+import { enablePlayback, sendState, getDesiredHostPlaybackState, isSynchronizationJoined } from './webrtc.js';
 
 function isIOS() {
     return [
@@ -50,11 +50,12 @@ const UIController = {
 
     resetToDefaults: async () => { // Make resetToDefaults async
         // This API is also called by keyboard/preset controls, not just the disabled button.
-        if (!window.isHost) return false;
+        // Block connected non-host room guests, but ALWAYS allow solo, offline, or stale-room users to reset locally!
+        if (!window.isHost && isSynchronizationJoined()) return false;
         // 1. Stop Metronome if playing
         const previousTheme = AppState.getCurrentTheme();
 
-        if (getDesiredHostPlaybackState()) {
+        if (getDesiredHostPlaybackState() || AppState.isPlaying()) {
             await MetronomeEngine.togglePlay(); // This will stop the metronome and update its UI
         }
 
@@ -85,8 +86,10 @@ const UIController = {
         }
         BarControlsController.syncBarSettings(); // This handles the rest of the bar/beat UI updates
 
-        // Ensure all highlights are cleared
+        // Ensure all highlights and active beat-edit mode classes are cleared
         BarDisplayController.clearAllHighlights();
+        document.body.classList.remove('beat-edit-mode', 'rest-mode-active', 'accent-mode-active', 'slice-mode-active');
+        document.dispatchEvent(new CustomEvent('editmodechanged'));
 
         if (window.isHost) {
             sendState(AppState.getCurrentStateForPreset());
@@ -94,6 +97,8 @@ const UIController = {
 
         UIController.updateCurrentPresetDisplay();
         UIController.refreshUIFromState?.();
+        document.dispatchEvent(new CustomEvent('trackselectionchanged', { detail: { shouldScroll: false } }));
+        UIController.showTemporaryMessage('Reset to defaults', 'info');
         console.log("Metronome reset to defaults.");
         return true;
     },

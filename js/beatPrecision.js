@@ -509,7 +509,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     // run spatial Gaussian confidence estimation so ambiguous taps open the 1-tap magnified picker!
     if (!p.active && unchanged && enabled() && mode() === p.mode && p.mode !== 'normal' && inside) {
       const est = estimateBeatConfidence(p.bar, event.clientX, event.clientY, p.pointerType, p.contactWidth);
-      if (est && (p.landedOnSeam || !est.confident)) {
+      if (est && ((p.landedOnSeam && est.isSmall) || !est.confident)) {
         openConfidencePicker(p.bar, event.clientX, event.clientY, est);
         return;
       }

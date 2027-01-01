@@ -22,8 +22,8 @@ import { mount3DStageControls } from './theme3DStage.js';
 const themes = {
     default: { // Pistachio Theme (unlabeled)
         '--Main': '#00b430', // Pistachio Green',
-        '--Background': '#e3ffe8', // Light Green
-        '--Accent': '#ffe0b2', // Pale Orange/Peach
+        '--Background': '#f3d5a5', // Warm Natural Wood Tone (matches track title wood)
+        '--Accent': '#ffe0b2', // Warm Light Timber / Pale Peach Wood
         '--Highlight': '#a0faa0', // Light Green
         '--Alt1': '#4682b4', // Steel Blue
         '--Alt2': '#dc143c', // Crimson Red

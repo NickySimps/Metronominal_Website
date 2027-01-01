@@ -16,7 +16,7 @@ export const SURFACES = [
   { id: 'hiVis', label: 'Diamond Plate', home: 'Hi-Vis', tileSize: 256, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'synthwave', label: 'CRT Scanlines', home: 'Synthwave', tileSize: 256, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'gundam', label: 'Distressed Armor', home: 'Gundam', tileSize: 1024, cardSize: 256, btnSize: 256, mode: 'piece' },
-  { id: 'helloKitty', label: 'Puffy Quilt & Plaid', home: 'Hello Kitty', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'world' },
+  { id: 'helloKitty', label: 'Puffy Quilted Satin', home: 'Hello Kitty', tileSize: 512, cardSize: 160, btnSize: 96, mode: 'world' },
   { id: 'beach', label: 'Sand & Ocean Water', home: 'Beach', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
   { id: 'iceCream', label: 'Waffle & Sandwich', home: 'Ice Cream', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'world' },
   { id: 'tuxedo', label: 'Herringbone Silk', home: 'Tuxedo', tileSize: 512, cardSize: 256, btnSize: 256, mode: 'piece' },
@@ -148,9 +148,10 @@ export function applySurface(body, themeName, pref = loadSurfacePref()) {
     const meta = SURFACE_BY_ID.get(resolved);
     preloadTexture(resolved);
     body.dataset.textureMode = meta?.mode || 'piece';
+    const isHK = resolved === 'helloKitty';
     body.style.setProperty('--surface-texture', `url("${textureUrl(resolved)}")`);
-    body.style.setProperty('--surface-card-texture', `url("${textureUrl(resolved, 'card')}")`);
-    body.style.setProperty('--surface-btn-texture', `url("${textureUrl(resolved, 'btn')}")`);
+    body.style.setProperty('--surface-card-texture', `url("${textureUrl(resolved, isHK ? '' : 'card')}")`);
+    body.style.setProperty('--surface-btn-texture', `url("${textureUrl(resolved, isHK ? '' : 'btn')}")`);
     body.style.setProperty('--surface-tile-size', `${meta?.tileSize || 512}px`);
     body.style.setProperty('--surface-card-size', `${meta?.cardSize || 512}px`);
     body.style.setProperty('--surface-btn-size', `${meta?.btnSize || 256}px`);
