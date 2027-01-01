@@ -108,312 +108,563 @@ float vnoise(vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-float pineCanopy(float x, float freq, float seed) {
+// Multi-tier conifer pine silhouette height for 5-layer parallax Pistachio forest
+float pineLayer(float x, float freq, float seed, float hMin, float hAmp) {
   float id = floor(x * freq);
   float fx = fract(x * freq) - 0.5;
-  float h = 0.07 + hash21(vec2(id, seed)) * 0.15;
-  float trunkX = (hash21(vec2(id + 13.0, seed)) - 0.5) * 0.25;
-  float dx = abs(fx - trunkX);
-  float tier = fract(dx * 5.0) * 0.018;
-  return max(0.0, h - dx * 0.42 - tier);
+  float h = hMin + hash21(vec2(id, seed)) * hAmp;
+  float off = (hash21(vec2(id + 17.0, seed)) - 0.5) * 0.28;
+  float dx = abs(fx - off);
+  float bough = fract(dx * 5.5) * 0.022;
+  return max(0.0, h - dx * (h * 1.95) - bough);
+}
+
+// Deep embossed riveted diamond-plate metal helper for Hi-Vis wall & floor
+vec3 rivetedMetal(vec2 uv, float depthScale, float audioBoost) {
+  vec2 plate = fract(uv * 0.5);
+  vec2 plateId = floor(uv * 0.5);
+  vec2 edge = min(plate, 1.0 - plate);
+  float seam = smoothstep(0.025, 0.0, min(edge.x, edge.y));
+  vec2 dCell = fract(uv * 4.0) - 0.5;
+  float dFlip = mod(floor(uv.x * 4.0) + floor(uv.y * 4.0), 2.0);
+  vec2 dp = dFlip < 0.5 ? vec2(dCell.x + dCell.y, dCell.x - dCell.y) : vec2(dCell.x - dCell.y, dCell.x + dCell.y);
+  float tread = smoothstep(0.14, 0.03, length(vec2(dp.x * 0.55, dp.y * 1.9)));
+  float treadHi = smoothstep(0.14, 0.03, length(vec2((dp.x - 0.04) * 0.55, (dp.y - 0.04) * 1.9)));
+  vec2 rCorner = min(abs(plate - 0.08), abs(plate - 0.92));
+  float rDist = length(rCorner);
+  float rivetRecess = smoothstep(0.052, 0.028, rDist) * (1.0 - smoothstep(0.026, 0.015, rDist));
+  float rivetDome = smoothstep(0.030, 0.010, rDist);
+  float rivetSpec = smoothstep(0.014, 0.002, length(rCorner - vec2(-0.006, 0.006)));
+  float sheen = 0.05 * hash21(plateId);
+  vec3 base = vec3(0.075, 0.085, 0.075) + sheen;
+  base += vec3(0.11, 0.13, 0.10) * tread * depthScale;
+  base += vec3(0.18, 0.22, 0.12) * max(0.0, tread - treadHi) * depthScale;
+  base *= (1.0 - seam * 0.65 - rivetRecess * 0.72 * depthScale);
+  base += vec3(0.24, 0.28, 0.22) * rivetDome * depthScale + vec3(0.92, 1.0, 0.18) * rivetSpec * (0.55 + audioBoost * 0.45) * depthScale;
+  return base;
 }
 
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / max(1.0, uRes.y);
   float tid = floor(uTheme + 0.5);
 
-  vec2 camShift = (uLight - 0.5) * vec2(0.32, 0.18) * uDepth;
-  float horizon = 0.06 - camShift.y * 0.55;
+  vec2 camShift = (uLight - 0.5) * vec2(0.36, 0.20) * uDepth;
+  float horizon = 0.06 - camShift.y * 0.52;
+  if (tid == 1.0) horizon = 0.11 - camShift.y * 0.35;
 
   float skyT = clamp((p.y - horizon) * 1.85 + 0.25, 0.0, 1.0);
   vec3 col = mix(uSkyBot, uSkyTop, skyT);
 
   vec2 lightP = (uLight - 0.5) * vec2(uRes.x / max(1.0, uRes.y), 1.0);
   float spot = exp(-length(p - vec2(lightP.x * 0.6, horizon + 0.26)) * 2.4);
-  col += uRimCol * spot * (0.20 + uAudio * 0.26) * uDepth;
+  col += uRimCol * spot * (0.18 + uAudio * 0.24) * uDepth;
 
+  // ========================================================================
+  // FULL-SCREEN VOLUMETRIC / MULTI-LAYER PARALLAX 3D WORLDS (ALL 18 THEMES!)
+  // ========================================================================
+
+  if (tid == 0.0) {
+    // PISTACHIO: True 5-Layer GPU Parallax Forest + Sunlit God-Rays + Swaying Boughs!
+    vec2 sunPos = vec2(0.22 - camShift.x * 0.18, 0.34 - camShift.y * 0.15);
+    float sr = length(p - sunPos);
+    col = mix(vec3(0.94, 0.99, 0.88), vec3(0.68, 0.92, 0.78), clamp(p.y + 0.45, 0.0, 1.0));
+    col += vec3(1.0, 0.97, 0.72) * (smoothstep(0.13, 0.07, sr) * 0.90 + exp(-sr * 3.4) * 0.50);
+    float rayA = (p.x - sunPos.x) * 7.5 - (p.y - sunPos.y) * 3.6;
+    float godRays = pow(0.5 + 0.5 * sin(rayA * 2.2 + sin(rayA * 0.85)), 3.0) * smoothstep(1.25, 0.0, sr);
+    col += vec3(1.0, 0.96, 0.70) * godRays * (0.22 + uAudio * 0.16);
+
+    float sway = sin(uTime * 0.75) * 0.012 * uDepth;
+    // Layer 1 (Farthest): Misty mountain pine ridge (0.14x parallax)
+    float l1x = p.x + camShift.x * 0.14;
+    float l1h = 0.14 - camShift.y * 0.12 + 0.06 * sin(l1x * 2.8 + 0.6) + pineLayer(l1x, 18.0, 1.0, 0.03, 0.07);
+    if (p.y < l1h) col = mix(col, vec3(0.52, 0.74, 0.58), 0.72);
+
+    // Layer 2 (Mid-Far): Soft sage cedar forest (0.34x parallax)
+    float l2x = p.x + camShift.x * 0.34 + sway * 0.3;
+    float l2h = 0.04 - camShift.y * 0.24 + 0.04 * cos(l2x * 3.5) + pineLayer(l2x, 12.0, 4.0, 0.05, 0.14);
+    if (p.y < l2h) {
+      float mist = smoothstep(l2h - 0.18, l2h, p.y);
+      col = mix(vec3(0.28, 0.56, 0.34), vec3(0.46, 0.74, 0.46), mist * 0.55);
+      col += vec3(1.0, 0.96, 0.70) * godRays * 0.12;
+    }
+
+    // Layer 3 (Mid): Rich emerald pine forest + sunlit tree trunks (0.62x parallax)
+    float l3x = p.x + camShift.x * 0.62 + sway * 0.65;
+    float l3h = -0.07 - camShift.y * 0.38 + pineLayer(l3x, 8.2, 8.0, 0.08, 0.20);
+    if (p.y < l3h) {
+      float trunk = smoothstep(0.06, 0.01, abs(fract(l3x * 8.2) - 0.5)) * step(p.y, l3h - 0.08);
+      vec3 foliage = mix(vec3(0.14, 0.42, 0.20), vec3(0.26, 0.58, 0.28), smoothstep(l3h - 0.14, l3h, p.y));
+      col = mix(foliage, vec3(0.26, 0.18, 0.10), trunk * 0.65);
+    }
+
+    // Layer 4 (Mid-Near): Deep woodland grove + warm dappled moss clearings (0.98x parallax)
+    float l4x = p.x + camShift.x * 0.98 + sway;
+    float l4h = -0.20 - camShift.y * 0.54 + pineLayer(l4x, 5.2, 14.0, 0.10, 0.24);
+    if (p.y < l4h) {
+      float dapple = smoothstep(0.55, 0.85, vnoise(vec2(l4x * 7.5, p.y * 7.5)));
+      col = mix(vec3(0.08, 0.28, 0.13), vec3(0.18, 0.44, 0.20), smoothstep(l4h - 0.12, l4h, p.y))
+          + vec3(0.75, 0.88, 0.42) * dapple * 0.16;
+    }
+
+    // Layer 5 (Foreground): Dark silhouette pines & swaying ferns framing bottom & sides (1.45x parallax!)
+    float l5x = p.x + camShift.x * 1.45 + sway * 1.5;
+    float sideFrame = smoothstep(0.32, 0.72, abs(p.x));
+    float l5h = -0.36 - camShift.y * 0.72 + sideFrame * 0.24 + pineLayer(l5x, 3.6, 23.0, 0.08, 0.20);
+    if (p.y < l5h) {
+      col = mix(col, vec3(0.04, 0.15, 0.07), 0.92);
+    }
+
+    vec2 fuv = (p + vec2(camShift.x * 0.85, -uTime * 0.05)) * 16.0;
+    float frnd = hash21(floor(fuv));
+    if (frnd > 0.89) {
+      float glow = smoothstep(0.20, 0.0, length(fract(fuv) - 0.5)) * (0.6 + 0.4 * sin(uTime * 3.0 + frnd * 30.0));
+      col += vec3(1.0, 0.96, 0.58) * glow * 0.65;
+    }
+    fragColor = vec4(col, clamp(0.36 + uDepth * 0.64, 0.0, 1.0));
+    return;
+  }
+
+  if (tid == 7.0) {
+    // BEACH: Multi-Layer Parallax Rolling Sand Dunes in the Distance + Breaking Turquoise Waves at Bottom!
+    vec2 sunPos = vec2(0.28 - camShift.x * 0.22, 0.26 - camShift.y * 0.18);
+    float sr = length(p - sunPos);
+    col = mix(vec3(0.99, 0.86, 0.64), vec3(0.46, 0.80, 0.98), clamp((p.y + 0.1) * 1.4, 0.0, 1.0));
+    col += vec3(1.0, 0.86, 0.46) * (smoothstep(0.14, 0.10, sr) * 0.95 + exp(-sr * 3.6) * 0.55);
+    float cl = vnoise((p + vec2(camShift.x * 0.14, 0.0)) * vec2(3.5, 6.8));
+    col = mix(col, vec3(1.0, 0.95, 0.86), smoothstep(0.52, 0.80, cl) * step(0.08, p.y) * 0.50);
+
+    // Parallax Layer 1: Distant sunlit rolling sand dune wave (0.18x parallax)
+    float d1x = p.x + camShift.x * 0.18;
+    float d1h = 0.09 - camShift.y * 0.16 + 0.065 * sin(d1x * 2.4 + 0.5) + 0.025 * cos(d1x * 5.2);
+    if (p.y < d1h) {
+      float crest = smoothstep(d1h - 0.05, d1h, p.y);
+      col = mix(vec3(0.88, 0.72, 0.50), vec3(0.99, 0.88, 0.66), crest);
+    }
+
+    // Parallax Layer 2: Mid-distance wind-rippled golden dune wave (0.42x parallax)
+    float d2x = p.x + camShift.x * 0.42;
+    float d2h = -0.01 - camShift.y * 0.28 + 0.055 * sin(d2x * 3.1 - 1.3) + 0.02 * sin(d2x * 7.0);
+    if (p.y < d2h) {
+      float rip = sin(d2x * 28.0 + p.y * 42.0) * 0.5 + 0.5;
+      float slope = smoothstep(d2h - 0.10, d2h, p.y);
+      col = mix(vec3(0.82, 0.65, 0.42), vec3(0.98, 0.85, 0.58), slope * 0.75 + rip * 0.22);
+    }
+
+    // Parallax Layer 3: Foreground sloping warm beach berm & wet reflective shoreline (0.72x parallax)
+    float d3x = p.x + camShift.x * 0.72;
+    float d3h = -0.11 - camShift.y * 0.40 + 0.038 * sin(d3x * 2.2 + 2.4);
+    if (p.y < d3h) {
+      float grain = vnoise(vec2(d3x * 32.0, p.y * 32.0));
+      float wetBlend = smoothstep(-0.16, -0.32, p.y);
+      vec3 dryS = mix(vec3(0.90, 0.76, 0.52), vec3(0.97, 0.86, 0.64), grain);
+      vec3 wetS = vec3(0.68, 0.56, 0.39) + vec3(0.20, 0.22, 0.18) * exp(-abs(p.x - sunPos.x) * 3.2);
+      col = mix(dryS, wetS, wetBlend);
+    }
+
+    // Breaking Turquoise Ocean Waves & Lacy Surging White Foam near the BOTTOM of the screen!
+    float wx = p.x + camShift.x * 1.05;
+    float surge1 = sin(uTime * 1.35) * 0.042 + sin(wx * 4.2 + uTime * 1.1) * 0.018;
+    float wave1Y = -0.27 - camShift.y * 0.48 + surge1;
+    if (p.y < wave1Y) {
+      float depthT = clamp((wave1Y - p.y) * 4.5, 0.0, 1.0);
+      float wTex = sin(wx * 14.0 + uTime * 2.2) * cos(p.y * 28.0 - uTime * 1.8) * 0.5 + 0.5;
+      vec3 sea = mix(vec3(0.14, 0.84, 0.88), vec3(0.02, 0.42, 0.64), depthT);
+      sea += vec3(0.10, 0.24, 0.28) * wTex * (0.6 + uLow * 0.5);
+      float glitter = pow(wTex, 4.0) * exp(-abs(p.x - sunPos.x) * 3.6);
+      sea += vec3(1.0, 0.94, 0.68) * glitter * 1.25;
+      col = mix(col, sea, smoothstep(wave1Y, wave1Y - 0.025, p.y));
+      float foam1 = exp(-pow((p.y - (wave1Y - 0.012)) * 42.0, 2.0));
+      float lace1 = smoothstep(0.28, 0.72, vnoise(vec2(wx * 18.0, p.y * 24.0 - uTime * 1.4)));
+      col = mix(col, vec3(0.98, 0.99, 1.0), foam1 * (0.6 + 0.4 * lace1));
+    }
+    float wave2Y = -0.39 - camShift.y * 0.58 + sin(uTime * 1.35 - 1.5) * 0.036 + sin(wx * 5.8 - uTime * 1.4) * 0.015;
+    float foam2 = exp(-pow((p.y - wave2Y) * 38.0, 2.0));
+    float lace2 = smoothstep(0.26, 0.74, vnoise(vec2(wx * 22.0 + 3.1, p.y * 26.0 - uTime * 1.8)));
+    col = mix(col, vec3(0.99, 1.0, 1.0), foam2 * (0.65 + 0.35 * lace2));
+
+    fragColor = vec4(col, clamp(0.36 + uDepth * 0.64, 0.0, 1.0));
+    return;
+  }
+
+  if (tid == 8.0) {
+    // DARK: True 3D Volumetric Orbiting Starfield + Tilted 3D Spiral Galaxy (NO floor grid!)
+    col = vec3(0.012, 0.018, 0.045);
+    vec2 gc = p - vec2(-camShift.x * 0.32, 0.02 - camShift.y * 0.25);
+    float gRot = uTime * 0.06;
+    float cg = cos(gRot), sg = sin(gRot);
+    vec2 disc = vec2(gc.x * 0.92 + gc.y * 0.38, (-gc.x * 0.38 + gc.y * 0.92) * 2.35);
+    vec2 rDisc = vec2(disc.x * cg - disc.y * sg, disc.x * sg + disc.y * cg);
+    float gr = length(rDisc);
+    float ga = atan(rDisc.y, rDisc.x);
+    float spiral = 0.5 + 0.5 * cos(ga * 2.0 - log(max(0.02, gr)) * 5.2);
+    float armDensity = pow(spiral, 2.2) * exp(-gr * 2.35);
+    float nebNoise = vnoise(rDisc * 6.5 + vec2(2.1, -1.4)) * 0.65 + vnoise(rDisc * 14.0) * 0.35;
+    float dustLane = 1.0 - smoothstep(0.45, 0.78, vnoise(rDisc * 11.0 + ga)) * 0.52;
+    vec3 armCol = mix(vec3(0.18, 0.42, 0.92), vec3(0.68, 0.28, 0.88), nebNoise);
+    armCol = mix(armCol, vec3(0.98, 0.62, 0.72), smoothstep(0.58, 0.88, nebNoise * spiral));
+    col += armCol * armDensity * nebNoise * dustLane * (1.25 + uAudio * 0.45);
+    col += vec3(1.0, 0.92, 0.74) * exp(-gr * 6.8) * (0.92 + uLow * 0.32);
+    col += vec3(0.45, 0.72, 1.0) * exp(-gr * 2.6) * 0.24;
+
+    // 4 Concentric 3D Depth Shells of Slowly Orbiting Parallax Stars!
+    for (float layer = 0.0; layer < 4.0; layer += 1.0) {
+      float depthZ = 1.0 + layer * 0.75;
+      float orbAng = uTime * (0.048 / depthZ) + layer * 1.1;
+      float co = cos(orbAng), so = sin(orbAng);
+      vec2 sp = p + camShift * (1.15 / depthZ);
+      vec2 rotP = vec2(sp.x * co - sp.y * so, sp.x * so + sp.y * co);
+      float scale = 14.0 + layer * 11.0;
+      vec2 cell = floor(rotP * scale);
+      vec2 f = fract(rotP * scale) - 0.5;
+      float rnd = hash21(cell + layer * 37.0);
+      if (rnd > (0.86 - layer * 0.015)) {
+        vec2 jitter = (vec2(hash21(cell + 11.0), hash21(cell + 29.0)) - 0.5) * 0.55;
+        vec2 dp = f - jitter;
+        float dist = length(dp);
+        float tw = 0.68 + 0.32 * sin(uTime * (2.2 + rnd * 3.0) + rnd * 50.0);
+        float sz = (0.14 / (0.65 + layer * 0.35)) * (0.7 + fract(rnd * 13.0) * 0.7);
+        float core = smoothstep(sz, 0.0, dist);
+        float spike = layer < 1.5 ? (exp(-abs(dp.x) * 34.0) * exp(-abs(dp.y) * 9.0) + exp(-abs(dp.y) * 34.0) * exp(-abs(dp.x) * 9.0)) * 0.65 : 0.0;
+        vec3 sCol = mix(vec3(0.62, 0.85, 1.0), vec3(1.0, 0.90, 0.58), fract(rnd * 19.3));
+        col += sCol * (core + spike) * tw * (1.05 - layer * 0.16);
+      }
+    }
+    fragColor = vec4(col, clamp(0.45 + uDepth * 0.55, 0.0, 1.0));
+    return;
+  }
+
+  if (tid == 9.0) {
+    // GUNDAM: 360-Degree Universal Century Pilot Cockpit Interior & Multi-Depth HUD Overlays!
+    col = vec3(0.03, 0.06, 0.12);
+    vec2 sp = p + camShift * 0.25;
+    float sRnd = hash21(floor(sp * 36.0));
+    if (sRnd > 0.88) col += vec3(0.85, 0.92, 1.0) * smoothstep(0.16, 0.0, length(fract(sp * 36.0) - 0.5)) * 0.85;
+    float earthR = length(p - vec2(-camShift.x * 0.2, -1.32 - camShift.y * 0.25));
+    float earthAtmo = exp(-abs(earthR - 1.24) * 26.0);
+    if (earthR < 1.24) col = mix(vec3(0.04, 0.24, 0.54), vec3(0.45, 0.78, 0.98), earthAtmo);
+    col += vec3(0.28, 0.76, 1.0) * earthAtmo * 0.9;
+
+    // Layer 1 (Linear-Seat Panoramic Monitor Hexagonal Panel Seams — 0.45x parallax)
+    vec2 hp = (p + camShift * 0.45) * 4.5;
+    vec2 hq = vec2(hp.x * 1.1547, hp.y + mod(floor(hp.x * 1.1547), 2.0) * 0.5);
+    vec2 hf = abs(fract(hq) - 0.5);
+    float hexSeam = smoothstep(0.46, 0.495, max(hf.x, hf.y));
+    col = mix(col, vec3(0.12, 0.68, 0.95), hexSeam * 0.26);
+
+    // Layer 2 (Mid-Depth Holographic Targeting HUD: Pitch Ladder, Azimuth Rings & Lock Reticle — 0.82x parallax)
+    vec2 hud = p + camShift * 0.82;
+    float hr = length(hud);
+    float hudRing1 = smoothstep(0.005, 0.0, abs(hr - 0.34));
+    float hudRing2 = smoothstep(0.004, 0.0, abs(hr - 0.48)) * step(0.18, abs(hud.x));
+    float ladderBand = step(0.14, abs(hud.x)) * step(abs(hud.x), 0.24) * smoothstep(0.004, 0.0, abs(fract(hud.y * 12.0) - 0.5));
+    float crossX = smoothstep(0.004, 0.0, abs(hud.y)) * step(0.05, abs(hud.x)) * step(abs(hud.x), 0.11);
+    float crossY = smoothstep(0.004, 0.0, abs(hud.x)) * step(0.05, abs(hud.y)) * step(abs(hud.y), 0.11);
+    vec3 hudCyan = vec3(0.18, 0.92, 1.0);
+    vec3 hudAmber = vec3(1.0, 0.72, 0.14);
+    col += hudCyan * (hudRing1 * 0.55 + hudRing2 * 0.38 + ladderBand * 0.45) * (0.85 + uAudio * 0.45);
+    col += hudAmber * (crossX + crossY) * (0.85 + uLow * 0.55);
+
+    // Layer 3 (Foreground Cockpit Armored Structural Canopy Struts & Status Beacons — 1.35x parallax!)
+    vec2 strut = p + camShift * 1.35;
+    float diagStrut = abs(abs(strut.x) - (0.58 + strut.y * 0.28));
+    float inStrut = smoothstep(0.055, 0.032, diagStrut) + smoothstep(0.66, 0.74, abs(strut.x));
+    float topBar = smoothstep(0.42, 0.48, strut.y);
+    float frameMask = clamp(inStrut + topBar, 0.0, 1.0);
+    vec3 strutMetal = vec3(0.16, 0.20, 0.26) + vec3(0.08) * smoothstep(0.045, 0.032, diagStrut);
+    float statusLed = step(0.62, abs(strut.x)) * smoothstep(0.008, 0.0, abs(fract(strut.y * 14.0) - 0.5) - 0.04);
+    strutMetal += mix(vec3(0.0, 0.55, 1.0), vec3(1.0, 0.18, 0.22), step(0.0, strut.x)) * statusLed * (0.75 + uAudio * 0.5);
+    col = mix(col, strutMetal, frameMask * 0.92);
+
+    fragColor = vec4(col, clamp(0.42 + uDepth * 0.58, 0.0, 1.0));
+    return;
+  }
+
+  if (tid == 10.0) {
+    // HI-VIS: Deep Embossed Riveted Diamond-Plate Metal Bulkhead Wall Extending seamlessly onto the 3D Floor!
+    float wallY = horizon + 0.02;
+    if (p.y >= wallY) {
+      vec2 wUv = (p + camShift * 0.55) * 3.8;
+      col = rivetedMetal(wUv, 0.75 + uDepth * 0.45, uAudio);
+      float strip = step(wallY, p.y) * step(p.y, wallY + 0.075);
+      float chev = step(0.5, fract((p.x + camShift.x * 0.45) * 9.0 + (p.y - wallY) * 14.0));
+      col = mix(col, mix(vec3(0.04, 0.04, 0.04), vec3(0.95, 1.0, 0.0), chev), strip * 0.88);
+      float sweepAng = sin(uTime * 0.85) * 0.65;
+      vec2 sp = p - vec2(-camShift.x * 0.3, wallY);
+      col += vec3(0.88, 1.0, 0.12) * exp(-abs(sp.x * cos(sweepAng) - sp.y * sin(sweepAng)) * 16.0) * 0.22;
+    } else {
+      float dy = max(0.014, wallY - p.y);
+      float z = 0.85 / dy;
+      float x = (p.x + camShift.x * 1.15) * z;
+      float fog = exp(-z * 0.085);
+      vec3 fl = rivetedMetal(vec2(x * 0.85, z * 0.85), 0.85 + uDepth * 0.4, uAudio);
+      float lane = smoothstep(0.08, 0.02, abs(abs(x) - 1.45));
+      fl = mix(fl, vec3(0.96, 1.0, 0.0), lane * (0.78 + uLow * 0.35));
+      float floorSpot = exp(-length(vec2(x * 0.14 - (uLight.x - 0.5) * 1.4, (z - 3.8) * 0.18)) * 1.4);
+      fl += vec3(0.75, 1.0, 0.15) * floorSpot * (0.20 + uAudio * 0.28);
+      col = mix(vec3(0.04, 0.05, 0.04), fl, fog);
+    }
+    fragColor = vec4(col, clamp(0.42 + uDepth * 0.58, 0.0, 1.0));
+    return;
+  }
+
+  // ========================================================================
+  // REMAINING 13 BESPOKE 3D THEME SKY + PERSPECTIVE FLOOR WORLDS
+  // ========================================================================
   float localHorizon = horizon;
   if (tid == 5.0) {
     float hx = p.x + camShift.x * 0.65;
     localHorizon = horizon + 0.045 * sin(hx * 3.8 + 0.4) + 0.025 * cos(hx * 7.2 - 0.7);
   }
 
-  // === 18 BESPOKE 3D THEME SKY & HORIZON WORLDS ===
-  if (tid == 0.0) {
-    vec2 sunPos = vec2(0.24 - camShift.x * 0.35, horizon + 0.34);
+  if (tid == 1.0) {
+    // SYNTHWAVE: Deep Vanishing-Point Stretch into a Blazing Far-Off Outrun Sunrise!
+    vec2 sunPos = vec2(-camShift.x * 0.28, horizon + 0.06);
     float sr = length(p - sunPos);
-    col += vec3(1.0, 0.96, 0.72) * (smoothstep(0.11, 0.07, sr) * 0.85 + exp(-sr * 3.8) * 0.42);
-    float rayCoord = (p.x - sunPos.x) * 6.5 - (p.y - sunPos.y) * 3.2;
-    float rays = pow(0.5 + 0.5 * sin(rayCoord * 2.4 + sin(rayCoord * 0.9)), 3.0);
-    col += vec3(1.0, 0.96, 0.74) * rays * smoothstep(0.95, 0.0, sr) * (0.16 + uAudio * 0.14);
-
-    float farH = horizon + 0.10 + 0.045 * sin((p.x + camShift.x * 0.2) * 3.4) + pineCanopy(p.x + camShift.x * 0.22, 16.0, 1.0) * 0.55;
-    if (p.y < farH && p.y > horizon - 0.05) col = mix(col, vec3(0.32, 0.56, 0.38), 0.65);
-    float midH = horizon + 0.03 + pineCanopy(p.x + camShift.x * 0.48, 9.5, 4.0) * 0.95;
-    if (p.y < midH && p.y > horizon - 0.05) {
-      float rimLit = smoothstep(midH - 0.02, midH, p.y);
-      col = mix(vec3(0.12, 0.38, 0.19), vec3(0.36, 0.68, 0.34), rimLit * 0.7);
+    float hBand = exp(-abs(p.y - horizon) * 6.5);
+    col = mix(vec3(0.03, 0.01, 0.10), vec3(0.24, 0.04, 0.36), clamp(1.0 - (p.y - horizon) * 1.6, 0.0, 1.0));
+    col += vec3(1.0, 0.34, 0.52) * hBand * 0.65;
+    col += vec3(1.0, 0.72, 0.22) * exp(-sr * 3.2) * (0.72 + uLow * 0.38);
+    if (sr < 0.22 && p.y >= horizon - 0.01) {
+      float relY = (p.y - (horizon - 0.01)) / 0.23;
+      float slices = step(0.16 + (1.0 - relY) * 0.25, fract(relY * 11.0 - uTime * 0.18));
+      float cut = relY > 0.55 ? 1.0 : slices;
+      vec3 sunCol = mix(vec3(1.0, 0.16, 0.58), vec3(1.0, 0.94, 0.36), clamp(relY * 1.15, 0.0, 1.0));
+      col = mix(col, sunCol, cut * 0.96);
     }
-    if (abs(p.x) > 0.36) {
-      float nearH = horizon + 0.06 + pineCanopy(p.x + camShift.x * 0.85, 5.2, 9.0) * 1.45;
-      if (p.y < nearH && p.y > horizon - 0.06) {
-        col = mix(col, vec3(0.07, 0.24, 0.12), smoothstep(0.36, 0.52, abs(p.x)));
-      }
-    }
-    vec2 muv = (p + vec2(camShift.x * 0.4, -uTime * 0.04)) * 18.0;
-    float mrnd = hash21(floor(muv));
-    if (mrnd > 0.90 && p.y > horizon) {
-      col += vec3(1.0, 0.96, 0.62) * smoothstep(0.22, 0.0, length(fract(muv) - 0.5)) * 0.55;
-    }
-
-  } else if (tid == 1.0) {
-    vec2 sp = p - vec2(-camShift.x * 0.45, horizon + 0.22);
-    float sr = length(sp);
-    if (sr < 0.24) {
-      float stripes = step(0.18, fract(sp.y * 28.0 - uTime * 0.25));
-      float cut = sp.y > 0.02 ? 1.0 : stripes;
-      vec3 sunCol = mix(vec3(1.0, 0.16, 0.65), vec3(1.0, 0.84, 0.22), clamp((sp.y + 0.22) * 2.4, 0.0, 1.0));
-      col = mix(col, sunCol, cut * 0.94);
-    }
-    col += vec3(1.0, 0.18, 0.72) * exp(-sr * 5.0) * (0.44 + uLow * 0.36);
-    for (float s = -1.0; s <= 1.0; s += 2.0) {
-      float ang = s * 0.42 + sin(uTime * 0.65 + s) * 0.18;
-      vec2 bp = p - vec2(s * 0.62 - camShift.x, horizon - 0.04);
-      float dBeam = abs(bp.x * cos(ang) - bp.y * sin(ang));
-      col += (s < 0.0 ? uFillCol : uRimCol) * exp(-dBeam * 22.0) * (0.22 + uAudio * 0.35);
-    }
-    float mx = p.x + camShift.x * 0.4;
-    float valley = smoothstep(0.12, 0.46, abs(mx));
-    float mH = horizon + valley * (0.14 + 0.10 * abs(sin(mx * 5.5)) + 0.05 * sin(mx * 13.0));
+    float mx = p.x + camShift.x * 0.32;
+    float canyon = smoothstep(0.08, 0.42, abs(mx));
+    float mH = horizon + canyon * (0.14 + 0.11 * abs(sin(mx * 5.2)) + 0.05 * sin(mx * 13.5));
     if (p.y < mH && p.y > horizon - 0.02) {
-      vec3 mCol = vec3(0.06, 0.02, 0.16);
-      float ridgeLine = smoothstep(0.012, 0.0, abs(p.y - mH));
-      float wire = smoothstep(0.02, 0.0, abs(fract(mx * 14.0 + p.y * 10.0) - 0.5));
-      col = mCol + uFillCol * (ridgeLine * 0.95 + wire * 0.25);
+      vec3 mCol = vec3(0.06, 0.015, 0.16);
+      float ridgeLine = smoothstep(0.011, 0.0, abs(p.y - mH));
+      float wire = smoothstep(0.022, 0.0, abs(fract(mx * 14.0 + p.y * 10.0) - 0.5));
+      col = mCol + mix(uFillCol, vec3(1.0, 0.45, 0.85), 0.35) * (ridgeLine * 0.95 + wire * 0.24);
     }
 
   } else if (tid == 2.0) {
-    col += vec3(0.42, 0.12, 0.72) * exp(-length(p - vec2(0.0, horizon + 0.15)) * 1.6) * 0.38;
+    // ROBOT (EVA-01): Vivid Royal-Purple GeoFront Entry-Plug Cavern + Rotating AT-Field!
+    col += vec3(0.45, 0.12, 0.76) * exp(-length(p - vec2(0.0, horizon + 0.15)) * 1.55) * 0.44;
     vec2 rp = p - vec2(-camShift.x * 0.42, horizon + 0.14);
     float a = atan(rp.y, rp.x) + uTime * 0.22;
     float oct = cos(floor(0.5 + a / 0.785398) * 0.785398 - a) * length(rp);
     float rings = smoothstep(0.014, 0.0, abs(fract(oct * 7.2 - uLow * 0.25) - 0.5) - 0.02);
-    float mask = smoothstep(0.62, 0.10, oct);
-    col += vec3(1.0, 0.56, 0.10) * rings * mask * (0.72 + uLow * 0.58);
-    float pxAbs = abs(p.x + camShift.x * 0.3);
-    if (pxAbs > 0.52) {
-      float pylon = smoothstep(0.52, 0.58, pxAbs);
-      vec3 armor = vec3(0.28, 0.10, 0.52);
-      float vent = smoothstep(0.012, 0.0, abs(fract(p.y * 11.0) - 0.5) - 0.04) * step(0.58, pxAbs) * step(pxAbs, 0.65);
-      float trim = smoothstep(0.015, 0.0, abs(pxAbs - 0.54));
-      col = mix(col, armor + vec3(0.55, 1.0, 0.18) * vent * 0.85 + vec3(1.0, 0.54, 0.10) * trim * 0.9, pylon * 0.88);
+    float mask = smoothstep(0.64, 0.08, oct);
+    col += vec3(1.0, 0.56, 0.10) * rings * mask * (0.76 + uLow * 0.58);
+    float pxAbs = abs(p.x + camShift.x * 0.32);
+    if (pxAbs > 0.50) {
+      float pylon = smoothstep(0.50, 0.56, pxAbs);
+      vec3 armor = vec3(0.30, 0.10, 0.56);
+      float vent = smoothstep(0.012, 0.0, abs(fract(p.y * 11.0) - 0.5) - 0.04) * step(0.56, pxAbs) * step(pxAbs, 0.64);
+      float trim = smoothstep(0.015, 0.0, abs(pxAbs - 0.52));
+      col = mix(col, armor + vec3(0.55, 1.0, 0.18) * vent * 0.90 + vec3(1.0, 0.54, 0.10) * trim * 0.92, pylon * 0.90);
     }
 
   } else if (tid == 3.0) {
-    float bxFar = floor((p.x + camShift.x * 0.25) * 14.0);
-    float bhFar = horizon + 0.06 + hash21(vec2(bxFar, 3.0)) * 0.26;
+    // SPIDER: 4-Layer Parallax Manhattan Twilight Skyline + Shimmering Silk Web Cables!
+    float bxFar = floor((p.x + camShift.x * 0.22) * 15.0);
+    float bhFar = horizon + 0.07 + hash21(vec2(bxFar, 3.0)) * 0.26;
     if (p.y < bhFar && p.y > horizon - 0.04) col = vec3(0.04, 0.09, 0.22);
-    float bx = floor((p.x + camShift.x * 0.52) * 8.5);
-    float bh = horizon + 0.10 + hash21(vec2(bx, 7.0)) * 0.38;
-    if (p.y < bh && p.y > horizon - 0.04 && abs(p.x) > 0.20) {
-      vec3 bCol = vec3(0.05, 0.13, 0.28);
-      vec2 wuv = fract(vec2((p.x + camShift.x * 0.52) * 42.0, p.y * 34.0));
-      float winOn = step(0.52, hash21(vec2(floor((p.x + camShift.x * 0.52) * 42.0), floor(p.y * 34.0))));
+    float bxMid = floor((p.x + camShift.x * 0.44) * 10.5);
+    float bhMid = horizon + 0.09 + hash21(vec2(bxMid, 11.0)) * 0.32;
+    if (p.y < bhMid && p.y > horizon - 0.04 && abs(p.x) > 0.18) {
+      vec3 bCol = vec3(0.05, 0.12, 0.26);
+      vec2 wuv = fract(vec2((p.x + camShift.x * 0.44) * 44.0, p.y * 34.0));
+      float winOn = step(0.54, hash21(vec2(floor((p.x + camShift.x * 0.44) * 44.0), floor(p.y * 34.0))));
       float winBox = step(0.22, wuv.x) * step(wuv.x, 0.78) * step(0.25, wuv.y) * step(wuv.y, 0.75);
-      col = bCol + vec3(1.0, 0.86, 0.55) * winOn * winBox * 0.68;
+      col = bCol + vec3(1.0, 0.86, 0.55) * winOn * winBox * 0.62;
     }
-    float beaconX = (bx + 0.5) / 8.5 - camShift.x * 0.52;
-    if (abs(p.x) > 0.22 && bh > horizon + 0.34) {
-      float bDist = length(p - vec2(beaconX, bh + 0.015));
-      col += vec3(1.0, 0.15, 0.20) * exp(-bDist * 60.0) * (0.6 + 0.4 * sin(uTime * 3.5 + bx));
+    float bxNear = floor((p.x + camShift.x * 0.75) * 6.5);
+    float bhNear = horizon + 0.12 + hash21(vec2(bxNear, 7.0)) * 0.38;
+    if (p.y < bhNear && p.y > horizon - 0.04 && abs(p.x) > 0.44) {
+      vec3 bCol = vec3(0.04, 0.10, 0.22);
+      vec2 wuv = fract(vec2((p.x + camShift.x * 0.75) * 32.0, p.y * 28.0));
+      float winOn = step(0.50, hash21(vec2(floor((p.x + camShift.x * 0.75) * 32.0), floor(p.y * 28.0))));
+      float winBox = step(0.20, wuv.x) * step(wuv.x, 0.80) * step(0.24, wuv.y) * step(wuv.y, 0.76);
+      col = bCol + vec3(1.0, 0.88, 0.58) * winOn * winBox * 0.74;
     }
     float cat1 = abs(p.y - (horizon + 0.28 - 0.18 * (1.0 - p.x * p.x)));
-    float cat2 = abs(p.y - (horizon + 0.19 - 0.12 * (1.0 - (p.x + 0.12) * (p.x + 0.12))));
-    col += vec3(0.90, 0.96, 1.0) * (smoothstep(0.0045, 0.0, cat1) * 0.52 + smoothstep(0.0035, 0.0, cat2) * 0.34);
+    float cat2 = abs(p.y - (horizon + 0.18 - 0.12 * (1.0 - (p.x + 0.14) * (p.x + 0.14))));
+    col += vec3(0.92, 0.96, 1.0) * (smoothstep(0.0045, 0.0, cat1) * 0.56 + smoothstep(0.0035, 0.0, cat2) * 0.36);
 
   } else if (tid == 4.0) {
-    float rx = p.x + camShift.x * 0.3;
-    float rid = floor(rx * 11.0);
-    float rh = horizon + 0.06 + hash21(vec2(rid, 19.0)) * 0.24 * step(0.25, abs(rx));
-    if (p.y < rh && p.y > horizon - 0.04) {
-      float ruinCut = step(0.18, fract(rx * 11.0)) * step(fract(rx * 11.0), 0.88);
-      if (ruinCut > 0.5) col = mix(col, vec3(0.56, 0.53, 0.45), 0.72);
+    // AUTOMATA (YoRHa): 3-Layer Parallax Ruined Concrete Megacity + Tactical Hex Reticle!
+    for (float rl = 0.0; rl < 2.0; rl += 1.0) {
+      float rx = p.x + camShift.x * (0.24 + rl * 0.32);
+      float freq = 13.0 - rl * 4.5;
+      float rid = floor(rx * freq);
+      float rh = horizon + 0.05 + hash21(vec2(rid, 19.0 + rl * 7.0)) * (0.22 + rl * 0.08) * step(0.20 + rl * 0.18, abs(rx));
+      if (p.y < rh && p.y > horizon - 0.04) {
+        float cut = step(0.16, fract(rx * freq)) * step(fract(rx * freq), 0.88);
+        if (cut > 0.5) col = mix(col, mix(vec3(0.62, 0.59, 0.51), vec3(0.46, 0.44, 0.37), rl), 0.76);
+      }
     }
     vec2 ap = p - vec2(-camShift.x * 0.35, horizon + 0.16);
     float aa = atan(ap.y, ap.x);
     float hex = cos(floor(0.5 + aa / 1.0472) * 1.0472 - aa) * length(ap);
     float hRing = smoothstep(0.012, 0.0, abs(hex - 0.26)) + smoothstep(0.008, 0.0, abs(hex - 0.40)) * 0.72;
     float crossHair = (smoothstep(0.0045, 0.0, abs(ap.y)) + smoothstep(0.0045, 0.0, abs(ap.x))) * smoothstep(0.58, 0.05, length(ap));
-    col = mix(col, vec3(0.72, 0.29, 0.22), clamp((hRing * 0.8 + crossHair * 0.34) * (0.85 + uAudio * 0.5), 0.0, 0.85));
+    col = mix(col, vec3(0.72, 0.29, 0.22), clamp((hRing * 0.82 + crossHair * 0.36) * (0.85 + uAudio * 0.5), 0.0, 0.85));
 
   } else if (tid == 5.0) {
+    // ICE CREAM: Multi-Layer Parallax Rolling Golden Waffle-Cone Hills + Giant Pastel Scoops!
     float cl = vnoise((p + vec2(camShift.x * 0.15, 0.0)) * vec2(4.5, 6.5));
     col = mix(col, vec3(1.0, 0.97, 0.98), smoothstep(0.52, 0.78, cl) * step(horizon + 0.10, p.y) * 0.55);
-    float h1x = p.x + camShift.x * 0.28;
-    float hill1 = horizon + 0.15 + 0.065 * sin(h1x * 3.1 + 1.2) + 0.03 * cos(h1x * 6.4);
-    vec2 sc1 = vec2(-0.42 - camShift.x * 0.3, horizon + 0.23);
-    vec2 sc2 = vec2( 0.46 - camShift.x * 0.3, horizon + 0.21);
-    float dSc1 = length(p - sc1);
-    float dSc2 = length(p - sc2);
-    if (dSc1 < 0.14 && p.y > horizon + 0.11) {
+    vec2 sc1 = vec2(-0.42 - camShift.x * 0.28, horizon + 0.24);
+    vec2 sc2 = vec2( 0.46 - camShift.x * 0.28, horizon + 0.22);
+    if (length(p - sc1) < 0.14 && p.y > horizon + 0.11) {
       float sh = clamp(dot(normalize(vec3(p - sc1, 0.12)), normalize(vec3(-0.4, 0.6, 0.7))), 0.0, 1.0);
       col = mix(vec3(0.96, 0.48, 0.68), vec3(1.0, 0.82, 0.90), sh);
     }
-    if (dSc2 < 0.12 && p.y > horizon + 0.10) {
+    if (length(p - sc2) < 0.12 && p.y > horizon + 0.10) {
       float sh = clamp(dot(normalize(vec3(p - sc2, 0.12)), normalize(vec3(-0.4, 0.6, 0.7))), 0.0, 1.0);
       col = mix(vec3(0.42, 0.86, 0.74), vec3(0.84, 1.0, 0.94), sh);
     }
-    if (p.y < hill1 && p.y > localHorizon - 0.02) {
-      vec2 wRot = vec2(h1x + p.y, h1x - p.y) * 18.0;
-      vec2 wg = abs(fract(wRot) - 0.5);
-      float wLine = smoothstep(0.11, 0.03, min(wg.x, wg.y));
-      float hillShade = clamp((p.y - localHorizon) * 4.5, 0.0, 1.0);
-      vec3 coneBase = mix(vec3(0.84, 0.62, 0.36), vec3(0.94, 0.76, 0.48), hillShade);
-      col = mix(coneBase, vec3(0.64, 0.40, 0.18), wLine * 0.52);
+    for (float hl = 0.0; hl < 2.0; hl += 1.0) {
+      float hx = p.x + camShift.x * (0.26 + hl * 0.28);
+      float hh = horizon + (0.16 - hl * 0.06) + 0.065 * sin(hx * (3.0 + hl * 1.4) + 1.2 + hl * 2.1) + 0.025 * cos(hx * 6.4);
+      if (p.y < hh && p.y > localHorizon - 0.02) {
+        vec2 wRot = vec2(hx + p.y, hx - p.y) * (16.0 + hl * 4.0);
+        vec2 wg = abs(fract(wRot) - 0.5);
+        float wLine = smoothstep(0.11, 0.03, min(wg.x, wg.y));
+        vec3 coneBase = mix(vec3(0.82, 0.60, 0.34), vec3(0.95, 0.78, 0.50), clamp((p.y - localHorizon) * 4.5, 0.0, 1.0));
+        col = mix(coneBase, vec3(0.60, 0.36, 0.15), wLine * (0.48 + hl * 0.12));
+      }
     }
 
   } else if (tid == 6.0) {
+    // HELLO KITTY: Dreamy Kawaii Sky + Floating Pastel Clouds & Twinkling Sparkles!
     float cl = vnoise((p + vec2(camShift.x * 0.2, 0.0)) * vec2(4.2, 6.0));
-    col = mix(col, vec3(1.0, 0.98, 1.0), smoothstep(0.48, 0.76, cl) * step(horizon, p.y) * 0.62);
+    col = mix(col, vec3(1.0, 0.98, 1.0), smoothstep(0.48, 0.76, cl) * step(horizon, p.y) * 0.65);
     for (float i = 0.0; i < 6.0; i += 1.0) {
-      float sx = (mod(i, 2.0) < 0.5 ? -1.0 : 1.0) * (0.44 + 0.10 * i * 0.5);
+      float sx = (mod(i, 2.0) < 0.5 ? -1.0 : 1.0) * (0.42 + 0.10 * i * 0.5);
       float sy = horizon + 0.10 + sin(uTime * 0.7 + i * 1.9) * 0.05 + mod(i, 3.0) * 0.08;
       vec2 dp = p - vec2(sx - camShift.x * 0.45, sy);
       float star = max(exp(-abs(dp.x) * 48.0) * exp(-abs(dp.y) * 14.0), exp(-abs(dp.y) * 48.0) * exp(-abs(dp.x) * 14.0));
       vec3 sCol = mod(i, 2.0) < 0.5 ? vec3(1.0, 0.32, 0.62) : vec3(0.42, 0.80, 1.0);
-      col = mix(col, sCol, clamp(star * 0.85, 0.0, 0.85));
+      col = mix(col, sCol, clamp(star * 0.88, 0.0, 0.88));
     }
-
-  } else if (tid == 7.0) {
-    vec2 sunPos = vec2(0.32 - camShift.x * 0.3, horizon + 0.22);
-    float sr = length(p - sunPos);
-    col += vec3(1.0, 0.84, 0.44) * (smoothstep(0.15, 0.11, sr) * 0.90 + exp(-sr * 4.2) * 0.45);
-    float cl = vnoise((p + vec2(camShift.x * 0.18, 0.0)) * vec2(3.8, 7.2));
-    col = mix(col, vec3(1.0, 0.94, 0.84), smoothstep(0.54, 0.80, cl) * step(horizon + 0.06, p.y) * 0.45);
-    float cape = horizon + 0.075 * smoothstep(-0.18, -0.78, p.x + camShift.x * 0.3) * (0.7 + 0.3 * sin(p.x * 9.0));
-    if (p.y < cape && p.y > horizon - 0.02) col = vec3(0.16, 0.46, 0.42);
-
-  } else if (tid == 8.0) {
-    float mw = exp(-pow((p.y - p.x * 0.45 - 0.18) * 3.8, 2.0));
-    float neb = vnoise((p + camShift * 0.2) * 5.2);
-    col += mix(vec3(0.14, 0.28, 0.65), vec3(0.52, 0.24, 0.72), neb) * mw * neb * 0.42;
-    vec2 suv = (p + camShift * 0.35) * 28.0;
-    float rnd = hash21(floor(suv));
-    if (rnd > 0.82) {
-      float tw = 0.6 + 0.4 * sin(uTime * 2.5 + rnd * 40.0);
-      col += mix(vec3(0.62, 0.84, 1.0), vec3(1.0, 0.92, 0.55), fract(rnd * 17.0)) * smoothstep(0.17, 0.0, length(fract(suv) - 0.5)) * tw;
-    }
-    vec2 ap = p - vec2(-camShift.x * 0.3, horizon + 0.14);
-    float ar = length(ap);
-    col += vec3(0.52, 0.80, 1.0) * (smoothstep(0.006, 0.0, abs(ar - 0.34)) * 0.48 + smoothstep(0.005, 0.0, abs(length(vec2(ap.x * 1.4, ap.y)) - 0.28)) * 0.34);
-
-  } else if (tid == 9.0) {
-    float archR = length(p - vec2(-camShift.x * 0.3, horizon - 0.05));
-    float ribs = smoothstep(0.016, 0.0, abs(fract(archR * 5.0) - 0.5) - 0.025) * step(horizon, p.y);
-    col = mix(col, vec3(0.0, 0.34, 0.68), ribs * 0.32);
-    float sideBeacon = smoothstep(0.58, 0.86, abs(p.x));
-    col += mix(vec3(0.0, 0.38, 0.82), vec3(0.88, 0.10, 0.16), step(0.0, p.x)) * sideBeacon * 0.24;
-
-  } else if (tid == 10.0) {
-    float strip = step(horizon, p.y) * step(p.y, horizon + 0.075);
-    float chev = step(0.5, fract((p.x + camShift.x * 0.4) * 9.0 + (p.y - horizon) * 14.0));
-    col = mix(col, vec3(0.94, 1.0, 0.0), strip * chev * (0.58 + uLow * 0.35));
-    float sweepAng = sin(uTime * 0.9) * 0.65;
-    vec2 sp = p - vec2(-camShift.x * 0.3, horizon);
-    float dSweep = abs(sp.x * cos(sweepAng) - sp.y * sin(sweepAng));
-    col += vec3(0.0, 1.0, 0.45) * exp(-dSweep * 18.0) * step(horizon, p.y) * 0.25;
 
   } else if (tid == 11.0) {
+    // TUXEDO: Grand Art-Deco Champagne-Gold Sunburst Fan Arches & Fluted Columns!
     vec2 tp = p - vec2(-camShift.x * 0.35, horizon);
     float tr = length(tp);
     float tang = atan(max(0.0, tp.y), tp.x);
-    float rays = smoothstep(0.16, 0.0, abs(fract(tang * 5.093) - 0.5)) * smoothstep(0.62, 0.06, tr) * step(horizon, p.y);
-    float arch = (smoothstep(0.009, 0.0, abs(tr - 0.26)) + smoothstep(0.007, 0.0, abs(tr - 0.42)) * 0.7) * step(horizon, p.y);
-    col += vec3(0.88, 0.72, 0.30) * (rays * 0.30 + arch * 0.48);
+    float rays = smoothstep(0.16, 0.0, abs(fract(tang * 5.093) - 0.5)) * smoothstep(0.64, 0.06, tr) * step(horizon, p.y);
+    float arch = (smoothstep(0.009, 0.0, abs(tr - 0.26)) + smoothstep(0.007, 0.0, abs(tr - 0.42)) * 0.75) * step(horizon, p.y);
+    col += vec3(0.88, 0.72, 0.30) * (rays * 0.34 + arch * 0.52);
 
   } else if (tid == 12.0) {
-    vec2 rp = p - vec2(-camShift.x * 0.3, horizon - 0.05);
+    // PASTEL: Translucent Watercolor Rainbow Arc + 3-Layer Parallax Cotton-Candy Cloud Isles!
+    vec2 rp = p - vec2(-camShift.x * 0.22, horizon - 0.05);
     float rr = length(rp);
-    if (p.y > horizon && rr > 0.26 && rr < 0.44) {
-      float rt = (rr - 0.26) / 0.18;
+    if (p.y > horizon && rr > 0.25 && rr < 0.45) {
+      float rt = (rr - 0.25) / 0.20;
       vec3 rb = mix(mix(vec3(0.64, 0.88, 1.0), vec3(0.84, 0.72, 1.0), smoothstep(0.0, 0.5, rt)),
                     vec3(1.0, 0.76, 0.88), smoothstep(0.5, 1.0, rt));
-      col = mix(col, rb, sin(rt * 3.14159) * 0.48);
+      col = mix(col, rb, sin(rt * 3.14159) * 0.52);
     }
-    float cl = vnoise((p + vec2(camShift.x * 0.22, 0.0)) * vec2(4.0, 5.5));
-    col = mix(col, vec3(1.0, 0.96, 1.0), smoothstep(0.45, 0.74, cl) * step(horizon - 0.02, p.y) * 0.58);
+    for (float clLayer = 0.0; clLayer < 2.0; clLayer += 1.0) {
+      float cl = vnoise((p + vec2(camShift.x * (0.2 + clLayer * 0.3), 0.0)) * vec2(3.8 + clLayer * 2.0, 5.5));
+      col = mix(col, clLayer < 0.5 ? vec3(1.0, 0.96, 1.0) : vec3(0.95, 0.90, 1.0), smoothstep(0.46, 0.74, cl) * step(horizon - 0.02, p.y) * 0.52);
+    }
 
   } else if (tid == 13.0) {
-    float bx = p.x + camShift.x * 0.35;
-    float stepH = horizon + 0.04 + 0.06 * floor(fract(sin(floor(bx * 6.0) * 12.9) * 43758.5) * 3.0);
-    if (p.y < stepH && p.y > horizon - 0.02) col = mix(col, vec3(0.00, 0.45, 0.70), 0.26);
-    float cr = length(p - vec2(-camShift.x * 0.3, horizon + 0.10));
-    col = mix(col, vec3(0.84, 0.37, 0.00), smoothstep(0.007, 0.0, abs(cr - 0.32)) * 0.48);
+    // COLORBLIND: Multi-Layer Okabe-Ito Architectural Blueprint Mesas & Precision Compass Arcs!
+    float bx1 = p.x + camShift.x * 0.25;
+    float s1 = horizon + 0.06 + 0.07 * floor(fract(sin(floor(bx1 * 5.0) * 12.9) * 43758.5) * 3.0);
+    if (p.y < s1 && p.y > horizon - 0.02) col = mix(col, vec3(0.00, 0.45, 0.70), 0.24);
+    float bx2 = p.x + camShift.x * 0.52;
+    float s2 = horizon + 0.02 + 0.05 * floor(fract(sin(floor(bx2 * 8.0) * 19.3) * 43758.5) * 3.0);
+    if (p.y < s2 && p.y > horizon - 0.02) col = mix(col, vec3(0.84, 0.37, 0.00), 0.22);
+    float cr = length(p - vec2(-camShift.x * 0.3, horizon + 0.12));
+    col = mix(col, vec3(0.84, 0.37, 0.00), smoothstep(0.007, 0.0, abs(cr - 0.32)) * 0.52);
 
   } else if (tid == 14.0) {
-    vec2 hd = fract((p + camShift * 0.15) * 34.0) - 0.5;
-    float dots = smoothstep(0.26, 0.16, length(hd)) * smoothstep(horizon, horizon + 0.48, p.y);
-    col = mix(col, vec3(0.96, 0.76, 0.16), dots * 0.32);
+    // COMIC BOOK: Increasingly Bold Cel-Shaded Pop-Art Sky with Dense Ben-Day Dots & Ink Cross-Hatching!
+    float inkIntensity = 0.45 + 0.55 * uDepth;
+    vec2 rDot = vec2(p.x + p.y, p.x - p.y) * (24.0 + 8.0 * uDepth);
+    float dotR = mix(0.14, 0.36, clamp((p.y - horizon) * 1.4, 0.0, 1.0)) * inkIntensity;
+    float benDay = smoothstep(dotR + 0.04, dotR - 0.04, length(fract(rDot) - 0.5));
+    col = mix(col, vec3(0.95, 0.72, 0.10), benDay * 0.52);
     vec2 mp = p - vec2(-camShift.x * 0.4, horizon + 0.14);
     float mang = atan(mp.y, mp.x);
-    float spokes = smoothstep(0.06, 0.0, abs(fract(mang * 7.639 + sin(floor(mang * 12.0)) * 0.12) - 0.5));
-    col = mix(col, vec3(0.88, 0.14, 0.26), spokes * smoothstep(0.24, 0.62, length(mp)) * (0.24 + uAudio * 0.22));
+    float spokes = smoothstep(0.07, 0.0, abs(fract(mang * 8.5 + sin(floor(mang * 12.0)) * 0.12) - 0.5));
+    col = mix(col, vec3(0.88, 0.12, 0.24), spokes * smoothstep(0.20, 0.58, length(mp)) * (0.34 + uDepth * 0.28 + uAudio * 0.22));
     float cx = p.x + camShift.x * 0.38;
-    float ch = horizon + 0.06 + hash21(vec2(floor(cx * 10.0), 4.0)) * 0.16;
+    float ch = horizon + 0.07 + hash21(vec2(floor(cx * 9.5), 4.0)) * 0.20;
     if (p.y < ch && p.y > horizon - 0.02) {
-      float inkEdge = smoothstep(0.01, 0.0, abs(p.y - ch));
-      col = mix(vec3(0.14, 0.38, 0.90), vec3(0.06, 0.06, 0.08), inkEdge);
+      float hatch1 = smoothstep(0.18, 0.06, abs(fract((cx + p.y) * 42.0) - 0.5));
+      float hatch2 = smoothstep(0.18, 0.06, abs(fract((cx - p.y) * 42.0) - 0.5));
+      float inkEdge = smoothstep(0.014, 0.0, abs(p.y - ch)) + smoothstep(0.04, 0.0, abs(fract(cx * 9.5) - 0.5) - 0.46);
+      vec3 bldg = mix(vec3(0.14, 0.38, 0.90), vec3(0.08, 0.18, 0.48), (hatch1 * 0.5 + hatch2 * 0.4) * inkIntensity);
+      col = mix(bldg, vec3(0.05, 0.05, 0.07), clamp(inkEdge, 0.0, 1.0));
     }
 
   } else if (tid == 15.0) {
+    // MANGA: Increasingly Bold Sumi-e Cel-Shaded Peaks, Dense Cross-Hatching, Screentone Dots & Crimson Moon!
+    float inkIntensity = 0.45 + 0.55 * uDepth;
+    vec2 sDot = vec2(p.x + p.y, p.x - p.y) * 34.0;
+    float sRad = mix(0.08, 0.30, clamp((p.y - horizon) * 1.5, 0.0, 1.0)) * inkIntensity;
+    float tone = smoothstep(sRad + 0.04, sRad - 0.04, length(fract(sDot) - 0.5));
+    col = mix(col, vec3(0.16, 0.16, 0.19), tone * 0.34);
     vec2 moonP = p - vec2(0.28 - camShift.x * 0.3, horizon + 0.24);
-    col = mix(col, vec3(0.84, 0.09, 0.24), smoothstep(0.14, 0.132, length(moonP)) * 0.88);
+    col = mix(col, vec3(0.84, 0.09, 0.24), smoothstep(0.145, 0.138, length(moonP)) * 0.92);
     vec2 mp = p - vec2(-camShift.x * 0.4, horizon + 0.14);
     float mang = atan(mp.y, mp.x);
-    float spokes = smoothstep(0.055, 0.0, abs(fract(mang * 8.2 + sin(floor(mang * 11.0)) * 0.14) - 0.5));
-    col = mix(col, vec3(0.08, 0.08, 0.10), spokes * smoothstep(0.26, 0.64, length(mp)) * (0.22 + uAudio * 0.24));
-    float mx = p.x + camShift.x * 0.32;
-    float mh = horizon + 0.05 + 0.11 * abs(sin(mx * 3.8)) + 0.04 * sin(mx * 11.5);
+    float spokes = smoothstep(0.06, 0.0, abs(fract(mang * 9.0 + sin(floor(mang * 11.0)) * 0.14) - 0.5));
+    col = mix(col, vec3(0.06, 0.06, 0.08), spokes * smoothstep(0.22, 0.60, length(mp)) * (0.32 + uDepth * 0.28 + uAudio * 0.22));
+    float mx = p.x + camShift.x * 0.34;
+    float mh = horizon + 0.06 + 0.12 * abs(sin(mx * 3.8)) + 0.04 * sin(mx * 11.5);
     if (p.y < mh && p.y > horizon - 0.02) {
-      col = mix(vec3(0.16, 0.16, 0.19), vec3(0.06, 0.06, 0.08), smoothstep(mh - 0.02, mh, p.y));
+      float h1 = smoothstep(0.18, 0.05, abs(fract((mx + p.y) * 48.0) - 0.5));
+      float h2 = smoothstep(0.18, 0.05, abs(fract((mx - p.y) * 48.0) - 0.5));
+      float ridge = smoothstep(0.015, 0.0, abs(p.y - mh));
+      col = mix(vec3(0.84, 0.84, 0.86), vec3(0.08, 0.08, 0.10), clamp((h1 * 0.55 + h2 * 0.45) * inkIntensity + ridge, 0.0, 1.0));
     }
 
   } else if (tid == 16.0) {
-    float ar = length(p - vec2(-camShift.x * 0.32, horizon + 0.20));
-    col = mix(col, vec3(0.98, 0.62, 0.76), smoothstep(0.18, 0.14, ar) * 0.68);
-    col += vec3(0.92, 0.76, 0.28) * exp(-ar * 4.8) * 0.28;
-    float th = horizon + 0.05 + 0.055 * sin((p.x + camShift.x * 0.25) * 4.2);
-    if (p.y < th && p.y > horizon - 0.02) col = mix(col, vec3(0.12, 0.54, 0.52), 0.55);
+    // ARIZONA: Sakura Rising Sun, 2-Layer Misty Pagoda Hills & Overhanging Cherry-Blossom Branches!
+    float ar = length(p - vec2(-camShift.x * 0.30, horizon + 0.20));
+    col = mix(col, vec3(0.98, 0.62, 0.76), smoothstep(0.18, 0.14, ar) * 0.72);
+    col += vec3(0.92, 0.76, 0.28) * exp(-ar * 4.6) * 0.30;
+    float th1 = horizon + 0.07 + 0.05 * sin((p.x + camShift.x * 0.22) * 3.6);
+    if (p.y < th1 && p.y > horizon - 0.02) col = mix(col, vec3(0.18, 0.62, 0.58), 0.52);
+    float th2 = horizon + 0.03 + 0.045 * sin((p.x + camShift.x * 0.48) * 5.2 + 1.8);
+    if (p.y < th2 && p.y > horizon - 0.02) col = mix(col, vec3(0.09, 0.46, 0.44), 0.68);
     for (float s = -1.0; s <= 1.0; s += 2.0) {
-      vec2 bp = p - vec2(s * 0.66 - camShift.x * 0.4, horizon + 0.28);
-      float bl = length(bp);
-      col = mix(col, vec3(1.0, 0.64, 0.80), smoothstep(0.22, 0.06, bl) * (0.45 + 0.35 * vnoise(bp * 24.0)));
+      vec2 bp = p - vec2(s * 0.64 - camShift.x * 0.45, horizon + 0.28);
+      col = mix(col, vec3(1.0, 0.64, 0.80), smoothstep(0.24, 0.05, length(bp)) * (0.48 + 0.38 * vnoise(bp * 24.0)));
     }
 
   } else {
     vec2 rp = p - vec2(-camShift.x * 0.35, horizon + 0.14);
-    col = mix(col, uRimCol, smoothstep(0.01, 0.0, abs(length(rp) - 0.26)) * 0.65);
+    col = mix(col, uRimCol, smoothstep(0.01, 0.0, abs(length(rp) - 0.26)) * 0.68);
   }
 
-  // === 18 BESPOKE 3D RAY-PROJECTED PERSPECTIVE FLOORS / LANDSCAPES ===
+  // ========================================================================
+  // PERSPECTIVE FLOORS FOR HORIZON-BASED THEMES
+  // ========================================================================
   if (p.y < localHorizon) {
-    float dy = max(0.012, localHorizon - p.y);
+    float dy = max(0.010, localHorizon - p.y);
     float z = 0.85 / dy;
     float x = (p.x + camShift.x * 1.15) * z;
-    float zScroll = z - uTime * (0.25 + uAudio * 0.9);
-    float fog = exp(-z * 0.095);
+    float fog = exp(-z * (tid == 1.0 ? 0.065 : 0.095));
 
     vec3 fl = uFloorCol;
 
-    if (tid == 0.0) {
-      float pathCurve = sin(z * 0.35) * 1.1;
-      float onPath = smoothstep(1.35, 0.45, abs(x - pathCurve));
-      float moss = vnoise(vec2(x * 1.4, z * 1.4));
-      vec3 forestGround = mix(vec3(0.14, 0.38, 0.18), vec3(0.24, 0.54, 0.25), moss);
-      vec3 trailCol = mix(vec3(0.56, 0.42, 0.26), vec3(0.72, 0.56, 0.36), vnoise(vec2(x * 3.2, z * 1.8)));
-      fl = mix(forestGround, trailCol, onPath * 0.85);
-      float dapple = smoothstep(0.52, 0.82, vnoise(vec2(x * 0.85 + sin(uTime * 0.25) * 0.2, z * 0.85)));
-      fl += vec3(0.95, 0.92, 0.54) * dapple * 0.24;
+    if (tid == 1.0) {
+      // SYNTHWAVE: Hyper-stretching endless neon laser highway converging directly into the far-off sunrise!
+      float zStretch = z * 1.35 - uTime * (0.55 + uAudio * 1.35);
+      vec2 g = abs(fract(vec2(x * 1.15, zStretch * 0.9)) - 0.5);
+      float lw = 0.028 + 0.004 * z;
+      float gridX = smoothstep(lw, 0.0, g.x);
+      float gridZ = smoothstep(lw, 0.0, g.y);
+      float centerGlow = exp(-abs(x) * 0.65) * exp(-z * 0.04);
+      fl = vec3(0.04, 0.01, 0.12) + vec3(1.0, 0.26, 0.62) * centerGlow * 0.45;
+      fl = mix(fl, uFillCol, gridX * (0.95 + uLow * 0.5));
+      fl = mix(fl, uRimCol, gridZ * (0.85 + uAudio * 0.4));
+      float sunReflect = exp(-abs(p.x + camShift.x * 0.28) * 4.5) * exp(-dy * 4.2);
+      fl += vec3(1.0, 0.62, 0.32) * sunReflect * 0.95;
 
     } else if (tid == 5.0) {
       float hillWave = sin(x * 0.65 + 0.5) * cos(z * 0.55) + 0.45 * sin(x * 1.25 - z * 0.9);
@@ -438,43 +689,23 @@ void main() {
       vec3 plushCol = mix(vec3(1.0, 0.78, 0.88), vec3(1.0, 0.90, 0.95), chk);
       fl = plushCol * domeLit;
       vec2 seam = abs(qf - 0.5);
-      float seamLine = smoothstep(0.45, 0.495, max(seam.x, seam.y));
-      fl = mix(fl, vec3(0.92, 0.34, 0.60), seamLine * 0.62);
+      fl = mix(fl, vec3(0.92, 0.34, 0.60), smoothstep(0.45, 0.495, max(seam.x, seam.y)) * 0.62);
       vec2 corner = min(qf, 1.0 - qf);
-      fl = mix(fl, vec3(1.0, 0.98, 1.0), smoothstep(0.11, 0.05, length(corner)) * 0.85);
-
-    } else if (tid == 7.0) {
-      float shoreLine = -0.35 + sin(z * 0.45 + 0.6) * 1.05 + sin(uTime * 1.15 + z * 0.25) * 0.28;
-      float sandToSea = smoothstep(shoreLine - 0.42, shoreLine + 0.42, x);
-      float ripple = sin(x * 4.5 + z * 2.2) * 0.5 + 0.5;
-      float grain = vnoise(vec2(x * 6.0, z * 6.0));
-      vec3 drySand = mix(vec3(0.91, 0.78, 0.54), vec3(0.98, 0.88, 0.66), ripple * 0.65 + grain * 0.35);
-      float wetZone = smoothstep(shoreLine - 1.3, shoreLine, x) * (1.0 - sandToSea);
-      vec3 sandCol = mix(drySand, vec3(0.74, 0.58, 0.36), wetZone * 0.65);
-      float w1 = sin(x * 1.8 + uTime * 1.7) * cos(z * 1.4 - uTime * 1.2);
-      float w2 = sin(x * 3.1 - z * 2.2 + uTime * 2.1) * 0.5;
-      float wave = (w1 + w2) * (0.5 + uLow * 0.55);
-      vec3 seaCol = mix(vec3(0.03, 0.46, 0.66), vec3(0.14, 0.82, 0.90), clamp(wave * 0.5 + 0.5, 0.0, 1.0));
-      float glitter = pow(max(0.0, wave), 4.0) * exp(-abs(p.x - 0.32) * 3.6);
-      seaCol += vec3(1.0, 0.92, 0.64) * glitter * 1.35;
-      fl = mix(sandCol, seaCol, sandToSea);
-      float foamBand = exp(-pow((x - shoreLine) * 3.6, 2.0));
-      float lace = smoothstep(0.32, 0.75, vnoise(vec2(x * 4.5, z * 4.5 - uTime * 0.8)));
-      fl = mix(fl, vec3(0.98, 0.99, 1.0), foamBand * (0.55 + 0.45 * lace));
+      fl = mix(fl, vec3(1.0, 0.98, 1.0), smoothstep(0.11, 0.05, length(corner)) * 0.88);
 
     } else if (tid == 2.0) {
       vec2 g = abs(fract(vec2(x, z) * 0.95) - 0.5);
       float line = smoothstep(0.045 + 0.004 * z, 0.0, min(g.x, g.y));
-      fl = mix(vec3(0.22, 0.07, 0.44), vec3(0.32, 0.11, 0.58), step(0.5, fract(z * 0.45)));
+      fl = mix(vec3(0.22, 0.07, 0.46), vec3(0.34, 0.12, 0.62), step(0.5, fract(z * 0.45)));
       fl = mix(fl, uGridCol, line * (0.85 + uLow * 0.5));
       float rail = smoothstep(0.12, 0.02, abs(abs(x) - 1.35));
-      fl += vec3(0.55, 1.0, 0.18) * rail * (0.65 + uAudio * 0.45);
+      fl += vec3(0.55, 1.0, 0.18) * rail * (0.68 + uAudio * 0.45);
 
     } else if (tid == 11.0) {
       float chk = mod(floor(x * 0.75) + floor(z * 0.75), 2.0);
-      fl = mix(vec3(0.07, 0.07, 0.10), vec3(0.36, 0.34, 0.33), chk);
+      fl = mix(vec3(0.07, 0.07, 0.10), vec3(0.38, 0.36, 0.34), chk);
       vec2 g = abs(fract(vec2(x, z) * 0.75) - 0.5);
-      fl = mix(fl, uGridCol, smoothstep(0.04, 0.0, min(g.x, g.y)) * 0.75);
+      fl = mix(fl, uGridCol, smoothstep(0.04, 0.0, min(g.x, g.y)) * 0.78);
 
     } else if (tid == 12.0) {
       float m1 = vnoise(vec2(x * 0.65, z * 0.65 - uTime * 0.18));
@@ -482,27 +713,34 @@ void main() {
       fl = mix(vec3(0.92, 0.86, 1.0), vec3(1.0, 0.88, 0.96), m1);
       fl = mix(fl, vec3(0.82, 0.94, 1.0), m2 * 0.35);
 
+    } else if (tid == 14.0 || tid == 15.0) {
+      float inkStrength = 0.45 + 0.55 * uDepth;
+      vec2 g = abs(fract(vec2(x, z) * 0.90) - 0.5);
+      float line = smoothstep(0.045 + 0.004 * z, 0.0, min(g.x, g.y));
+      float h1 = smoothstep(0.20, 0.06, abs(fract((x + z) * 3.8) - 0.5));
+      float h2 = smoothstep(0.20, 0.06, abs(fract((x - z) * 3.8) - 0.5));
+      float dotPat = smoothstep(0.28, 0.18, length(fract(vec2(x, z) * 3.5) - 0.5));
+      fl = mix(fl, vec3(0.06, 0.06, 0.08), clamp(line * 0.85 + (h1 * 0.18 + h2 * 0.14 + dotPat * 0.16) * inkStrength, 0.0, 0.92));
+
     } else if (tid == 16.0) {
       float rip = sin(length(vec2(x * 0.8, z - 4.0)) * 3.8 - uTime * 1.6) * 0.5 + 0.5;
       fl = mix(vec3(0.56, 0.84, 0.80), vec3(0.78, 0.95, 0.92), rip * 0.6);
-      fl = mix(fl, vec3(0.94, 0.78, 0.30), smoothstep(0.90, 0.98, rip) * 0.45);
+      fl = mix(fl, vec3(0.94, 0.78, 0.30), smoothstep(0.90, 0.98, rip) * 0.48);
 
     } else {
-      float scale = tid == 1.0 ? 1.15 : 0.95;
-      vec2 g = abs(fract(vec2(x, tid == 1.0 ? zScroll : z) * scale) - 0.5);
+      vec2 g = abs(fract(vec2(x, z) * 0.95) - 0.5);
       float lw = 0.035 + 0.004 * z;
       float line = smoothstep(lw, 0.0, min(g.x, g.y));
-      float glow = tid == 1.0 || tid == 10.0 ? (0.85 + uLow * 0.55) : 0.48;
-      fl = mix(fl, uGridCol, line * glow);
+      fl = mix(fl, uGridCol, line * 0.52);
     }
 
     float floorSpot = exp(-length(vec2(x * 0.14 - (uLight.x - 0.5) * 1.4, (z - 4.0) * 0.18)) * 1.4);
-    fl += mix(uFillCol, uRimCol, 0.5) * floorSpot * (0.24 + uAudio * 0.32);
+    fl += mix(uFillCol, uRimCol, 0.5) * floorSpot * (0.22 + uAudio * 0.30);
 
-    col = mix(uSkyBot, fl, fog);
+    col = mix(tid == 1.0 ? vec3(0.95, 0.40, 0.58) : uSkyBot, fl, fog);
   }
 
-  fragColor = vec4(col, clamp(0.32 + uDepth * 0.68, 0.0, 1.0));
+  fragColor = vec4(col, clamp(0.36 + uDepth * 0.64, 0.0, 1.0));
 }`;
 
 /* ============================================================================
@@ -598,12 +836,21 @@ uniform vec3 uKeyCol;
 uniform vec3 uFillCol;
 uniform vec3 uRimCol;
 uniform vec3 uLightPos;
-uniform float uStyle;   // 0=standard, 1=neon-edge, 2=ice-cream-sandwich, 3=comic-cel, 4=glossy
+uniform float uStyle;
+uniform float uTheme;
+uniform float uDepth;
+uniform float uTime;
 uniform float uSpecStr;
 uniform float uRough;
 uniform float uAudio;
 
 out vec4 fragColor;
+
+float bHash(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.5);
+  return fract(p.x * p.y);
+}
 
 void main() {
   vec3 N = normalize(vNorm);
@@ -612,52 +859,158 @@ void main() {
   vec3 L2 = normalize(vec3(-520.0, 220.0, 480.0) - vWorldPos);
   vec3 L3 = normalize(vec3(480.0, -240.0, 420.0) - vWorldPos);
 
+  float tid = floor(uTheme + 0.5);
   vec3 base = vBaseCol;
+  float specMul = 1.0;
+  float matRough = uRough;
 
-  // Ice Cream Theme (style 2): True 3-layer chocolate wafer + thick pastel cream sandwich!
-  if (uStyle > 1.5 && uStyle < 2.5 && vRest < 0.5) {
+  // === 18 BESPOKE PROCEDURAL MATERIALS MATCHING EACH THEME'S SURROUNDING WORLD ===
+  if (tid == 0.0) {
+    float ring = sin(vUv.x * 18.0 + sin(vUv.y * 10.0) * 1.5 + vLocalPos.z * 12.0) * 0.5 + 0.5;
+    float fiber = bHash(vec2(floor(vUv.x * 64.0), floor(vUv.y * 10.0)));
+    base = mix(base * 0.74, base * 1.12, ring * 0.78 + fiber * 0.22);
+  } else if (tid == 1.0) {
+    float refl = smoothstep(0.45, 0.55, vUv.y + N.y * 0.35);
+    base = mix(base, mix(vec3(1.0, 0.22, 0.72), vec3(0.0, 0.94, 1.0), refl), 0.24);
+    specMul = 1.35;
+  } else if (tid == 2.0) {
+    vec2 g = abs(fract(vUv * 3.0) - 0.5);
+    float seam = smoothstep(0.44, 0.49, max(g.x, g.y));
+    base = mix(base, vec3(0.32, 0.10, 0.58), seam * 0.48);
+    if (vAccent > 0.5) base = mix(base, vec3(0.55, 1.0, 0.18), seam * 0.65);
+  } else if (tid == 3.0) {
+    vec2 h = fract(vUv * vec2(12.0, 8.0)) - 0.5;
+    float weave = smoothstep(0.36, 0.12, length(h));
+    base *= (0.90 + 0.14 * weave);
+    specMul = 1.25;
+  } else if (tid == 4.0) {
+    float groove = smoothstep(0.025, 0.0, abs(vUv.y - 0.72)) + smoothstep(0.02, 0.0, abs(vUv.x - 0.18));
+    base = mix(base, vec3(0.24, 0.22, 0.18), clamp(groove, 0.0, 1.0) * 0.55);
+  } else if (tid == 5.0 && vRest < 0.5) {
     float ay = abs(vLocalPos.y);
     if (ay > 0.24) {
-      float dimple = sin(vLocalPos.x * 26.0) * sin(vLocalPos.z * 26.0) * 0.06;
+      float dimple = sin(vLocalPos.x * 28.0) * sin(vLocalPos.z * 28.0) * 0.07;
       base = vec3(0.28, 0.14, 0.07) + dimple;
     } else {
       base = mix(vBaseCol, vec3(1.0, 0.96, 0.92), 0.22);
     }
+  } else if (tid == 6.0) {
+    vec2 q = abs(fract(vec2(vUv.x + vUv.y, vUv.x - vUv.y) * 3.0) - 0.5);
+    float stitch = smoothstep(0.42, 0.49, max(q.x, q.y));
+    base = mix(base, vec3(1.0, 0.94, 0.98), (1.0 - stitch) * 0.12);
+    base = mix(base, vec3(0.92, 0.34, 0.62), stitch * 0.26);
+  } else if (tid == 7.0) {
+    float grain = bHash(floor(vUv * 42.0));
+    if (vAccent > 0.5) {
+      float caust = sin(vUv.x * 18.0 + uTime * 2.0) * cos(vUv.y * 16.0 - uTime * 1.6) * 0.5 + 0.5;
+      base = mix(base, vec3(0.24, 0.92, 0.96), caust * 0.35);
+      specMul = 1.4;
+    } else {
+      base *= (0.92 + 0.16 * grain);
+    }
+  } else if (tid == 8.0) {
+    // Deep sapphire cosmic obsidian with swirling nebula sheen & twinkling star flecks
+    base = max(base, vec3(0.08, 0.14, 0.28));
+    float neb = sin(vUv.x * 9.0 + vUv.y * 6.0 + uTime * 0.35) * 0.5 + 0.5;
+    base = mix(base, vec3(0.16, 0.30, 0.62), neb * 0.38);
+    vec2 sc = floor(vUv * 18.0);
+    float sr = bHash(sc);
+    if (sr > 0.86) {
+      float tw = 0.65 + 0.35 * sin(uTime * 3.2 + sr * 40.0);
+      base += mix(vec3(0.65, 0.88, 1.0), vec3(1.0, 0.92, 0.58), fract(sr * 17.0)) * tw * 0.85;
+    }
+    specMul = 1.45;
+  } else if (tid == 9.0) {
+    float panel = smoothstep(0.022, 0.0, abs(vUv.x - 0.22)) + smoothstep(0.022, 0.0, abs(vUv.y - 0.78));
+    vec2 corner = min(abs(vUv - 0.12), abs(vUv - 0.88));
+    float bolt = smoothstep(0.045, 0.02, length(corner));
+    base = mix(base, vec3(0.18, 0.24, 0.32), clamp(panel * 0.55 + bolt * 0.45, 0.0, 0.85));
+  } else if (tid == 10.0) {
+    vec2 dc = fract(vUv * 5.0) - 0.5;
+    float tread = smoothstep(0.22, 0.06, length(vec2(dc.x + dc.y, (dc.x - dc.y) * 2.2)));
+    vec2 rc = min(abs(vUv - 0.11), abs(vUv - 0.89));
+    float rivet = smoothstep(0.055, 0.022, length(rc));
+    base = mix(base * 0.88, base * 1.15, tread * 0.75);
+    base = mix(base, vec3(0.95, 1.0, 0.35), rivet * 0.55);
+  } else if (tid == 11.0) {
+    float tw = sin((vUv.x * 24.0 + (fract(vUv.x * 4.0) > 0.5 ? vUv.y : -vUv.y) * 24.0)) * 0.5 + 0.5;
+    base *= (0.90 + 0.16 * tw);
+    specMul = 1.3;
+  } else if (tid == 12.0) {
+    float g = bHash(floor(vUv * 36.0));
+    base *= (0.94 + 0.10 * g);
+  } else if (tid == 13.0) {
+    float dLine = smoothstep(0.06, 0.0, abs(fract((vUv.x + vUv.y) * 6.0) - 0.5));
+    base = mix(base, base * 1.14, dLine * 0.35);
+  } else if (tid == 16.0) {
+    float brush = sin(vUv.x * 45.0) * 0.05;
+    vec2 dewCell = fract(vUv * 7.0) - 0.5;
+    float dew = smoothstep(0.18, 0.06, length(dewCell)) * step(0.65, bHash(floor(vUv * 7.0)));
+    base = base * (0.96 + brush) + vec3(0.95, 1.0, 1.0) * dew * 0.28;
+    specMul = 1.25;
+  } else if (tid == 17.0) {
+    float weave = (sin(vUv.x * 38.0) * sin(vUv.y * 38.0)) * 0.06;
+    base *= (1.0 + weave);
   }
 
   float diff1 = max(dot(N, L1), 0.0);
   float diff2 = max(dot(N, L2), 0.0);
   float diff3 = max(dot(N, L3), 0.0);
 
-  if (uStyle > 2.5 && uStyle < 3.5) {
-    diff1 = diff1 > 0.6 ? 1.0 : diff1 > 0.25 ? 0.62 : 0.34;
-    diff2 *= 0.45;
+  bool isCelTheme = (tid == 14.0 || tid == 15.0);
+  if (isCelTheme) {
+    diff1 = diff1 > 0.62 ? 1.0 : diff1 > 0.26 ? 0.58 : 0.24;
+    diff2 *= 0.30;
   }
 
   vec3 H = normalize(L1 + V);
-  float spec = pow(max(dot(N, H), 0.0), uRough) * uSpecStr;
+  float spec = pow(max(dot(N, H), 0.0), matRough) * uSpecStr * specMul;
   float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
 
-  vec3 lit = base * (0.40 + diff1 * 0.72 * uKeyCol + diff2 * 0.34 * uFillCol + diff3 * 0.26 * uRimCol)
+  vec3 lit = base * (0.42 + diff1 * 0.72 * uKeyCol + diff2 * 0.32 * uFillCol + diff3 * 0.24 * uRimCol)
            + uKeyCol * spec
-           + uRimCol * fresnel * (0.42 + vEmissive * 0.50)
-           + base * (vEmissive * 0.56 + uAudio * 0.12);
+           + uRimCol * fresnel * (0.40 + vEmissive * 0.48)
+           + base * (vEmissive * 0.54 + uAudio * 0.12);
+
+  if (isCelTheme) {
+    float inkAmt = 0.55 + 0.45 * uDepth;
+    vec2 rotUv = vec2(vUv.x + vUv.y, vUv.x - vUv.y);
+    float shadeMask = clamp((1.0 - diff1) * 1.15 + vRest * 0.55, 0.0, 1.0);
+    float h1 = smoothstep(0.22, 0.06, abs(fract(rotUv.x * (tid == 15.0 ? 11.0 : 8.5)) - 0.5));
+    float h2 = smoothstep(0.22, 0.06, abs(fract(rotUv.y * (tid == 15.0 ? 11.0 : 8.5)) - 0.5));
+    float crossHatch = clamp(h1 * smoothstep(0.18, 0.50, shadeMask) + h2 * smoothstep(0.48, 0.82, shadeMask), 0.0, 1.0);
+    float dotFreq = tid == 15.0 ? 14.0 : 9.5;
+    float dotRad = (0.20 + 0.16 * shadeMask) * inkAmt;
+    float benDay = smoothstep(dotRad + 0.04, dotRad - 0.04, length(fract(rotUv * dotFreq) - 0.5));
+    float lum = dot(base, vec3(0.299, 0.587, 0.114));
+    // On very dark manga ink blocks, use classic white screentone & sumi-e reverse hatching so cel detail pops!
+    if (tid == 15.0 && lum < 0.28) {
+      lit = max(lit, vec3(0.16, 0.16, 0.20));
+      float litMask = smoothstep(0.30, 0.85, diff1);
+      vec3 paperCol = vec3(0.92, 0.92, 0.94);
+      lit = mix(lit, paperCol, clamp((benDay * 0.42 + h1 * 0.34 * litMask) * inkAmt, 0.0, 0.72));
+    } else {
+      vec3 inkCol = vec3(0.05, 0.05, 0.07);
+      lit = mix(lit, inkCol, clamp(crossHatch * 0.62 * inkAmt + benDay * (tid == 14.0 ? 0.28 : 0.34) * inkAmt, 0.0, 0.82));
+    }
+  }
 
   vec2 edgeDist = abs(vUv - 0.5);
   float border = smoothstep(0.41, 0.495, max(edgeDist.x, edgeDist.y));
   if (uStyle > 0.5 && uStyle < 1.5) {
     vec3 edgeCol = vAccent > 0.5 ? uRimCol : mix(uFillCol, uRimCol, 0.45);
-    lit = mix(lit, edgeCol * (1.28 + vEmissive * 0.55), border * (vRest > 0.5 ? 0.38 : 0.88));
-  } else if (uStyle > 2.5 && uStyle < 3.5) {
-    lit = mix(lit, vec3(0.06, 0.06, 0.08), border * 0.94);
+    lit = mix(lit, edgeCol * (1.28 + vEmissive * 0.55), border * (vRest > 0.5 ? 0.45 : 0.88));
+  } else if (isCelTheme) {
+    float thickBorder = smoothstep(0.38, 0.46, max(edgeDist.x, edgeDist.y));
+    lit = mix(lit, vec3(0.04, 0.04, 0.06), thickBorder * 0.98);
   } else if (vAccent > 0.5) {
     lit = mix(lit, uRimCol * 1.18, border * 0.58);
   } else {
     lit += vec3(0.16) * border * (1.0 - vRest);
   }
 
-  float alpha = vRest > 0.5 ? 0.46 : 0.99;
-  fragColor = vec4(lit, alpha);
+  float alpha = isCelTheme ? (vRest > 0.5 ? 0.94 : 1.0) : (vRest > 0.5 ? 0.62 : 1.0);
+  fragColor = vec4(lit * alpha, alpha);
 }`;
 
 /* ============================================================================
@@ -1003,7 +1356,7 @@ function initWebGL2() {
     beatProg = compileProgram(bgl, BEAT_VS, BEAT_FS);
     flairProg = compileProgram(bgl, FLAIR_VS, FLAIR_FS);
 
-    for (const u of ['uRes','uDepth','uCamTilt','uDeckRot','uKeyCol','uFillCol','uRimCol','uLightPos','uStyle','uSpecStr','uRough','uAudio']) {
+    for (const u of ['uRes','uDepth','uCamTilt','uDeckRot','uKeyCol','uFillCol','uRimCol','uLightPos','uStyle','uTheme','uTime','uSpecStr','uRough','uAudio']) {
       bLoc[u] = bgl.getUniformLocation(beatProg, u);
     }
     fLoc.uRes = bgl.getUniformLocation(flairProg, 'uRes');
@@ -1465,7 +1818,7 @@ function renderLoop(now) {
       if (instCount > 0) {
         bgl.enable(bgl.DEPTH_TEST);
         bgl.enable(bgl.BLEND);
-        bgl.blendFunc(bgl.SRC_ALPHA, bgl.ONE_MINUS_SRC_ALPHA);
+        bgl.blendFunc(bgl.ONE, bgl.ONE_MINUS_SRC_ALPHA);
 
         bgl.useProgram(beatProg);
         bgl.bindBuffer(bgl.ARRAY_BUFFER, instBuf);
@@ -1480,6 +1833,8 @@ function renderLoop(now) {
         bgl.uniform3fv(bLoc.uRimCol, isRand ? randPal.accent : prof.rim);
         bgl.uniform3f(bLoc.uLightPos, lightX, lightY, 640);
         bgl.uniform1f(bLoc.uStyle, prof.style);
+        bgl.uniform1f(bLoc.uTheme, prof.id);
+        bgl.uniform1f(bLoc.uTime, phaseSec);
         bgl.uniform1f(bLoc.uSpecStr, prof.spec);
         bgl.uniform1f(bLoc.uRough, prof.rough);
         bgl.uniform1f(bLoc.uAudio, realEnergy);
@@ -1545,8 +1900,8 @@ function renderLoop(now) {
 
   const settling = Math.abs(targetNx - smoothNx) > 0.003 || Math.abs(targetNy - smoothNy) > 0.003;
   if (dirtyFrames > 0) dirtyFrames--;
-  const isAnimatedTheme = prof.id === 1 || prof.id === 2 || prof.id === 7 || prof.id === 8;
-  if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || (isAnimatedTheme && norm > 0 && ptr.active > 0.01)) {
+  const isAnimatedTheme = prof.id === 0 || prof.id === 1 || prof.id === 2 || prof.id === 7 || prof.id === 8 || prof.id === 10;
+  if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || (isAnimatedTheme && norm > 0 && !isSoftwareGL)) {
     rafId = requestAnimationFrame(renderLoop);
   }
 }
