@@ -42,24 +42,24 @@ const PRESETS = [
 
 // Theme IDs mapped directly to GPU shader uniforms + 3D beat shape/lighting/flair profiles
 const THEME_PROFILES = {
-  default:      { id: 0,  shape: 0, style: 0, flair: 0, key: [1.00, 0.94, 0.78], fill: [0.22, 0.72, 0.34], rim: [0.96, 0.68, 0.18], skyTop: [0.94, 0.84, 0.68], skyBot: [0.98, 0.91, 0.76], floor: [0.64, 0.48, 0.30], grid: [0.16, 0.56, 0.24], spec: 0.52, rough: 32 },
-  synthwave:    { id: 1,  shape: 0, style: 1, flair: 1, key: [1.00, 0.38, 0.90], fill: [0.00, 0.96, 1.00], rim: [1.00, 0.16, 0.83], skyTop: [0.04, 0.01, 0.12], skyBot: [0.18, 0.03, 0.32], floor: [0.05, 0.01, 0.14], grid: [0.00, 0.96, 1.00], spec: 0.95, rough: 64 },
-  evangelion01: { id: 2,  shape: 1, style: 1, flair: 2, key: [1.00, 0.64, 0.20], fill: [0.55, 1.00, 0.18], rim: [1.00, 0.48, 0.04], skyTop: [0.20, 0.06, 0.42], skyBot: [0.38, 0.13, 0.64], floor: [0.24, 0.08, 0.48], grid: [1.00, 0.54, 0.12], spec: 0.88, rough: 48 },
-  spiderMan:    { id: 3,  shape: 0, style: 4, flair: 3, key: [1.00, 0.88, 0.64], fill: [0.16, 0.48, 1.00], rim: [0.92, 0.12, 0.18], skyTop: [0.03, 0.08, 0.20], skyBot: [0.09, 0.20, 0.42], floor: [0.04, 0.10, 0.22], grid: [0.40, 0.72, 1.00], spec: 1.00, rough: 80 },
-  nierAutomata: { id: 4,  shape: 0, style: 0, flair: 0, key: [1.00, 0.97, 0.90], fill: [0.78, 0.72, 0.54], rim: [0.85, 0.70, 0.32], skyTop: [0.79, 0.76, 0.68], skyBot: [0.88, 0.86, 0.78], floor: [0.72, 0.69, 0.60], grid: [0.34, 0.32, 0.27], spec: 0.44, rough: 26 },
-  iceCream:     { id: 5,  shape: 0, style: 2, flair: 4, key: [1.00, 0.97, 0.90], fill: [1.00, 0.54, 0.76], rim: [0.48, 0.92, 0.88], skyTop: [0.98, 0.89, 0.80], skyBot: [0.96, 0.85, 0.74], floor: [0.88, 0.72, 0.50], grid: [0.68, 0.44, 0.20], spec: 1.18, rough: 78 },
-  helloKitty:   { id: 6,  shape: 2, style: 4, flair: 4, key: [1.00, 0.95, 0.98], fill: [1.00, 0.44, 0.68], rim: [1.00, 0.88, 0.94], skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], spec: 0.24, rough: 14 },
-  beach:        { id: 7,  shape: 0, style: 0, flair: 0, key: [1.00, 0.84, 0.50], fill: [0.06, 0.76, 0.86], rim: [1.00, 0.52, 0.32], skyTop: [0.56, 0.85, 0.98], skyBot: [0.99, 0.88, 0.66], floor: [0.05, 0.58, 0.74], grid: [0.45, 0.92, 0.98], spec: 0.92, rough: 68 },
-  dark:         { id: 8,  shape: 0, style: 1, flair: 4, key: [0.86, 0.94, 1.00], fill: [0.36, 0.66, 1.00], rim: [0.99, 0.88, 0.28], skyTop: [0.02, 0.04, 0.09], skyBot: [0.05, 0.09, 0.20], floor: [0.03, 0.05, 0.11], grid: [0.48, 0.76, 1.00], spec: 0.88, rough: 64 },
-  gundam:       { id: 9,  shape: 0, style: 1, flair: 1, key: [1.00, 1.00, 1.00], fill: [0.00, 0.40, 0.82], rim: [0.92, 0.10, 0.15], skyTop: [0.82, 0.86, 0.91], skyBot: [0.92, 0.94, 0.97], floor: [0.76, 0.80, 0.85], grid: [0.00, 0.36, 0.72], spec: 0.88, rough: 54 },
-  hiVis:        { id: 10, shape: 0, style: 1, flair: 2, key: [0.98, 1.00, 0.42], fill: [0.00, 1.00, 0.40], rim: [0.00, 1.00, 1.00], skyTop: [0.04, 0.05, 0.04], skyBot: [0.09, 0.11, 0.06], floor: [0.05, 0.06, 0.05], grid: [0.94, 1.00, 0.00], spec: 0.88, rough: 52 },
-  tuxedo:       { id: 11, shape: 3, style: 4, flair: 4, key: [1.00, 0.94, 0.80], fill: [0.88, 0.78, 0.42], rim: [0.96, 0.98, 1.00], skyTop: [0.88, 0.86, 0.82], skyBot: [0.95, 0.94, 0.90], floor: [0.14, 0.14, 0.17], grid: [0.83, 0.69, 0.22], spec: 1.35, rough: 96 },
-  pastel:       { id: 12, shape: 2, style: 4, flair: 4, key: [1.00, 0.96, 1.00], fill: [0.76, 0.54, 0.98], rim: [0.24, 0.75, 0.98], skyTop: [0.94, 0.90, 1.00], skyBot: [0.99, 0.94, 0.98], floor: [0.92, 0.88, 0.98], grid: [0.72, 0.52, 0.94], spec: 0.58, rough: 34 },
-  colorblind:   { id: 13, shape: 1, style: 0, flair: 0, key: [1.00, 1.00, 1.00], fill: [0.00, 0.45, 0.70], rim: [0.84, 0.37, 0.00], skyTop: [0.92, 0.95, 0.98], skyBot: [0.97, 0.98, 0.99], floor: [0.86, 0.90, 0.94], grid: [0.00, 0.45, 0.70], spec: 0.48, rough: 28 },
-  comicBook:    { id: 14, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 0.94], fill: [0.88, 0.12, 0.28], rim: [0.14, 0.38, 0.92], skyTop: [1.00, 0.95, 0.80], skyBot: [1.00, 0.98, 0.90], floor: [0.98, 0.91, 0.68], grid: [0.08, 0.08, 0.10], spec: 0.22, rough: 14 },
-  manga:        { id: 15, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 1.00], fill: [0.35, 0.35, 0.40], rim: [0.86, 0.08, 0.24], skyTop: [0.92, 0.92, 0.93], skyBot: [0.98, 0.98, 0.98], floor: [0.88, 0.88, 0.90], grid: [0.08, 0.08, 0.10], spec: 0.26, rough: 16 },
-  arizonaTea:   { id: 16, shape: 2, style: 4, flair: 4, key: [1.00, 0.95, 0.86], fill: [0.08, 0.72, 0.65], rim: [0.95, 0.45, 0.72], skyTop: [0.78, 0.94, 0.92], skyBot: [0.92, 0.98, 0.96], floor: [0.66, 0.88, 0.85], grid: [0.08, 0.56, 0.52], spec: 0.80, rough: 52 },
-  random:       { id: 17, shape: 0, style: 1, flair: 0, key: [1.00, 1.00, 1.00], fill: [0.22, 0.74, 0.97], rim: [0.96, 0.25, 0.37], skyTop: [0.10, 0.10, 0.16], skyBot: [0.18, 0.16, 0.26], floor: [0.12, 0.12, 0.18], grid: [0.40, 0.80, 0.96], spec: 0.78, rough: 44 },
+  default:      { id: 0,  shape: 0, style: 0, flair: 0, key: [1.00, 0.95, 0.84], fill: [0.22, 0.68, 0.32], rim: [0.68, 0.48, 0.24], skyTop: [0.94, 0.84, 0.68], skyBot: [0.98, 0.91, 0.76], floor: [0.64, 0.48, 0.30], grid: [0.16, 0.56, 0.24], spec: 0.22, rough: 24 },
+  synthwave:    { id: 1,  shape: 0, style: 1, flair: 1, key: [1.00, 0.38, 0.90], fill: [0.00, 0.96, 1.00], rim: [1.00, 0.16, 0.83], skyTop: [0.04, 0.01, 0.12], skyBot: [0.18, 0.03, 0.32], floor: [0.05, 0.01, 0.14], grid: [0.00, 0.96, 1.00], spec: 0.78, rough: 58 },
+  evangelion01: { id: 2,  shape: 1, style: 1, flair: 2, key: [1.00, 0.64, 0.20], fill: [0.55, 1.00, 0.18], rim: [1.00, 0.48, 0.04], skyTop: [0.20, 0.06, 0.42], skyBot: [0.38, 0.13, 0.64], floor: [0.24, 0.08, 0.48], grid: [1.00, 0.54, 0.12], spec: 0.72, rough: 46 },
+  spiderMan:    { id: 3,  shape: 0, style: 4, flair: 3, key: [1.00, 0.92, 0.78], fill: [0.16, 0.48, 1.00], rim: [0.82, 0.12, 0.18], skyTop: [0.03, 0.08, 0.20], skyBot: [0.09, 0.20, 0.42], floor: [0.04, 0.10, 0.22], grid: [0.40, 0.72, 1.00], spec: 0.36, rough: 42 },
+  nierAutomata: { id: 4,  shape: 0, style: 0, flair: 0, key: [1.00, 0.97, 0.90], fill: [0.78, 0.72, 0.54], rim: [0.76, 0.28, 0.20], skyTop: [0.79, 0.76, 0.68], skyBot: [0.88, 0.86, 0.78], floor: [0.72, 0.69, 0.60], grid: [0.34, 0.32, 0.27], spec: 0.18, rough: 22 },
+  iceCream:     { id: 5,  shape: 0, style: 2, flair: 4, key: [1.00, 0.97, 0.92], fill: [0.96, 0.54, 0.74], rim: [0.42, 0.80, 0.82], skyTop: [0.98, 0.89, 0.80], skyBot: [0.96, 0.85, 0.74], floor: [0.88, 0.72, 0.50], grid: [0.68, 0.44, 0.20], spec: 0.82, rough: 72 },
+  helloKitty:   { id: 6,  shape: 2, style: 4, flair: 4, key: [1.00, 0.95, 0.98], fill: [0.96, 0.42, 0.66], rim: [0.92, 0.34, 0.58], skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], spec: 0.12, rough: 12 },
+  beach:        { id: 7,  shape: 0, style: 0, flair: 0, key: [1.00, 0.92, 0.74], fill: [0.06, 0.72, 0.82], rim: [0.92, 0.52, 0.30], skyTop: [0.56, 0.85, 0.98], skyBot: [0.99, 0.88, 0.66], floor: [0.05, 0.58, 0.74], grid: [0.45, 0.92, 0.98], spec: 0.84, rough: 72 },
+  dark:         { id: 8,  shape: 0, style: 1, flair: 4, key: [0.86, 0.94, 1.00], fill: [0.36, 0.66, 1.00], rim: [0.99, 0.88, 0.28], skyTop: [0.02, 0.04, 0.09], skyBot: [0.05, 0.09, 0.20], floor: [0.03, 0.05, 0.11], grid: [0.48, 0.76, 1.00], spec: 0.76, rough: 64 },
+  gundam:       { id: 9,  shape: 0, style: 0, flair: 1, key: [1.00, 0.99, 0.98], fill: [0.00, 0.40, 0.82], rim: [0.84, 0.12, 0.16], skyTop: [0.82, 0.86, 0.91], skyBot: [0.92, 0.94, 0.97], floor: [0.76, 0.80, 0.85], grid: [0.00, 0.36, 0.72], spec: 0.34, rough: 38 },
+  hiVis:        { id: 10, shape: 0, style: 1, flair: 2, key: [0.98, 1.00, 0.42], fill: [0.00, 1.00, 0.40], rim: [0.00, 1.00, 1.00], skyTop: [0.04, 0.05, 0.04], skyBot: [0.09, 0.11, 0.06], floor: [0.05, 0.06, 0.05], grid: [0.94, 1.00, 0.00], spec: 0.78, rough: 52 },
+  tuxedo:       { id: 11, shape: 3, style: 4, flair: 4, key: [1.00, 0.95, 0.84], fill: [0.86, 0.76, 0.42], rim: [0.94, 0.96, 1.00], skyTop: [0.88, 0.86, 0.82], skyBot: [0.95, 0.94, 0.90], floor: [0.14, 0.14, 0.17], grid: [0.83, 0.69, 0.22], spec: 1.10, rough: 96 },
+  pastel:       { id: 12, shape: 0, style: 0, flair: 0, key: [1.00, 0.97, 0.96], fill: [0.74, 0.56, 0.92], rim: [0.58, 0.44, 0.82], skyTop: [0.94, 0.90, 1.00], skyBot: [0.99, 0.94, 0.98], floor: [0.92, 0.88, 0.98], grid: [0.72, 0.52, 0.94], spec: 0.06, rough: 10 },
+  colorblind:   { id: 13, shape: 1, style: 0, flair: 0, key: [1.00, 1.00, 1.00], fill: [0.00, 0.45, 0.70], rim: [0.84, 0.37, 0.00], skyTop: [0.92, 0.95, 0.98], skyBot: [0.97, 0.98, 0.99], floor: [0.86, 0.90, 0.94], grid: [0.00, 0.45, 0.70], spec: 0.14, rough: 18 },
+  comicBook:    { id: 14, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 0.94], fill: [0.88, 0.12, 0.28], rim: [0.14, 0.38, 0.92], skyTop: [1.00, 0.95, 0.80], skyBot: [1.00, 0.98, 0.90], floor: [0.98, 0.91, 0.68], grid: [0.08, 0.08, 0.10], spec: 0.10, rough: 12 },
+  manga:        { id: 15, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 1.00], fill: [0.35, 0.35, 0.40], rim: [0.86, 0.08, 0.24], skyTop: [0.92, 0.92, 0.93], skyBot: [0.98, 0.98, 0.98], floor: [0.88, 0.88, 0.90], grid: [0.08, 0.08, 0.10], spec: 0.12, rough: 14 },
+  arizonaTea:   { id: 16, shape: 2, style: 4, flair: 4, key: [1.00, 0.96, 0.88], fill: [0.08, 0.68, 0.62], rim: [0.88, 0.42, 0.66], skyTop: [0.78, 0.94, 0.92], skyBot: [0.92, 0.98, 0.96], floor: [0.66, 0.88, 0.85], grid: [0.08, 0.56, 0.52], spec: 0.62, rough: 56 },
+  random:       { id: 17, shape: 0, style: 0, flair: 0, key: [1.00, 0.98, 0.96], fill: [0.22, 0.74, 0.97], rim: [0.96, 0.25, 0.37], skyTop: [0.10, 0.10, 0.16], skyBot: [0.18, 0.16, 0.26], floor: [0.12, 0.12, 0.18], grid: [0.40, 0.80, 0.96], spec: 0.18, rough: 20 },
 };
 
 /* ============================================================================
@@ -904,72 +904,117 @@ void main() {
   // SPECIALIZED PER-THEME BEAT MATERIAL SHADER (0 DEAD BRANCHES!)
   // ========================================================================
 #if THEME_ID == 7
-    // BEACH: Partially-filled Clear Glass Tanks with Live Tilt-Reactive Sloshing Ocean Water!
-    float yFill = clamp(vLocalPos.y + 0.5, 0.0, 1.0);
-    float baseFill = vRest > 0.5 ? 0.17 : (vGhost > 0.5 ? 0.40 : (vAccent > 0.5 ? 0.79 : 0.60));
-    float tiltSlope = clamp(uCamTilt.x / 145.0, -1.0, 1.0) * 0.28;
-    float sloshAmp = 0.042 + abs(tiltSlope) * 0.16 + vPulse * 0.13 + uAudio * 0.035;
-    float slosh = sin(uTime * 3.1 + vLocalPos.x * 5.6 + vLocalPos.z * 3.2) * sloshAmp
-                + cos(uTime * 4.8 - vLocalPos.x * 8.4 + vLocalPos.z * 2.1) * (0.018 + vPulse * 0.065);
-    float surfY = clamp(baseFill - vLocalPos.x * tiltSlope + slosh, 0.07, 0.93);
+    // BEACH: Partially-filled Clear Glass Tanks with REAL Per-Beat Coupled Container-Shake Fluid Physics!
+    // vBaseCol carries live CPU spring-damper physics per tank: x=sloshAng (-0.85..0.85), y=splashLift (-0.35..0.55), z=churn (0..1)
+    float sloshAng = vBaseCol.x;
+    float splashLift = vBaseCol.y;
+    float churn = clamp(vBaseCol.z, 0.0, 1.0);
 
-    float waterMask = smoothstep(surfY + 0.030, surfY - 0.018, yFill);
-    float meniscus = exp(-pow((yFill - surfY) / 0.032, 2.0));
-    float foamLine = exp(-pow((yFill - surfY) / 0.018, 2.0)) * (0.68 + 0.32 * sin(vLocalPos.x * 26.0 + uTime * 5.0) + vPulse * 0.45);
+    float yFill = clamp(vLocalPos.y + 0.5, 0.0, 1.0);
+    float xOff = vLocalPos.x;
+    float baseFill = vRest > 0.5 ? 0.17 : (vGhost > 0.5 ? 0.40 : (vAccent > 0.5 ? 0.72 : 0.56));
+
+    // Wall-climbing run-up when water slams sideways + macro slosh tilt dominates over subtle turbulent chop (glass-flat at rest!)
+    float wallClimb = pow(abs(xOff) * 2.0, 2.0) * abs(sloshAng) * 0.24;
+    float waveChop = (sin(xOff * 9.5 + uTime * 7.2 + sloshAng * 5.0) * 0.58
+                    + cos(xOff * 17.0 - uTime * 9.8 + vLocalPos.z * 6.0) * 0.42) * (0.004 + churn * 0.062);
+    float surfY = clamp(baseFill + xOff * sloshAng * 1.48 + splashLift * 0.72 + wallClimb + waveChop, 0.05, 0.95);
+
+    float waterMask = smoothstep(surfY + 0.022, surfY - 0.014, yFill);
+    float meniscus = exp(-pow((yFill - surfY) / 0.024, 2.0));
+    float foamThick = 0.014 + churn * 0.028;
+    float foamLine = exp(-pow((yFill - surfY) / foamThick, 2.0))
+                   * (0.34 + churn * 0.65 + 0.24 * sin(xOff * 24.0 + uTime * 6.5));
     float glassBase = smoothstep(0.085, 0.0, yFill);
+
+    // Organic jittered ballistic splash droplets & spray flung into the hollow upper air space when popped/shaken!
+    float airSpray = 0.0;
+    if (yFill > surfY - 0.02 && (churn > 0.06 || splashLift > 0.04)) {
+      float aboveH = clamp((yFill - surfY) / max(0.08, 1.0 - surfY), 0.0, 1.0);
+      float reach = clamp(churn * 1.18 + max(0.0, splashLift) * 1.45, 0.0, 1.0);
+      // Layer 1: larger organic splash beads with per-cell 2D jitter + velocity streak
+      vec2 spUv1 = vec2(vUv.x * 11.0 - sloshAng * 3.8, vUv.y * 7.5 - uTime * (2.2 + churn * 2.0));
+      vec2 c1 = floor(spUv1);
+      vec2 f1 = fract(spUv1) - 0.5;
+      float r1 = bHash(c1);
+      vec2 j1 = (vec2(bHash(c1 + 19.7), bHash(c1 + 43.1)) - 0.5) * 0.62;
+      vec2 d1 = (f1 - j1) * vec2(1.15, 0.82);
+      float rad1 = 0.09 + 0.10 * bHash(c1 + 7.3) * (0.6 + churn * 0.6);
+      float drop1 = step(0.80 - reach * 0.36, r1) * smoothstep(rad1, rad1 * 0.28, length(d1));
+      // Layer 2: finer mist droplets clustered closer to the wave crest
+      vec2 spUv2 = vec2(vUv.x * 21.0 - sloshAng * 5.2 + 3.7, vUv.y * 13.0 - uTime * (3.1 + churn * 2.6));
+      vec2 c2 = floor(spUv2);
+      vec2 f2 = fract(spUv2) - 0.5;
+      float r2 = bHash(c2 + 11.1);
+      vec2 j2 = (vec2(bHash(c2 + 29.3), bHash(c2 + 61.9)) - 0.5) * 0.68;
+      float rad2 = 0.07 + 0.07 * bHash(c2 + 5.1);
+      float drop2 = step(0.84 - reach * 0.32, r2) * smoothstep(rad2, rad2 * 0.25, length(f2 - j2));
+      float hGate = smoothstep(reach + 0.12, max(0.0, reach - 0.28), aboveH);
+      float crestCluster = smoothstep(0.65, 0.0, aboveH);
+      airSpray = clamp((drop1 * hGate + drop2 * (hGate * 0.55 + crestCluster * 0.45)), 0.0, 1.0);
+    }
 
     vec2 eDist = abs(vUv - 0.5);
     float edgeMask = smoothstep(0.36, 0.495, max(eDist.x, eDist.y));
     float bevelRim = 1.0 - smoothstep(0.84, 0.98, abs(N.z));
 
-    // Perturbed water normal below waterline vs crisp flat glass pane above
+    // Perturbed water normal scales with real slosh/churn energy (glass-smooth at rest, choppy when shaken!)
     float eps = 0.018;
-    float h0 = waterHeight(vUv, uTime, vPulse);
-    float hx = waterHeight(vUv + vec2(eps, 0.0), uTime, vPulse);
-    float hy = waterHeight(vUv + vec2(0.0, eps), uTime, vPulse);
-    vec3 wN = normalize(N + vec3((h0 - hx) * 1.35, (h0 - hy) * 1.35, 0.0) * waterMask);
+    float h0 = waterHeight(vUv, uTime, churn);
+    float hx = waterHeight(vUv + vec2(eps, 0.0), uTime, churn);
+    float hy = waterHeight(vUv + vec2(0.0, eps), uTime, churn);
+    float chopScale = 0.34 + churn * 1.15;
+    vec3 wN = normalize(N + vec3((h0 - hx) * chopScale, (h0 - hy) * chopScale, 0.0) * waterMask);
 
     float ndv = max(dot(N, V), 0.0);
     float glassFresnel = 0.08 + 0.92 * pow(1.0 - ndv, 2.8);
 
-    // Underwater volume: turquoise-to-deep-cerulean depth + animated caustics + rising bubbles
+    // Underwater volume: rich translucent turquoise-to-deep-cerulean depth + animated caustics + restrained aerated foam
     vec3 refr = refract(-V, wN, 0.75);
-    vec2 refrUv = vUv + refr.xy * 0.32;
+    vec2 refrUv = vUv + refr.xy * (0.22 + churn * 0.16);
     float caust = causticWeb(refrUv, uTime);
     float depthT = clamp((surfY - yFill) / max(0.15, surfY), 0.0, 1.0);
-    vec3 shallowAqua = vec3(0.34, 0.96, 0.98);
-    vec3 deepCerulean = vAccent > 0.5 ? vec3(0.02, 0.50, 0.80) : vec3(0.05, 0.64, 0.84);
-    vec3 waterBody = mix(shallowAqua, deepCerulean, depthT * 0.84);
-    waterBody += vec3(0.68, 0.99, 1.0) * caust * (0.58 + vPulse * 0.48);
+    vec3 shallowAqua = vec3(0.18, 0.84, 0.92);
+    vec3 deepCerulean = vAccent > 0.5 ? vec3(0.01, 0.40, 0.72) : vec3(0.03, 0.52, 0.76);
+    vec3 waterBody = mix(shallowAqua, deepCerulean, depthT * 0.86);
+    waterBody += vec3(0.45, 0.90, 0.98) * caust * (0.34 + churn * 0.28);
+    float aerate = smoothstep(0.42, 0.88, bNoise(vUv * 22.0 + vec2(sloshAng * 5.0, -uTime * 3.5))) * churn * 0.20;
+    waterBody = mix(waterBody, vec3(0.84, 0.96, 1.0), aerate);
 
-    // Rising sparkling micro-bubbles strictly inside the water volume
-    vec2 bubUv = vec2(vUv.x * 11.0, vUv.y * 8.0 - uTime * (0.75 + vPulse * 0.8));
-    float bRnd = bHash(floor(bubUv));
-    float bubble = step(0.83 - vPulse * 0.08, bRnd) * smoothstep(0.22, 0.05, length(fract(bubUv) - 0.5)) * waterMask;
-    waterBody += vec3(0.95, 1.0, 1.0) * bubble * 0.65;
+    // Rising sparkling micro-bubbles (sparse when calm, active surge when shaken/popped!)
+    vec2 bubUv = vec2(vUv.x * 12.0 - sloshAng * 2.0, vUv.y * 9.0 - uTime * (0.65 + churn * 1.8));
+    vec2 bCell = floor(bubUv);
+    vec2 bJit = (vec2(bHash(bCell + 13.1), bHash(bCell + 37.7)) - 0.5) * 0.55;
+    float bRnd = bHash(bCell);
+    float bubble = step(0.90 - churn * 0.22, bRnd) * smoothstep(0.18, 0.05, length(fract(bubUv) - 0.5 - bJit)) * waterMask;
+    waterBody += vec3(0.90, 0.98, 1.0) * bubble * (0.45 + churn * 0.30);
 
-    // Hollow clear glass air space above waterline + diagonal glass window glint
-    float diagGlint = exp(-pow(((vUv.x * 0.75 - vUv.y * 0.55) + 0.16) / 0.09, 2.0)) * 0.42
-                    + exp(-pow(((vUv.x * 0.75 - vUv.y * 0.55) - 0.04) / 0.035, 2.0)) * 0.28;
-    vec3 skyRefl = mix(vec3(0.72, 0.92, 1.0), vec3(1.0, 0.96, 0.86), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+    // Hollow clear glass air space above waterline + subtle diagonal glass window glint (capped to prevent whiteout!)
+    float diagGlint = exp(-pow(((vUv.x * 0.75 - vUv.y * 0.55) + 0.16) / 0.08, 2.0)) * 0.26
+                    + exp(-pow(((vUv.x * 0.75 - vUv.y * 0.55) - 0.04) / 0.032, 2.0)) * 0.18;
+    vec3 skyRefl = mix(vec3(0.62, 0.86, 0.96), vec3(0.96, 0.92, 0.82), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
     vec3 H1 = normalize(L1 + V);
     vec3 H2 = normalize(L2 + V);
-    float glassSpec = pow(max(dot(N, H1), 0.0), 96.0) * 1.55 + pow(max(dot(N, H2), 0.0), 48.0) * 0.55;
-    float waterSpec = pow(max(dot(wN, H1), 0.0), 60.0) * 1.25 * waterMask;
+    float glassSpec = min(0.45, pow(max(dot(N, H1), 0.0), 110.0) * 0.65 + pow(max(dot(N, H2), 0.0), 64.0) * 0.28);
+    float waterSpec = min(0.42, pow(max(dot(wN, H1), 0.0), 80.0) * 0.58) * waterMask;
 
-    vec3 glassShell = mix(vec3(0.82, 0.96, 0.99), skyRefl, 0.55) * (glassFresnel * 0.78 + edgeMask * 0.58 + bevelRim * 0.48 + glassBase * 0.42)
-                    + vec3(1.0, 0.99, 0.94) * (glassSpec + diagGlint * (0.45 + 0.35 * (1.0 - waterMask)));
+    vec3 glassShell = mix(vec3(0.66, 0.86, 0.92), skyRefl, 0.44) * (glassFresnel * 0.54 + edgeMask * 0.46 + bevelRim * 0.38 + glassBase * 0.34)
+                    + vec3(0.96, 0.97, 0.94) * (glassSpec + diagGlint * (0.30 + 0.22 * (1.0 - waterMask)));
 
-    vec3 lit = mix(glassShell * 0.55, waterBody, waterMask)
-             + glassShell * 0.65
-             + vec3(0.86, 0.99, 1.0) * meniscus * 0.44
-             + vec3(0.98, 1.0, 1.0) * clamp(foamLine, 0.0, 1.2) * 0.62
-             + vec3(1.0, 0.98, 0.88) * waterSpec
-             + shallowAqua * (vEmissive * 0.28 + uAudio * 0.08) * (0.35 + 0.65 * waterMask);
+    // Strictly NON-EMISSIVE glass & water + airborne splash droplets + crisp dark glass frame for dense-bar legibility!
+    vec3 sprayCol = mix(shallowAqua, vec3(0.92, 0.98, 1.0), 0.48);
+    vec3 lit = mix(glassShell * 0.42, waterBody * 0.92, waterMask)
+             + glassShell * 0.36
+             + sprayCol * airSpray * 0.78
+             + vec3(0.76, 0.96, 1.0) * meniscus * 0.30
+             + vec3(0.92, 0.98, 1.0) * clamp(foamLine, 0.0, 1.0) * 0.38
+             + vec3(0.98, 0.97, 0.90) * waterSpec;
+    lit = lit / (1.0 + max(vec3(0.0), lit - 0.86) * 0.70);
+    lit = mix(lit, vec3(0.04, 0.22, 0.32), smoothstep(0.44, 0.495, max(eDist.x, eDist.y)) * 0.68);
 
-    // Upper air chamber stays genuinely transparent glass (~0.18-0.32), edges & liquid volume read solid & crisp!
-    float airAlpha = clamp(0.18 + glassFresnel * 0.42 + edgeMask * 0.44 + bevelRim * 0.36 + diagGlint * 0.30 + glassSpec * 0.35, 0.18, 0.88);
-    float liquidAlpha = clamp(0.68 + glassFresnel * 0.26 + edgeMask * 0.24 + clamp(foamLine, 0.0, 1.0) * 0.30 + glassBase * 0.24, 0.68, 0.98);
+    // Upper air chamber stays genuinely transparent glass (~0.16-0.28) except where splash droplets fly through it!
+    float airAlpha = clamp(0.16 + airSpray * 0.66 + glassFresnel * 0.34 + edgeMask * 0.44 + bevelRim * 0.34 + diagGlint * 0.18 + glassSpec * 0.22, 0.16, 0.92);
+    float liquidAlpha = clamp(0.76 + glassFresnel * 0.20 + edgeMask * 0.22 + clamp(foamLine, 0.0, 1.0) * 0.18 + glassBase * 0.20, 0.76, 0.98);
     float activeAlpha = mix(airAlpha, liquidAlpha, waterMask);
     float alpha = vGhost > 0.5 ? clamp(activeAlpha * 0.82, 0.22, 0.84) : activeAlpha;
     if (vGhost > 0.5) lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.59, 0.11))), 0.28) * 0.82;
@@ -1020,11 +1065,12 @@ void main() {
     vec2 eDist = abs(vUv - 0.5);
     float facetEdge = smoothstep(0.41, 0.495, max(eDist.x, eDist.y)) + bevelMask * 0.45 + starCut * 0.25;
 
-    vec3 lit = crystalBase * (0.34 + 0.42 * max(dot(cN, L1), 0.0) + fresnel * 0.55)
-             + fire * (0.72 + vEmissive * 0.55)
-             + rainbow * (bevelMask * 0.58 + fresnel * 0.46) * (0.75 + vPulse * 0.65)
-             + vec3(1.0, 0.99, 0.96) * totalSpec
-             + vec3(0.95, 0.84, 0.48) * clamp(facetEdge, 0.0, 1.0) * 0.45;
+    vec3 lit = crystalBase * (0.30 + 0.40 * max(dot(cN, L1), 0.0) + fresnel * 0.44)
+             + fire * (0.58 + vPulse * 0.32)
+             + rainbow * (bevelMask * 0.46 + fresnel * 0.38) * (0.68 + vPulse * 0.42)
+             + vec3(1.0, 0.99, 0.96) * totalSpec * 0.72
+             + vec3(0.88, 0.76, 0.42) * clamp(facetEdge, 0.0, 1.0) * 0.38;
+    lit = mix(lit, vec3(0.12, 0.12, 0.15), smoothstep(0.455, 0.495, max(eDist.x, eDist.y)) * 0.55);
 
     float fireLum = dot(fire, vec3(0.333));
     float activeAlpha = clamp(0.48 + fresnel * 0.44 + clamp(facetEdge, 0.0, 1.0) * 0.34 + fireLum * 0.36 + totalSpec * 0.45, 0.48, 1.0);
@@ -1040,18 +1086,25 @@ void main() {
   float opticalBoost = 0.0;
 
 #if THEME_ID == 0
-    // PISTACHIO: Carved Warm Timber Woodblock / Marimba Percussion Tile with End-Grain Bevels & Inlaid Pip
-    float ring = sin(vUv.x * 20.0 + sin(vUv.y * 9.0) * 1.8 + vLocalPos.z * 14.0) * 0.5 + 0.5;
-    float fiber = bNoise(vec2(vUv.x * 68.0, vUv.y * 11.0));
-    vec3 warmWood = mix(vec3(0.76, 0.58, 0.36), vec3(0.95, 0.82, 0.60), ring * 0.68 + fiber * 0.32);
-    vec3 endGrain = vec3(0.48, 0.33, 0.18) * (0.86 + 0.24 * fiber);
+    // PISTACHIO: Strictly NON-EMISSIVE Carved Natural Wood & Roasted Pistachio Blocks!
+    // Normal = warm natural carved cedar/walnut woodblock; Accent = natural roasted pistachio-green kernel wood inlay; Rest = dark oiled walnut!
+    float ring = sin(vUv.x * 20.0 + sin(vUv.y * 8.5) * 1.9 + vLocalPos.z * 12.0) * 0.5 + 0.5;
+    float fiber = bNoise(vec2(vUv.x * 64.0, vUv.y * 10.0));
+    vec3 timberCol = mix(vec3(0.58, 0.40, 0.22), vec3(0.82, 0.66, 0.44), ring * 0.66 + fiber * 0.34);
+    vec3 pistachioCol = mix(vec3(0.32, 0.56, 0.24), vec3(0.58, 0.78, 0.36), ring * 0.55 + fiber * 0.45);
+    vec3 walnutRest = mix(vec3(0.28, 0.19, 0.11), vec3(0.38, 0.27, 0.16), ring * 0.6 + fiber * 0.4);
+    vec3 endGrain = vec3(0.34, 0.22, 0.12) * (0.85 + 0.25 * fiber);
     float sideMask = 1.0 - smoothstep(0.75, 0.96, abs(N.z));
-    base = mix(mix(warmWood, base, vAccent > 0.5 ? 0.55 : 0.42), endGrain, sideMask * 0.68);
-    // Recessed brass/pistachio percussion resonance pip at center
-    float pipDist = length(vUv - 0.5);
-    float pip = smoothstep(0.11, 0.075, pipDist) * (1.0 - vRest);
-    base = mix(base, vAccent > 0.5 ? vec3(0.96, 0.78, 0.28) : vec3(0.08, 0.74, 0.28), pip * 0.72);
-    specMul = 1.15;
+    // Crisp pistachio nut-shell split crease + roasted green kernel center on Accent/Main beats!
+    vec2 np = (vUv - 0.5) * vec2(1.15, 1.45);
+    float kernel = smoothstep(0.26, 0.20, length(np)) * (1.0 - vRest);
+    float shellLip = smoothstep(0.31, 0.26, length(np)) * (1.0 - kernel) * (1.0 - vRest);
+    vec3 faceWood = vRest > 0.5 ? walnutRest : (vAccent > 0.5 ? mix(timberCol, pistachioCol, 0.72) : timberCol);
+    faceWood = mix(faceWood, vec3(0.88, 0.78, 0.58), shellLip * 0.72);
+    faceWood = mix(faceWood, pistachioCol, kernel * (vAccent > 0.5 ? 0.92 : 0.62));
+    base = mix(faceWood, endGrain, sideMask * 0.76);
+    specMul = 0.55;
+    matRough = 24.0;
 
 #elif THEME_ID == 1
     // SYNTHWAVE: Smoked-Acrylic Translucent Synth Key with Neon Edge Lightpipes & Internal CRT Scanlines
@@ -1162,13 +1215,13 @@ void main() {
         glazeCol = 0.56 + 0.44 * cos(spRnd * 22.0 + vec3(0.0, 2.09, 4.18));
       }
     }
-    // Wet liquid sheen ribbon right along the top curve & bottom tip of each drip
-    float wetArc = exp(-pow((vUv.y - 0.84) / 0.075, 2.0)) * smoothstep(0.46, 0.10, abs(vUv.x - 0.5)) * glazeMask;
-    float dripBeadSheen = exp(-pow((vUv.y - (dripCurve + 0.04)) / 0.032, 2.0)) * glazeMask * 0.55;
-    base = mix(waferCol, glazeCol, glazeMask);
-    base += vec3(1.0, 0.99, 1.0) * (wetArc * 0.42 + dripBeadSheen * 0.30);
-    specMul = mix(0.45, 2.45, glazeMask);
-    matRough = mix(18.0, 96.0, glazeMask);
+    // Wet liquid sheen ribbon right along the top curve & bottom tip of each drip (crisp pinpoint gloss, ZERO whiteout!)
+    float wetArc = exp(-pow((vUv.y - 0.84) / 0.068, 2.0)) * smoothstep(0.46, 0.12, abs(vUv.x - 0.5)) * glazeMask;
+    float dripBeadSheen = exp(-pow((vUv.y - (dripCurve + 0.04)) / 0.028, 2.0)) * glazeMask * 0.28;
+    base = mix(waferCol, glazeCol * 0.86, glazeMask);
+    base += vec3(0.98, 0.96, 0.98) * (wetArc * 0.22 + dripBeadSheen * 0.14);
+    specMul = mix(0.16, 0.58, glazeMask);
+    matRough = mix(22.0, 96.0, glazeMask);
 
 #elif THEME_ID == 6
     // HELLO KITTY: Plush Furry 3D Buttons! (Soft convex pillow dome + micro-fur pile + velvety fuzz rim + 4 stitched buttonholes)
@@ -1244,12 +1297,18 @@ void main() {
     specMul = 1.50;
 
 #elif THEME_ID == 12
-    float ndv = max(dot(N, V), 0.0);
-    float frost = bNoise(vUv * 24.0);
-    vec3 irid = 0.5 + 0.5 * cos((1.0 - ndv) * 8.0 + uTime * 0.6 + vec3(0.0, 2.094, 4.188));
-    base = mix(base * (0.94 + 0.10 * frost), mix(vec3(1.0, 0.96, 1.0), irid, 0.55), pow(1.0 - ndv, 1.6) * 0.52);
-    opticalBoost = pow(1.0 - ndv, 1.8) * 0.22;
-    specMul = 1.25;
+    // PASTEL: Strictly NON-EMISSIVE, OPAQUE Heavy Cold-Press Watercolor Paper Tiles!
+    // Real matte paper fiber tooth + soft pigment watercolor edge-pooling + crisp paper-deckle border (ZERO glow, ZERO glass!)
+    float pTooth = bNoise(vUv * 42.0) * 0.55 + bNoise(vUv * 18.0 + vec2(4.2, 1.7)) * 0.45;
+    float wash = bNoise(vUv * 5.2 + vec2(vLocalPos.x * 1.4, vLocalPos.y * 1.4));
+    vec2 pEdge = abs(vUv - 0.5);
+    float edgePool = smoothstep(0.28, 0.47, max(pEdge.x, pEdge.y));
+    vec3 paperBase = mix(vec3(0.95, 0.93, 0.94), base * 0.90, 0.62 + wash * 0.24);
+    // Subtle deeper watercolor pigment pooling right near the wet paper margins
+    vec3 poolTint = base * 0.72;
+    base = mix(paperBase, poolTint, edgePool * 0.46) * (0.93 + 0.12 * pTooth);
+    specMul = 0.05;
+    matRough = 10.0;
 
 #elif THEME_ID == 13
     // COLORBLIND: Matte Architectural Drafting Block with Redundant Embossed Geometric Beat-State Symbols!
@@ -1304,20 +1363,32 @@ void main() {
 #endif
 
   vec3 H = normalize(L1 + V);
-  float spec = pow(max(dot(N, H), 0.0), matRough) * uSpecStr * specMul;
+  float rawSpec = pow(max(dot(N, H), 0.0), matRough) * uSpecStr * specMul;
   float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
 
-#if THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10 || THEME_ID == 12 || THEME_ID == 16
-  vec3 lit = base * (0.42 + diff1 * 0.72 * uKeyCol + diff2 * 0.32 * uFillCol + diff3 * 0.24 * uRimCol)
-           + uKeyCol * spec
-           + uRimCol * fresnel * (0.58 + vEmissive * 0.55)
-           + base * (vEmissive * 0.54 + uAudio * 0.12);
+// ============================================================================
+// PHYSICAL vs EMISSIVE LIGHTING SPLIT:
+// Only inherently light-emitting themes (1=Synthwave, 2=Robot/EVA, 8=Dark Stars, 10=Hi-Vis)
+// generate self-emission! ALL physical materials (wood, paper, ice cream, plush, armor,
+// fabric, ink, stone, ice, chip cartridges) reflect natural ambient/key light ONLY with ZERO glow!
+// ============================================================================
+#if THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10
+  float spec = min(rawSpec, 0.44);
+  vec3 lit = base * (0.34 + diff1 * 0.46 * uKeyCol + diff2 * 0.20 * uFillCol + diff3 * 0.12 * uRimCol)
+           + uKeyCol * spec * 0.55
+           + uRimCol * fresnel * (0.32 + vPulse * 0.36)
+           + base * (vEmissive * 0.24 + vPulse * 0.20 + uAudio * 0.05);
 #else
-  vec3 lit = base * (0.42 + diff1 * 0.72 * uKeyCol + diff2 * 0.32 * uFillCol + diff3 * 0.24 * uRimCol)
-           + uKeyCol * spec
-           + uRimCol * fresnel * (0.40 + vEmissive * 0.48)
-           + base * (vEmissive * 0.54 + uAudio * 0.12);
+  float spec = min(rawSpec, 0.36);
+  float natShade = 0.56 + diff1 * 0.32 + diff2 * 0.11 + diff3 * 0.04;
+  vec3 lightTint = mix(vec3(1.0), uKeyCol, 0.26);
+  // Modest non-emissive bounce/contrast emphasis on beat hit without blowing out into white light!
+  float hitCrisp = 1.0 + vPulse * 0.12;
+  vec3 lit = base * natShade * lightTint * hitCrisp
+           + mix(vec3(1.0), uKeyCol, 0.45) * spec * 0.48;
 #endif
+  // Gentle filmic highlight rolloff so NO beat column ever clips to blown-out white under direct specular!
+  lit = lit / (1.0 + max(vec3(0.0), lit - 0.84) * 0.72);
 
 #if THEME_ID == 14 || THEME_ID == 15
   {
@@ -1356,41 +1427,47 @@ void main() {
 #if THEME_ID == 14 || THEME_ID == 15
   float thickBorder = smoothstep(0.38, 0.46, max(edgeDist.x, edgeDist.y));
   lit = mix(lit, vec3(0.04, 0.04, 0.06), thickBorder * 0.98);
+#elif THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10
+  // Emissive themes: controlled neon/accent rim inside a crisp dark outer separator so dense beats stay readable!
+  float innerRim = smoothstep(0.38, 0.44, max(edgeDist.x, edgeDist.y)) * (1.0 - smoothstep(0.46, 0.495, max(edgeDist.x, edgeDist.y)));
+  float outerSep = smoothstep(0.46, 0.495, max(edgeDist.x, edgeDist.y));
+  vec3 edgeCol = vAccent > 0.5 ? uRimCol : mix(uFillCol, uRimCol, 0.45);
+  lit = mix(lit, edgeCol * (0.95 + vPulse * 0.38), innerRim * (vRest > 0.5 ? 0.32 : 0.72));
+  lit = mix(lit, vec3(0.04, 0.04, 0.08), outerSep * 0.78);
 #else
-  if (uStyle > 0.5 && uStyle < 1.5) {
-    vec3 edgeCol = vAccent > 0.5 ? uRimCol : mix(uFillCol, uRimCol, 0.45);
-    lit = mix(lit, edgeCol * (1.28 + vEmissive * 0.55), border * (vRest > 0.5 ? 0.45 : 0.88));
-  } else if (vAccent > 0.5) {
-    lit = mix(lit, uRimCol * 1.18, border * 0.58);
-  } else {
-    lit += vec3(0.16) * border * (1.0 - vRest);
+  // Physical non-emissive themes: clean shadowed bevel edges for crystal-clear readability even with 16-32 beats!
+  float outerSep = smoothstep(0.43, 0.495, max(edgeDist.x, edgeDist.y));
+  if (vAccent > 0.5) {
+    float accRing = smoothstep(0.39, 0.44, max(edgeDist.x, edgeDist.y)) * (1.0 - outerSep);
+    lit = mix(lit, uRimCol * 0.86, accRing * 0.55);
   }
+  lit *= (1.0 - outerSep * 0.34);
 #endif
 
   if (vGhost > 0.5) {
     float gLum = dot(lit, vec3(0.299, 0.587, 0.114));
     lit = mix(lit, vec3(gLum), 0.38) * 0.74;
     float dash = step(0.5, fract((vUv.x + vUv.y) * 9.0));
-    lit = mix(lit, vec3(0.92), border * dash * 0.38);
+    lit = mix(lit, vec3(0.22), border * dash * 0.42);
   }
-#if THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10 || THEME_ID == 12 || THEME_ID == 16
+#if THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10 || THEME_ID == 16
 #if THEME_ID == 8
-  float baseA = 0.58;
-#elif THEME_ID == 2
-  float baseA = 0.60;
-#elif THEME_ID == 10
-  float baseA = 0.64;
-#elif THEME_ID == 12
-  float baseA = 0.66;
-#else
   float baseA = 0.62;
+#elif THEME_ID == 2
+  float baseA = 0.64;
+#elif THEME_ID == 10
+  float baseA = 0.68;
+#elif THEME_ID == 16
+  float baseA = 0.70;
+#else
+  float baseA = 0.66;
 #endif
-  float optA = clamp(baseA + fresnel * 0.34 + border * 0.32 + spec * 0.28 + opticalBoost, baseA, 0.98);
+  float optA = clamp(baseA + fresnel * 0.28 + border * 0.30 + spec * 0.20 + opticalBoost * 0.85, baseA, 0.98);
   float alpha = vRest > 0.5 ? clamp(optA * 0.48, 0.28, 0.50) : (vGhost > 0.5 ? clamp(optA * 0.72, 0.42, 0.76) : optA);
 #elif THEME_ID == 14 || THEME_ID == 15
   float alpha = vRest > 0.5 ? 0.94 : (vGhost > 0.5 ? 0.88 : 1.0);
 #else
-  float alpha = vRest > 0.5 ? 0.72 : (vGhost > 0.5 ? 0.84 : 1.0);
+  float alpha = vRest > 0.5 ? 0.76 : (vGhost > 0.5 ? 0.86 : 1.0);
 #endif
   fragColor = vec4(lit * alpha, alpha);
 #endif
@@ -1707,6 +1784,8 @@ let lastIdleRenderMs = 0;
 let phaseSec = 0;
 let smoothNx = 0.5;
 let smoothNy = 0.34;
+let prevTiltNormX = 0;
+let prevTiltVelX = 0;
 let targetNx = 0.5;
 let targetNy = 0.34;
 let gyroActive = false;
@@ -2523,7 +2602,7 @@ function renderLoop(now) {
     const camChanged = camKey !== lastCamKey;
     lastCamKey = camKey;
 
-    const isAnimatedBeatTheme = prof.id === 2 || prof.id === 7 || prof.id === 8 || prof.id === 11 || prof.id === 12;
+    const isAnimatedBeatTheme = prof.id === 2 || prof.id === 7 || prof.id === 8 || prof.id === 11;
 
     let maxPw = offCanvas.width;
     let maxPh = offCanvas.height;
@@ -2569,6 +2648,15 @@ function renderLoop(now) {
     const lightX = (smoothNx - 0.5) * 760;
     const lightY = 240 + (0.5 - smoothNy) * 280;
 
+    // Real horizontal shake acceleration of the glass containers from cursor/phone tilt
+    const physDt = Math.min(0.033, Math.max(0.004, dt));
+    const tiltNormX = (smoothNx - 0.5) * 2.0 * norm * tiltMul;
+    const tiltVelX = (tiltNormX - prevTiltNormX) / physDt;
+    const tiltAccX = Math.max(-18, Math.min(18, (tiltVelX - prevTiltVelX) / physDt));
+    prevTiltNormX = tiltNormX;
+    prevTiltVelX = tiltVelX;
+    const isBeachFluid = prof.id === 7;
+
     for (let rIdx = 0; rIdx < barRecords.length; rIdx++) {
       const rec = barRecords[rIdx];
       if (!rec.visible || rec.cssW < 8 || !rec.barEl.isConnected) continue;
@@ -2577,6 +2665,7 @@ function renderLoop(now) {
       for (let i = 0; i < rec.beats.length; i++) {
         const st = rec.beats[i];
         if (st.w < 3 || st.h < 3) continue;
+        const prevPulse = st.pulse;
         if (st.pulse > 0.004) {
           st.pulse *= Math.pow(0.032, dt);
           barMoving = true;
@@ -2590,6 +2679,68 @@ function renderLoop(now) {
         else if (st.hover !== hTarget) { st.hover = hTarget; barMoving = true; }
         if (Math.abs(pTarget - st.press) > 0.01) { st.press += (pTarget - st.press) * Math.min(1, dt * 20); barMoving = true; }
         else if (st.press !== pTarget) { st.press = pTarget; barMoving = true; }
+
+        if (isBeachFluid) {
+          // Real 2-DOF coupled damped spring-mass shallow-water slosh + vertical G-force splash physics!
+          const curPop = st.pulse * 1.0 + st.hover * 0.24 - st.press * 0.36;
+          const prevPop = st.prevPop ?? curPop;
+          const popVel = (curPop - prevPop) / physDt;
+          const prevPopVel = st.prevPopVel ?? 0;
+          const popAcc = Math.max(-32, Math.min(32, (popVel - prevPopVel) / physDt));
+          st.prevPop = curPop;
+          st.prevPopVel = popVel;
+
+          let sloshAng = st.sloshAng || 0;
+          let sloshVel = st.sloshVel || 0;
+          let splashY = st.splashY || 0;
+          let splashVel = st.splashVel || 0;
+          let churn = st.churn || 0;
+
+          // Unique per-tank natural slosh frequency so neighboring cubes slosh organically out-of-phase
+          const omegaS = 10.2 + (i % 5) * 1.15;
+          const zetaS = 0.20;
+          const omegaV = 12.6 + (i % 3) * 1.3;
+          const zetaV = 0.26;
+
+          // Fresh beat pop-up fires a sharp upward G-force + asymmetric side-wall slosh impulse!
+          if (prevPulse > 0.82 && !st.sloshKicked) {
+            const kickDir = ((i + rIdx) % 2 === 0 ? 1 : -1) * (0.80 + 0.40 * Math.sin(i * 1.9 + phaseSec * 3.1));
+            sloshVel += kickDir * (st.isAccent ? 8.2 : 6.2);
+            // Upward pop compresses water initially, then flings water column & spray upward at the apex!
+            splashVel += st.isAccent ? 4.8 : 3.6;
+            churn = Math.min(1, churn + (st.isAccent ? 0.94 : 0.76));
+            st.sloshKicked = true;
+          } else if (prevPulse < 0.35) {
+            st.sloshKicked = false;
+          }
+
+          // Gravity equilibrium angle follows static container tilt (-tiltNormX * 0.24),
+          // while horizontal shake acceleration (-tiltAccX) + vertical container deceleration (-popAcc) drive real inertia!
+          const eqAng = -tiltNormX * 0.24;
+          const sloshAcc = -omegaS * omegaS * (sloshAng - eqAng) - 2 * zetaS * omegaS * sloshVel - tiltAccX * 0.45;
+          sloshVel += sloshAcc * physDt;
+          sloshAng = Math.max(-0.95, Math.min(0.95, sloshAng + sloshVel * physDt));
+
+          // Vertical fluid heave driven by container vertical acceleration (-popAcc) + slosh-to-splash wall-impact coupling!
+          const wallSlam = Math.max(0, Math.abs(sloshAng) - 0.32) * Math.abs(sloshVel) * 0.95;
+          const splashAcc = -omegaV * omegaV * splashY - 2 * zetaV * omegaV * splashVel - popAcc * 0.14 + wallSlam;
+          splashVel += splashAcc * physDt;
+          splashY = Math.max(-0.34, Math.min(0.54, splashY + splashVel * physDt));
+
+          // Turbulent churning energy spikes on violent slosh/pop acceleration and decays smoothly to calm water
+          const energyIn = (Math.abs(popAcc) * 0.035 + Math.abs(tiltAccX) * 0.03 + Math.abs(sloshVel) * 0.08 + Math.abs(splashVel) * 0.10) * physDt * 8.0;
+          churn = Math.min(1, Math.max(0, churn * Math.pow(0.24, physDt) + energyIn));
+
+          st.sloshAng = sloshAng;
+          st.sloshVel = sloshVel;
+          st.splashY = splashY;
+          st.splashVel = splashVel;
+          st.churn = churn;
+
+          if (Math.abs(sloshAng - eqAng) > 0.005 || Math.abs(sloshVel) > 0.015 || Math.abs(splashY) > 0.005 || Math.abs(splashVel) > 0.015 || churn > 0.012) {
+            barMoving = true;
+          }
+        }
       }
       const flListCheck = flairByBar.get(rec.barKey);
       const hasFlairOrScan = Boolean(activeScanners.get(rec.barKey) || (flListCheck && flListCheck.length > 0));
@@ -2636,9 +2787,9 @@ function renderLoop(now) {
             instData[o + 5] = pz;
             instData[o + 6] = st.pulse;
             instData[o + 7] = flags | 2;
-            instData[o + 8] = prof.rim[0];
-            instData[o + 9] = prof.rim[1];
-            instData[o + 10] = prof.rim[2];
+            instData[o + 8] = isBeachFluid ? (st.sloshAng || 0) : prof.rim[0];
+            instData[o + 9] = isBeachFluid ? (st.splashY || 0) : prof.rim[1];
+            instData[o + 10] = isBeachFluid ? (st.churn || 0) : prof.rim[2];
             instData[o + 11] = em + 0.2;
             instCount++;
           }
@@ -2652,9 +2803,9 @@ function renderLoop(now) {
           instData[o + 5] = pz;
           instData[o + 6] = st.pulse;
           instData[o + 7] = flags;
-          instData[o + 8] = st.r;
-          instData[o + 9] = st.g;
-          instData[o + 10] = st.bCol;
+          instData[o + 8] = isBeachFluid ? (st.sloshAng || 0) : st.r;
+          instData[o + 9] = isBeachFluid ? (st.splashY || 0) : st.g;
+          instData[o + 10] = isBeachFluid ? (st.churn || 0) : st.bCol;
           instData[o + 11] = em;
           instCount++;
         }
@@ -2695,9 +2846,11 @@ function renderLoop(now) {
         bgl.drawElementsInstanced(bgl.TRIANGLES, shape.count, bgl.UNSIGNED_SHORT, 0, instCount);
       }
 
-      // Per-Bar Playhead Laser Scanner + Theme Flair Bursts
+      // Per-Bar Playhead Laser Scanner + Theme Flair Bursts — ONLY for inherently light-emitting themes!
+      // Physical non-emissive materials (wood, paper, ice cream, plush, water, armor, ink) NEVER emit neon halos or laser beams!
+      const isEmissiveTheme = prof.id === 1 || prof.id === 2 || prof.id === 8 || prof.id === 10;
       let fCount = 0;
-      const scanBeatKey = activeScanners.get(rec.barKey);
+      const scanBeatKey = isEmissiveTheme ? activeScanners.get(rec.barKey) : null;
       if (scanBeatKey) {
         const st = beatByKey.get(scanBeatKey);
         if (st && st.w >= 3) {
@@ -2712,26 +2865,30 @@ function renderLoop(now) {
       }
       const flList = flairByBar.get(rec.barKey);
       if (flList && flList.length > 0) {
-        for (let i = flList.length - 1; i >= 0; i--) {
-          const fl = flList[i];
-          fl.life -= dt * 2.5;
-          if (fl.life <= 0) {
-            flList.splice(i, 1);
-          } else if (fCount < MAX_FLAIRS) {
-            anyMoving = true;
-            const liveB = beatByKey.get(fl.beatKey);
-            if (liveB && liveB.w >= 3) { fl.lx = liveB.lx; fl.ly = liveB.ly; }
-            const t = 1 - fl.life;
-            const o = fCount * 8;
-            flairData[o] = fl.lx - w * 0.5;
-            flairData[o + 1] = h * 0.5 - fl.ly;
-            flairData[o + 2] = fl.size * (0.7 + t * 2.1);
-            flairData[o + 3] = fl.life;
-            flairData[o + 4] = fl.r; flairData[o + 5] = fl.g; flairData[o + 6] = fl.b; flairData[o + 7] = fl.type;
-            fCount++;
+        if (!isEmissiveTheme) {
+          flairByBar.delete(rec.barKey);
+        } else {
+          for (let i = flList.length - 1; i >= 0; i--) {
+            const fl = flList[i];
+            fl.life -= dt * 2.5;
+            if (fl.life <= 0) {
+              flList.splice(i, 1);
+            } else if (fCount < MAX_FLAIRS) {
+              anyMoving = true;
+              const liveB = beatByKey.get(fl.beatKey);
+              if (liveB && liveB.w >= 3) { fl.lx = liveB.lx; fl.ly = liveB.ly; }
+              const t = 1 - fl.life;
+              const o = fCount * 8;
+              flairData[o] = fl.lx - w * 0.5;
+              flairData[o + 1] = h * 0.5 - fl.ly;
+              flairData[o + 2] = fl.size * (0.7 + t * 2.1);
+              flairData[o + 3] = fl.life;
+              flairData[o + 4] = fl.r; flairData[o + 5] = fl.g; flairData[o + 6] = fl.b; flairData[o + 7] = fl.type;
+              fCount++;
+            }
           }
+          if (flList.length === 0) flairByBar.delete(rec.barKey);
         }
-        if (flList.length === 0) flairByBar.delete(rec.barKey);
       }
       if (fCount > 0) {
         bgl.disable(bgl.DEPTH_TEST);
