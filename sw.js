@@ -1,4 +1,4 @@
-const CACHE_NAME = 'metronominal-v275';
+const CACHE_NAME = 'metronominal-v276';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -88,6 +88,7 @@ const ASSETS_TO_CACHE = [
   './js/tempoController.js',
   './js/themeController.js',
   './js/theme3DStage.js',
+  './js/theme3DWorker.js',
   './js/tracksController.js',
   './js/uiController.js',
   './js/userInteraction.js',

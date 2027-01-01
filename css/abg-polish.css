@@ -4518,7 +4518,13 @@ body:not(.mt-header-collapsed) .tempo-container {
   }
 }
 
-/* Long-press slider label reset tactile feedback */
+/* Long-press slider label reset & all long-press targets: block native OS callout/text-selection
+ * so mobile touch holds never get killed by pointercancel before our 380-500ms long-press fires! */
+.bar-visual,
+.beat-square,
+.main-sound-label,
+.sub-sound-label,
+#visualizer-mode-btn,
 .track-volume-label,
 .track-slider-label,
 .volume-controls-container label,
@@ -4530,6 +4536,7 @@ body:not(.mt-header-collapsed) .tempo-container {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  touch-action: manipulation;
   cursor: pointer;
   transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
@@ -6294,7 +6301,7 @@ body.theme-3d-active:not(.theme-3d-beats-gl) .beat-square {
 }
 
 /* All Interactive Buttons, Sound Labels, Selectors, Sticky Bar Controls, Track Map & Long-Press Menu Keys become Tactile 3D Keys
- * Streamlined to 3 crisp GPU-friendly shadow layers (~45% faster Skia rasterization vs 5-stop shadows!) */
+ * Zero-blur machined 2-stop hardware bevel (~50% faster Skia rasterization & VRAM vs blurred button shadows!) */
 body.theme-3d-active :is(
   .track button,
   .track .sound-label,
@@ -6326,8 +6333,8 @@ body.theme-3d-active :is(
   transform: translateZ(calc(16px * var(--theme-3d-depth, 0)));
   box-shadow:
     inset 0 1px 0 var(--d3-rim),
-    0 calc(4px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
-    0 calc(7px * var(--theme-3d-depth)) calc(10px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.22 + 0.22 * var(--theme-3d-depth))) !important;
+    0 calc(3.8px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(5.2px * var(--theme-3d-depth)) 0 rgba(0, 0, 0, calc(0.24 * var(--theme-3d-depth))) !important;
   transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 

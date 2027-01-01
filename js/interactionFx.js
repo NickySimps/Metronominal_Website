@@ -1619,7 +1619,7 @@ export function initCursorFX() {
   function resize() {
     W = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
     H = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
-    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    DPR = Math.min(window.devicePixelRatio || 1, document.body.classList.contains('theme-3d-active') ? 1.0 : 1.5);
     canvas.width = Math.max(1, Math.round(W * DPR));
     canvas.height = Math.max(1, Math.round(H * DPR));
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -3587,6 +3587,7 @@ export function initCursorFX() {
 
   document.addEventListener('theme3dchange', () => {
     if (starGL) starGL._clearedFor3D = false;
+    resize();
     kick();
   });
 

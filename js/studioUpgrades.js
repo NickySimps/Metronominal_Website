@@ -634,8 +634,7 @@ function initInlineMiniFxPopover() {
   document.addEventListener('pointerdown', (e) => {
     if (!pop.hidden && !pop.contains(e.target)) close();
     const lbl = e.target?.closest?.('.main-sound-label, .sub-sound-label');
-    if (!lbl || e.button > 0) return;
-    if (e.pointerType === 'mouse') return; // Desktop uses right-click; touch uses long-press
+    if (!lbl || (e.button > 0 && e.pointerType === 'mouse')) return;
     cancelHold();
     holdState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lbl };
     holdTimer = setTimeout(() => {

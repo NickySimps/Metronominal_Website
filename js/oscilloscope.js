@@ -194,8 +194,8 @@ const Oscilloscope = {
             : Math.max(margin, buttonRect.top - menuRect.height - 6);
           modeMenu.style.left = `${left}px`;
           modeMenu.style.top = `${top}px`;
+          modeMenu.querySelector(`[data-mode="${this.mode}"]`)?.focus({ preventScroll: true });
         });
-        modeMenu.querySelector(`[data-mode="${this.mode}"]`)?.focus();
       };
       const clearModePress = () => {
         clearTimeout(modePressTimer);
@@ -287,6 +287,11 @@ const Oscilloscope = {
       this.renderOnce();
     });
 
+    document.addEventListener("theme3dchange", () => {
+      this.needsResize = true;
+      this.renderOnce();
+    });
+
     const initialTheme = AppState.getCurrentTheme?.() || document.body?.dataset?.plate || "default";
     this.setModeForTheme(initialTheme);
     this.renderOnce();
@@ -332,7 +337,9 @@ const Oscilloscope = {
   resizeCanvasToDisplaySize() {
     if (!this.canvas || !this.needsResize) return;
     this.needsResize = false;
-    const dpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+    // Cap 2D equalizer DPR at 1.0x when 3D mode is active (saves 56% full-screen 2D canvas bandwidth!)
+    const maxDpr = document.body?.classList?.contains("theme-3d-active") ? 1.0 : 1.5;
+    const dpr = Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1));
     const width = Math.max(1, Math.round(window.innerWidth * dpr));
     const height = Math.max(1, Math.round(window.innerHeight * dpr));
     if (this.canvas.width !== width || this.canvas.height !== height) {

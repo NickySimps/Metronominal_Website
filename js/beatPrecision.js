@@ -374,7 +374,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       p.x=event.clientX; p.y=event.clientY; p.time=event.timeStamp;
       const dispX = p.x - p.startX, dispY = p.y - p.startY;
       const disp = Math.hypot(dispX, dispY);
-      const holdSlop = p.pointerType === 'mouse' && p.mode === 'normal' ? 24 : 10;
+      const holdSlop = p.mode === 'normal' ? (p.pointerType === 'touch' ? 22 : 24) : (p.pointerType === 'touch' ? 14 : 10);
       if (disp <= holdSlop) return;
       p.moved = true;
       // Normal-mode vertical movement belongs to native scrolling, not an
@@ -576,9 +576,18 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     }
     cancel(true);
   }, true);
-  // Scrolling cancels a gesture/lens, not an already committed local target:
-  // the user may need to scroll back to its explicit Edit action.
-  on(doc, 'scroll', () => cancel(), true);
+  // Scrolling cancels an active gesture/lens only when the viewport/main rack actually scrolls
+  // (ignore sub-pixel focus jitter or internal scrollable drawers/panels).
+  let lastWinScrollY = window.scrollY || 0;
+  on(doc, 'scroll', (e) => {
+    const t = e.target;
+    const isPageScroll = t === doc || t === doc.documentElement || t === doc.body || t?.classList?.contains?.('main-container');
+    if (!isPageScroll) return;
+    const curY = t === doc || t === doc.documentElement || t === doc.body ? (window.scrollY || 0) : (t.scrollTop || 0);
+    if (Math.abs(curY - lastWinScrollY) < 8 && (picker || pending?.phase === 'picker')) return;
+    lastWinScrollY = curY;
+    cancel();
+  }, true);
   on(window, 'resize', () => cancel(true));
   if (window.visualViewport) {
     on(window.visualViewport, 'resize', () => cancel(true));

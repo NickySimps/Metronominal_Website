@@ -559,7 +559,7 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
     const isAlreadyVisible = document.querySelector('.subdivision-options-container.visible');
     const visibleForThisBar = isAlreadyVisible && isAlreadyVisible.dataset.forBar === `${barElement.dataset.containerIndex}-${barElement.dataset.barIndex}`;
     
-    hideSubdivisionSelector(); // Clear previous options first
+    hideSubdivisionSelector({ restoreFocus: false, immediate: true, internal: true }); // Clear previous options first without firing closed event
     longPressedBarElement = barElement;
     subdivisionCanCommit = canCommit;
     
@@ -753,12 +753,12 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
         }
     };
     document.addEventListener('keydown', subdivisionKeydownHandler);
-    if (!gesture) requestAnimationFrame(() => { if (subdivisionTriggerElement === barElement) document.querySelector('.subdivision-options-container.visible .subdivision-option')?.focus(); });
+    if (!gesture) requestAnimationFrame(() => { if (subdivisionTriggerElement === barElement) document.querySelector('.subdivision-options-container.visible .subdivision-option')?.focus({ preventScroll: true }); });
 }
 
 let currentHideOnClickOutside = null;
 
-function hideSubdivisionSelector({ restoreFocus = true, immediate = false } = {}) {
+function hideSubdivisionSelector({ restoreFocus = true, immediate = false, internal = false } = {}) {
     const trigger = subdivisionTriggerElement;
     subdivisionCanCommit = null;
     subdivisionTriggerElement = null;
@@ -782,7 +782,7 @@ function hideSubdivisionSelector({ restoreFocus = true, immediate = false } = {}
         container.addEventListener('transitionend', removeNow, { once: true });
         setTimeout(removeNow, 260);
     });
-    if (trigger) {
+    if (trigger && !internal) {
         document.dispatchEvent(new CustomEvent('subdivisionselectorclosed'));
     }
     if (restoreFocus && trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
