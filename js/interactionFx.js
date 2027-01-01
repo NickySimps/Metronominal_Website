@@ -1212,7 +1212,7 @@ function createStarfieldGL() {
         vec3 col = c.rgb * (0.90 + 0.12 * shade + sss - wellRim) + vec3(1.0, 0.99, 0.96) * (specSharp * 0.54 + specSoft);
         // Raised crispy waffle ridges subtly poke through thinning edges of melted stains!
         float ridgeThin = 1.0 - wRidge * (1.0 - smoothstep(0.22, 0.66, c.a)) * 0.46;
-        float a = smoothstep(0.04, 0.22, c.a) * 0.76 * ridgeThin * uOutFade;
+        float a = smoothstep(0.04, 0.22, c.a) * 0.86 * ridgeThin * uOutFade;
         gl_FragColor = vec4(col * a, a);
       } else {
         // Manga Sumi-e Ink: carbon wash soaking into fibrous washi paper with crisp nijimi outer halo

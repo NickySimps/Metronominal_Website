@@ -5853,8 +5853,16 @@ body.synthwave-theme #rehearsal-tools-panel[open]::before {
   transition: opacity 220ms ease;
 }
 
-body.theme-3d-active #abgStarfieldGL {
+/* Only fade opaque full-backdrop WebGL shaders (Hello Kitty quilt & Spider glass) when 3D World takes over;
+ * keep transparent cursor-FX GPU FBO layers (Ice Cream waffle drips, Pastel watercolor, Manga ink bleed)
+ * and all atmospheric cursor trails strictly ABOVE #theme-3d-stage-canvas at full vibrancy! */
+body.theme-3d-active:is(.hk-gl-quilt, .spider-gl-glass) #abgStarfieldGL {
   opacity: calc(1 - var(--theme-3d-depth, 0) * 0.85) !important;
+}
+
+body.theme-3d-active:not(.hk-gl-quilt):not(.spider-gl-glass) #abgStarfieldGL {
+  z-index: 2;
+  opacity: 1 !important;
 }
 
 body.theme-3d-active #abgAmbientCanvas {
