@@ -23,7 +23,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     || ((record.addedNodes.length > 0 || record.removedNodes.length > 0) && [...record.addedNodes, ...record.removedNodes].every(is3DCanvasNode))
   );
   const valid = beat => beat?.isConnected && !beat.classList?.contains('removing-beat-animation') && interactionRoot.contains(beat);
-  const allowed = () => role.state === 'solo' || role.isHost;
+  const allowed = () => role.state !== 'connected' || role.isHost;
   const mode = () => AppState.isSliceMode?.() ? 'slice' : AppState.isRestMode() ? 'rest' : AppState.isAccentMode() ? 'accent' : doc.body.classList.contains('beat-edit-mode') ? 'edit' : 'normal';
   const editing = () => !doc.body.classList.contains('3dRoom-theme')
     && controlsRoot.isConnected && interactionRoot.isConnected && interactionRoot.getClientRects().length > 0;
@@ -338,7 +338,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     const currentMode = mode();
     let beat = directBeat;
     let landedOnSeam = false;
-    if (!beat && currentMode !== 'normal') {
+    if (!beat && (currentMode !== 'normal' || event.target === bar)) {
       const est = estimateBeatConfidence(bar, event.clientX, event.clientY, event.pointerType, event.width || 0);
       if (est?.top?.beat && est.top.dist <= Math.max(24, est.beatW)) {
         beat = est.top.beat;
@@ -378,7 +378,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       p.x=event.clientX; p.y=event.clientY; p.time=event.timeStamp;
       const dispX = p.x - p.startX, dispY = p.y - p.startY;
       const disp = Math.hypot(dispX, dispY);
-      const holdSlop = p.mode === 'normal' ? (p.pointerType === 'touch' ? 22 : 24) : (p.pointerType === 'touch' ? 14 : 10);
+      const holdSlop = p.mode === 'normal' ? (p.pointerType === 'touch' ? 22 : 24) : 10;
       if (disp <= holdSlop) return;
       p.moved = true;
       // Normal-mode vertical movement belongs to native scrolling, not an
@@ -522,7 +522,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     }
     const beat = unchanged && enabled() && mode() === p.mode ? lensHit(event) || (inside && valid(p.beat) ? p.beat : null) : null; cancel(); if (beat) openBeat(beat);
   }, true);
-  for (const name of ['contextmenu', 'dragstart']) on(interactionRoot, name, event => { if (enabled() && event.target.closest?.('.bar-visual')) event.preventDefault(); }, true);
+  for (const name of ['contextmenu', 'dragstart', 'selectstart']) on(interactionRoot, name, event => { if (enabled() && event.target.closest?.('.bar-visual')) event.preventDefault(); }, true);
   on(interactionRoot, 'click', event => { const beat = event.target.closest?.(BEAT); if (!rangePicking() && editing() && beat && (!allowed() || assist)) { event.stopImmediatePropagation(); event.preventDefault(); if (allowed() && event.detail === 0) openBeat(beat); } }, true);
   function openBeat(beat) {
     if (!editing() || !valid(beat) || !allowed()) return;
@@ -568,10 +568,21 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   });
   on(interactionRoot, 'touchmove', event => {
     if (event.touches.length !== 1) { cancel(true); return; }
-    if (pending && (pending.active || pending.mode !== 'normal') && enabled() && mode() === pending.mode && event.cancelable) event.preventDefault();
+    if (!pending || !enabled() || mode() !== pending.mode || !event.cancelable) return;
+    if (pending.active || pending.mode !== 'normal') {
+      event.preventDefault();
+      return;
+    }
+    // In normal mode, allow immediate vertical page scrolling on deliberate swipes (> 14px),
+    // but prevent native pan-y scroll from stealing a stationary long-press once held >= 120ms!
+    const t = event.touches[0];
+    const disp = Math.hypot(t.clientX - pending.startX, t.clientY - pending.startY);
+    if (disp <= 14 && (event.timeStamp - pending.startTime) >= 120) {
+      event.preventDefault();
+    }
   }, {capture:true,passive:false});
   on(interactionRoot, 'touchstart', event => { if (event.touches.length > 1) cancel(true); }, {capture:true,passive:true});
-  on(doc, 'pointercancel', () => {
+  on(doc, 'pointercancel', (event) => {
     if (picker || pending?.phase === 'slicepicker') {
       // Preserve an already-opened subdivision or slice quick-picker on mobile
       // even if the OS cancels the touch contact after a long-press.
@@ -584,24 +595,56 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       }
       return;
     }
+    // Some mobile browsers emit pointercancel around ~300-400ms on stationary long-press;
+    // if the user held still on a bar for >= 280ms, promote it instead of dropping the hold!
+    const p = pending;
+    if (p && !p.active && !p.moved && p.pointerType === 'touch'
+      && (event.timeStamp - p.startTime) >= 280 && enabled() && mode() === p.mode && sameTarget(p)) {
+      clearTimeout(p.hold); p.holdMotion?.finish?.(); p.holdMotion = null;
+      if (p.mode === 'slice' && valid(p.beat)) {
+        const targetBeat = p.beat;
+        pending = null;
+        try { navigator.vibrate?.(16); } catch {}
+        doc.dispatchEvent(new CustomEvent('slicequickpicker', { detail: { beatSquare: targetBeat } }));
+        return;
+      }
+      p.active = true; p.phase = 'picker'; picker = p; pending = null;
+      try { navigator.vibrate?.(16); } catch {}
+      BarDisplayController.beginSubdivisionGesture(p.bar, () => enabled() && mode() === p.mode && sameTarget(p));
+      return;
+    }
     cancel(true);
   }, true);
   // Scrolling cancels an active gesture/lens only when the viewport/main rack actually scrolls
-  // (ignore sub-pixel focus jitter or internal scrollable drawers/panels).
+  // (ignore sub-pixel focus jitter, mobile URL bar shifts, or internal scrollable drawers/panels).
   let lastWinScrollY = window.scrollY || 0;
   on(doc, 'scroll', (e) => {
     const t = e.target;
     const isPageScroll = t === doc || t === doc.documentElement || t === doc.body || t?.classList?.contains?.('main-container');
     if (!isPageScroll) return;
     const curY = t === doc || t === doc.documentElement || t === doc.body ? (window.scrollY || 0) : (t.scrollTop || 0);
-    if (Math.abs(curY - lastWinScrollY) < 8 && (picker || pending?.phase === 'picker')) return;
+    if (Math.abs(curY - lastWinScrollY) < 12) return;
     lastWinScrollY = curY;
     cancel();
   }, true);
-  on(window, 'resize', () => cancel(true));
+  let lastVpW = window.innerWidth, lastVpH = window.visualViewport?.height || window.innerHeight, lastVpTop = window.visualViewport?.offsetTop || 0;
+  on(window, 'resize', () => {
+    const dw = Math.abs(window.innerWidth - lastVpW);
+    lastVpW = window.innerWidth;
+    if (dw >= 16) cancel(true);
+  });
   if (window.visualViewport) {
-    on(window.visualViewport, 'resize', () => cancel(true));
-    on(window.visualViewport, 'scroll', () => cancel());
+    on(window.visualViewport, 'resize', () => {
+      const dh = Math.abs(window.visualViewport.height - lastVpH);
+      lastVpH = window.visualViewport.height;
+      // Ignore small mobile browser URL-bar height shifts during touch holds
+      if (dh >= 60) cancel(true);
+    });
+    on(window.visualViewport, 'scroll', () => {
+      const dt = Math.abs((window.visualViewport.offsetTop || 0) - lastVpTop);
+      lastVpTop = window.visualViewport.offsetTop || 0;
+      if (dt >= 16) cancel();
+    });
   }
   on(window, 'blur', () => cancel(true));
   on(doc, 'visibilitychange', () => cancel(true));
@@ -615,7 +658,13 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       pending = null;
     }
   });
-  on(doc, 'syncrolechange', event => { role = { state: event.detail?.state, isHost: event.detail?.isHost === true }; cancel(true); render(); });
+  on(doc, 'syncrolechange', event => {
+    const wasAllowed = allowed();
+    role = { state: event.detail?.state, isHost: event.detail?.isHost === true };
+    const nowAllowed = allowed();
+    if (!nowAllowed || wasAllowed !== nowAllowed) cancel(true);
+    render();
+  });
   for (const name of ['roomauthoritychange', 'historyboundary', 'appstatechange', 'historyapplied', 'editmodechanged']) on(doc, name, () => { cancel(true); render(); });
   on(doc, 'playbackstatechange', () => { render(); });
   const observer = new MutationObserver(records => {

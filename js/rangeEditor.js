@@ -151,7 +151,7 @@ export function initializeRangeEditor(root, options = {}) {
   let generation = 0, pending = null, clipboard = null, picking = null, applying = false, destroyed = false;
   let suppressClick = null, touchPick = null;
   let role = { state: doc.querySelector('#share-btn.connected') ? 'connected' : 'solo', isHost: window.isHost === true };
-  const allowed = () => !destroyed && root.isConnected && (role.state === 'solo' || role.isHost) && (!doc.querySelector('#share-btn.connected') || window.isHost === true);
+  const allowed = () => !destroyed && root.isConnected && (role.state !== 'connected' || role.isHost) && (!doc.querySelector('#share-btn.connected') || window.isHost === true);
   const listeners = [];
   function on(target, type, handler, opts) { target?.addEventListener(type, handler, opts); listeners.push(() => target?.removeEventListener(type, handler, opts)); }
   function message(text) { status.textContent = text; }

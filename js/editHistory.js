@@ -31,7 +31,7 @@ export function initializeHistoryControls(root) {
   let busy = false, generation = 0, transaction = null, lastNotifiedBefore = null, lastNotifiedAfter = null, interruptedAfter = null;
   let baseline = AppState.getMusicalSnapshot();
   let role = { state: 'solo', isHost: true };
-  const allowed = () => role.state === 'solo' || role.isHost === true;
+  const allowed = () => role.state !== 'connected' || role.isHost === true;
   const editable = () => allowed() && !busy;
   function render(message) {
     const canUndo = editable() && undoStack.length > 0;

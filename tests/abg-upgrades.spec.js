@@ -2199,6 +2199,34 @@ test.describe('A Better Gallery + Pass 4 upgrades on origin/main', () => {
     await expect(mPage.locator('#sound-settings-modal')).not.toBeVisible();
     await mCtx.close();
 
+    // 9. Stale mobile ?room= reload (disconnected/failed non-host state) must NOT lock out beat edits or measure long-press,
+    //    while a genuine connected non-host guest remains read-only.
+    const staleCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const stalePage = await staleCtx.newPage();
+    await stalePage.goto('/?room=stale-mobile-reload-test', { waitUntil: 'domcontentloaded' });
+    await expect(stalePage.locator('.bar-visual .beat-square').first()).toBeVisible();
+    for (const st of ['connecting', 'failed', 'disconnected']) {
+      await stalePage.evaluate((state) => {
+        document.dispatchEvent(new CustomEvent('syncrolechange', { detail: { state, isHost: false, roomId: 'stale-mobile-reload-test' } }));
+      }, st);
+      await expect(stalePage.locator('#all-tracks-wrapper')).toHaveClass(/beat-precision-enabled/);
+    }
+    await stalePage.locator('#sticky-edit-filter-bar .rest-button').tap();
+    await stalePage.locator('.bar-visual .beat-square').first().tap();
+    await expect(stalePage.locator('.bar-visual .beat-square').first()).toHaveClass(/rested/);
+    await stalePage.locator('#sticky-edit-filter-bar .accent-button').tap();
+    await stalePage.locator('.bar-visual .beat-square').nth(1).tap();
+    await expect(stalePage.locator('.bar-visual .beat-square').nth(1)).toHaveClass(/accent-note/);
+    await stalePage.locator('#sticky-edit-filter-bar .slice-btn').tap();
+    await stalePage.locator('.bar-visual .beat-square').nth(2).tap();
+    await expect(stalePage.locator('.bar-visual .beat-square').nth(2)).toHaveAttribute('data-slice-count', '2');
+    // Connected non-host guest must still be read-only
+    await stalePage.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('syncrolechange', { detail: { state: 'connected', isHost: false, roomId: 'live-host-room' } }));
+    });
+    await expect(stalePage.locator('#all-tracks-wrapper')).not.toHaveClass(/beat-precision-enabled/);
+    await staleCtx.close();
+
     expect(pageErrors).toEqual([]);
   });
 });

@@ -153,7 +153,7 @@ export function applyPendingSongAtBoundary(nextAudioTime) {
   document.dispatchEvent(new CustomEvent('pendingSongChange'));return true;
 }
 export function getPendingSongChange(){return pending?clone(pending):null;}
-function clearPendingSongChange(){pending=null;document.dispatchEvent(new CustomEvent('pendingSongChange'));}
+function clearPendingSongChange(){if(!pending)return;pending=null;document.dispatchEvent(new CustomEvent('pendingSongChange'));}
 export function cancelPendingSongChange(){
   if(!canEditPractice())return false;
   if(Room.isSynchronizationJoined())return Room.sendSongChangeCommand(null);
