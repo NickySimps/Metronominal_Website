@@ -1182,20 +1182,33 @@ function initSynthwaveWarpPortals() {
     }
   }).observe(document.body, { childList: true });
 
-  // Beat-reactive chromatic rim pulse ONLY while playing (0 when silent!)
+  // Beat-reactive chromatic rim pulse ONLY while playing in Synthwave (0 DOM writes in all other themes!)
+  let swPortalActive = false;
+  const setSwPortalBeat = (val) => {
+    const portals = document.querySelectorAll('#theme-menu:not([hidden]), #visualizer-mode-menu:not([hidden]), #mt-minimap-drawer:not([hidden]), #song-mode-panel:not([hidden]), #personal-monitoring[open], #rehearsal-tools-panel[open], #sticky-edit-filter-bar.drawer-open, .subdivision-options-container.visible');
+    for (let i = 0; i < portals.length; i++) {
+      portals[i].style.setProperty('--sw-portal-beat', val);
+    }
+  };
   document.addEventListener('metronomebeatprogress', (e) => {
     const d = e.detail || {};
-    if (d.stopped || !document.body.classList.contains('synthwave-theme') || prefersReducedMotion()) {
-      clearTimeout(swPortalDecayTimer);
-      document.body.style.setProperty('--sw-portal-beat', '0');
+    const isSynth = document.body.classList.contains('synthwave-theme');
+    if (d.stopped || !isSynth || prefersReducedMotion()) {
+      if (swPortalActive) {
+        swPortalActive = false;
+        clearTimeout(swPortalDecayTimer);
+        setSwPortalBeat('0');
+      }
       return;
     }
     const low = Number(window.__metroVisualBus?.audio?.low ?? 0);
     const pulse = d.beat === 0 ? Math.max(0.75, Math.min(1, low + 0.55)) : Math.max(0.32, Math.min(0.7, low + 0.28));
-    document.body.style.setProperty('--sw-portal-beat', pulse.toFixed(2));
+    swPortalActive = true;
+    setSwPortalBeat(pulse.toFixed(2));
     clearTimeout(swPortalDecayTimer);
     swPortalDecayTimer = setTimeout(() => {
-      document.body.style.setProperty('--sw-portal-beat', '0');
+      swPortalActive = false;
+      setSwPortalBeat('0');
     }, 150);
   });
 }

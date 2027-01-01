@@ -282,9 +282,19 @@ const Oscilloscope = {
     }
 
     document.addEventListener("themeapplied", (event) => {
+      this._cachedCustomPalette = null;
       this.settledSilent = false;
       this.setModeForTheme(event.detail?.themeName);
       this.renderOnce();
+    });
+
+    document.addEventListener("playbackstarted", () => {
+      this.settledSilent = false;
+      if (this.silentPollTimer !== null) {
+        clearTimeout(this.silentPollTimer);
+        this.silentPollTimer = null;
+      }
+      if (this.isDrawing) this.scheduleFrame();
     });
 
     document.addEventListener("theme3dchange", () => {
@@ -350,6 +360,9 @@ const Oscilloscope = {
   },
 
   animationFrame: null,
+  silentPollTimer: null,
+  _cachedCustomPalette: null,
+  _cachedCustomPalettePlate: null,
   lastFrameTime: null,
   lastDrawTime: null,
   renderingPolicy: { fps: 60, effects: true, onFrame: null },
@@ -370,6 +383,8 @@ const Oscilloscope = {
   cancelFrame() {
     if (this.animationFrame !== null) cancelAnimationFrame(this.animationFrame);
     this.animationFrame = null;
+    if (this.silentPollTimer !== null) clearTimeout(this.silentPollTimer);
+    this.silentPollTimer = null;
     this.lastFrameTime = null;
     this.lastDrawTime = null;
   },
@@ -926,11 +941,16 @@ const Oscilloscope = {
   getThemePalette() {
     const plate = document.body?.dataset?.plate || AppState.getCurrentTheme?.() || "default";
     if (THEME_VISUALIZER_PALETTES[plate]) return THEME_VISUALIZER_PALETTES[plate];
+    const cacheKey = `${plate}:${document.body?.dataset?.randomFx || ""}`;
+    if (this._cachedCustomPalette && this._cachedCustomPalettePlate === cacheKey) {
+      return this._cachedCustomPalette;
+    }
     const rootStyle = getComputedStyle(document.documentElement);
     const getVar = (k, fb) => rootStyle.getPropertyValue(k).trim() || fb;
     const onBg = getVar("--ReadableOnBackground", "#000000");
     const isDark = onBg.toLowerCase() === "#ffffff";
-    return {
+    this._cachedCustomPalettePlate = cacheKey;
+    this._cachedCustomPalette = {
       colors: [
         getVar("--Main", "#00b430"),
         getVar("--Alt1", "#4682b4"),
@@ -938,6 +958,7 @@ const Oscilloscope = {
       ],
       isDark,
     };
+    return this._cachedCustomPalette;
   },
 
   getVisualizerEffects() {
@@ -1065,20 +1086,24 @@ const Oscilloscope = {
 
     const playing = Boolean(AppState.isPlaying?.());
     if (!playing && this.settledSilent) {
-      if (timestamp - this.lastSilentPollMs >= 100) {
-        this.lastSilentPollMs = timestamp;
-        if (this.hasLiveAudio(AppState.getAnalyserNodes())) {
-          this.settledSilent = false;
-        }
-      }
-      if (this.settledSilent) {
+      if (this.hasLiveAudio(AppState.getAnalyserNodes())) {
+        this.settledSilent = false;
+      } else {
         this.renderingPolicy.onFrame?.({ timestamp, interval, cost: 0 });
-        this.scheduleFrame();
+        // Sleep the 60Hz rAF completely while silent; wake immediately on playbackstarted or 160ms poll!
+        if (this.silentPollTimer === null) {
+          this.silentPollTimer = setTimeout(() => {
+            this.silentPollTimer = null;
+            if (this.isDrawing && !document.hidden) this.scheduleFrame();
+          }, 160);
+        }
         return;
       }
     }
 
-    const effectiveFps = playing ? this.renderingPolicy.fps : Math.min(this.renderingPolicy.fps, 30);
+    const is3D = Boolean(document.body?.classList?.contains("theme-3d-active"));
+    const baseFps = is3D ? Math.min(this.renderingPolicy.fps, 30) : this.renderingPolicy.fps;
+    const effectiveFps = playing ? baseFps : Math.min(baseFps, 24);
     const budget = 1000 / Math.max(1, effectiveFps);
     let cost = 0;
     if (this.lastDrawTime === null || timestamp - this.lastDrawTime >= budget - .1) {

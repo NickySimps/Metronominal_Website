@@ -1563,7 +1563,11 @@ let cachedRandPal = null;
 let lastTiltRx = '';
 let lastTiltRy = '';
 let lastCamKey = '';
-let tiltHostEl = null;
+let tiltCardEls = [];
+const visibleTiltCards = new Set();
+let tiltCardObserver = null;
+let lastTiltTf = '';
+let lastTiltUpdateMs = 0;
 
 const reducedMotionMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const forcedColorsMq = typeof matchMedia === 'function' ? matchMedia('(forced-colors: active)') : null;
@@ -1978,8 +1982,7 @@ export function sync3DBeatBlocks(force = false) {
   beatByKey.clear();
 
   const tracks = AppState.getTracks?.() || [];
-  const pal = readThemePaletteRgb();
-  cachedRandPal = pal;
+  const pal = cachedRandPal || (cachedRandPal = readThemePaletteRgb());
   const cycle = [pal.main, pal.accent, pal.alt1, pal.alt2, pal.highlight];
   const anySolo = tracks.some((t) => t.solo);
 
@@ -2067,6 +2070,7 @@ export function sync3DBeatBlocks(force = false) {
   });
 
   barRecords = nextRecords;
+  refreshTiltCards();
   const io = ensureBarVisObserver();
   if (io) {
     io.disconnect();
@@ -2123,10 +2127,9 @@ function applyDepthCSS() {
   if (norm <= 0) {
     lastTiltRx = '';
     lastTiltRy = '';
+    lastTiltTf = '';
     lastCamKey = '';
-    const host = getTiltHost();
-    host.style.setProperty('--d3-card-rx', '0deg');
-    host.style.setProperty('--d3-card-ry', '0deg');
+    clearTiltCards();
   }
 
   const show = norm > 0 && !webglFailed;
@@ -2136,29 +2139,81 @@ function applyDepthCSS() {
   }
 }
 
-function getTiltHost() {
-  if (tiltHostEl && tiltHostEl.isConnected) return tiltHostEl;
-  tiltHostEl = document.querySelector('.main-container') || document.documentElement;
-  return tiltHostEl;
+const TILT_CARD_SELECTOR = '.track, .global-app-controls, #personal-monitoring[open], #rehearsal-tools-panel[open], .song-mode-panel:not([hidden])';
+
+function clearTiltCards() {
+  tiltCardObserver?.disconnect();
+  visibleTiltCards.clear();
+  for (let i = 0; i < tiltCardEls.length; i++) {
+    if (tiltCardEls[i]?.isConnected) tiltCardEls[i].style.transform = '';
+  }
+  tiltCardEls = [];
 }
 
-/** Update ONLY GPU-composited deck tilt vars scoped to .main-container (not :root!) to avoid full-document style recalc */
-function updateCompositorTilt(norm) {
+function refreshTiltCards() {
+  const nextEls = [...document.querySelectorAll(TILT_CARD_SELECTOR)];
+  const nextSet = new Set(nextEls);
+  for (let i = 0; i < tiltCardEls.length; i++) {
+    const oldEl = tiltCardEls[i];
+    if (!nextSet.has(oldEl) && oldEl?.isConnected) oldEl.style.transform = '';
+  }
+  tiltCardEls = nextEls;
+  visibleTiltCards.clear();
+  if (typeof IntersectionObserver !== 'undefined') {
+    if (!tiltCardObserver) {
+      tiltCardObserver = new IntersectionObserver((entries) => {
+        for (let i = 0; i < entries.length; i++) {
+          const el = entries[i].target;
+          if (entries[i].isIntersecting) {
+            visibleTiltCards.add(el);
+            if (lastTiltTf && depthPct > 0 && !isSuppressed()) el.style.transform = lastTiltTf;
+          } else {
+            visibleTiltCards.delete(el);
+          }
+        }
+      }, { rootMargin: '120px 0px' });
+    } else {
+      tiltCardObserver.disconnect();
+    }
+    for (let i = 0; i < tiltCardEls.length; i++) {
+      visibleTiltCards.add(tiltCardEls[i]);
+      tiltCardObserver.observe(tiltCardEls[i]);
+    }
+  } else {
+    for (let i = 0; i < tiltCardEls.length; i++) visibleTiltCards.add(tiltCardEls[i]);
+  }
+  if (lastTiltTf && depthPct > 0 && !isSuppressed()) {
+    for (const el of visibleTiltCards) {
+      if (el.isConnected) el.style.transform = lastTiltTf;
+    }
+  }
+}
+
+/** Write GPU-composited deck tilt transform DIRECTLY onto only the ~2–6 visible top-level cards!
+ * Avoids inherited CSS custom properties on .main-container (eliminates 58ms/frame full-DOM style recalc!). */
+function updateCompositorTilt(norm, nowMs = performance.now()) {
+  if (norm <= 0) return;
+  if (tiltCardEls.length === 0) refreshTiltCards();
+  // Pace direct card transform writes at ~20Hz while CSS compositor interpolates smoothly at 60/120Hz!
+  if (lastTiltTf && (nowMs - lastTiltUpdateMs) < 48) return;
   const rxVal = tiltLocked
     ? 4.5 * norm
     : (4.5 * norm) + (0.5 - smoothNy) * 9.0 * norm;
   const ryVal = tiltLocked
     ? 0
     : (smoothNx - 0.5) * 11.0 * norm;
-  // Quantize to 0.06deg steps to skip sub-pixel style invalidations
-  const cardRx = `${(Math.round(rxVal * 16.67) / 16.67).toFixed(2)}deg`;
-  const cardRy = `${(Math.round(ryVal * 16.67) / 16.67).toFixed(2)}deg`;
+  // Quantize to 0.2deg steps so tiny micro-jitter never invalidates styles
+  const cardRx = `${(Math.round(rxVal * 5) / 5).toFixed(1)}deg`;
+  const cardRy = `${(Math.round(ryVal * 5) / 5).toFixed(1)}deg`;
   if (cardRx === lastTiltRx && cardRy === lastTiltRy) return;
   lastTiltRx = cardRx;
   lastTiltRy = cardRy;
-  const host = getTiltHost();
-  host.style.setProperty('--d3-card-rx', cardRx);
-  host.style.setProperty('--d3-card-ry', cardRy);
+  lastTiltUpdateMs = nowMs;
+  const tf = `perspective(1150px) rotateX(${cardRx}) rotateY(${cardRy})`;
+  lastTiltTf = tf;
+  for (const el of visibleTiltCards) {
+    if (el.isConnected) el.style.transform = tf;
+  }
 }
 
 function wake(frames = 8) {
@@ -2240,7 +2295,6 @@ function renderLoop(now) {
 
   smoothNx += (targetNx - smoothNx) * Math.min(1, dt * 7);
   smoothNy += (targetNy - smoothNy) * Math.min(1, dt * 7);
-  updateCompositorTilt(norm);
 
   phaseSec += dt * (audio.isPlaying ? (1 + realEnergy * 1.4) : 0.28);
   const prof = getProfile(activeTheme);
@@ -2549,6 +2603,9 @@ function renderLoop(now) {
     bgl.disable(bgl.SCISSOR_TEST);
   }
 
+  // Apply GPU deck tilt AFTER all bar layout reads (zero Read-after-Write forced synchronous layouts!)
+  updateCompositorTilt(norm, now);
+
   if (dirtyFrames > 0) dirtyFrames--;
   const isAnimatedTheme = isAnimatedWorldTheme || prof.id === 11;
   if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || (isAnimatedTheme && norm > 0 && !isSoftwareGL)) {
@@ -2677,6 +2734,7 @@ export function set3DDepth(nextPct, { persist = true } = {}) {
     stopLoop();
     clear3DPlayheads();
     removeAllBarCanvases();
+    clearTiltCards();
     return depthPct;
   }
 

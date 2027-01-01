@@ -209,7 +209,7 @@ export function initScrollFX(texEl = document.getElementById('surface-texture') 
     const skin = skinId();
     const factor = mode === 'subtle' ? 0.08 : 0.15;
 
-    if (texEl) {
+    if (texEl && !document.body.classList.contains('theme-3d-active')) {
       const px = skin === 'beach' ? -(y * factor * 0.65) : 0;
       const py = -(y * factor);
       texEl.style.backgroundPosition = `${px.toFixed(1)}px ${py.toFixed(1)}px`;
@@ -2268,13 +2268,21 @@ export function initCursorFX() {
     lastMoveTime = now;
   }
 
+  let lastFx3DRenderMs = 0;
   function renderFrame(now) {
     raf = 0;
     if (document.hidden) return;
+    if (document.body.classList.contains('theme-3d-active') && !pendingMove && (now - lastFx3DRenderMs) < 31) {
+      raf = requestAnimationFrame(renderFrame);
+      return;
+    }
+    lastFx3DRenderMs = now;
     const mode = fxMode();
     const skin = skinId();
     if (skin !== lastSkin) {
       lastSkin = skin;
+      document.body.classList.toggle('hk-gl-quilt', Boolean(starGL) && skin === 'helloKitty');
+      document.body.classList.toggle('spider-gl-glass', Boolean(starGL) && skin === 'spiderMan');
       randColsDirty = true;
       tide.level = 0; tide.vel = 0; tide.target = 0; tide.wet = 0; tide.seedTarget = tide.seed; tide.focusInit = false;
       quilt.depth = 0; quilt.targetDepth = 0; quilt.init = false;
@@ -2303,9 +2311,6 @@ export function initCursorFX() {
       starGL?.clear();
       return;
     }
-
-    document.body.classList.toggle('hk-gl-quilt', Boolean(starGL) && skin === 'helloKitty');
-    document.body.classList.toggle('spider-gl-glass', Boolean(starGL) && skin === 'spiderMan');
 
     if (pendingMove) {
       const dx = pendingDx, dy = pendingDy;
@@ -2845,15 +2850,26 @@ export function initCursorFX() {
           ctx.ellipse(rx, ry, m.r * 0.55, m.r * 0.24, m.angle, 0, Math.PI * 2);
           ctx.fill();
         }
+        // Batch bright & dark sand grains into 2 path fills instead of 10+ separate fills per mark
+        const settle = 0.55 + 0.45 * m.life;
+        ctx.fillStyle = `rgba(255, 250, 226, ${(0.58 * a).toFixed(3)})`;
+        ctx.beginPath();
         for (const g of m.grains) {
-          const settle = 0.55 + 0.45 * m.life;
-          ctx.fillStyle = g.bright
-            ? `rgba(255, 250, 226, ${(0.58 * a).toFixed(3)})`
-            : `rgba(164, 124, 68, ${(0.42 * a).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(m.x + g.ox * settle, m.y + g.oy * settle, g.r, 0, Math.PI * 2);
-          ctx.fill();
+          if (!g.bright) continue;
+          const gx = m.x + g.ox * settle, gy = m.y + g.oy * settle;
+          ctx.moveTo(gx + g.r, gy);
+          ctx.arc(gx, gy, g.r, 0, Math.PI * 2);
         }
+        ctx.fill();
+        ctx.fillStyle = `rgba(164, 124, 68, ${(0.42 * a).toFixed(3)})`;
+        ctx.beginPath();
+        for (const g of m.grains) {
+          if (g.bright) continue;
+          const gx = m.x + g.ox * settle, gy = m.y + g.oy * settle;
+          ctx.moveTo(gx + g.r, gy);
+          ctx.arc(gx, gy, g.r, 0, Math.PI * 2);
+        }
+        ctx.fill();
         ctx.restore();
       }
       if (!starGL && (tide.level > 0.008 || tide.wet > 0.008)) {

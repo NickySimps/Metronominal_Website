@@ -2603,8 +2603,6 @@ body[data-track-count="1"] .mt-minimap-shell {
   background: color-mix(in srgb, var(--Background, #fff) 92%, var(--Main, #000) 8%);
   border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 /* Third Sticky Bar: Global Beat Edit Modes (Rest / Accent / Beat / Slice) + Filter
@@ -2626,8 +2624,6 @@ body[data-track-count="1"] .mt-minimap-shell {
   background: color-mix(in srgb, var(--Background, #fff) 92%, var(--Main, #000) 8%);
   border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 .sticky-ef-primary {
@@ -3349,7 +3345,7 @@ body:not([data-track-count="1"]) .track {
   transition: box-shadow 0.14s ease, opacity 0.18s ease;
 }
 
-body:not([data-track-count="1"]) .track:has(.beat-square.highlighted) {
+body:not([data-track-count="1"]) .track.is-beat-active {
   box-shadow: -4px 0 16px color-mix(in srgb, var(--mt-spine-color, var(--Accent, var(--Main))) 72%, transparent), 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
@@ -4323,8 +4319,6 @@ body:not(.mt-header-collapsed) .tempo-container {
   font-size: 0.78rem;
   font-weight: 800;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
   transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
 }
@@ -4345,8 +4339,6 @@ body:not(.mt-header-collapsed) .tempo-container {
   background: color-mix(in srgb, var(--Background, #fff) 95%, var(--Main, #000) 5%);
   color: var(--ReadableOnBackground, var(--TextPrimary));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   animation: mtMinimapSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -4623,6 +4615,8 @@ body:not(.mt-header-collapsed) .tempo-container {
 /* Upgrade #4: Live Beat-Position Progress Strip inside Sticky Mobile Controls */
 .sticky-mobile-controls {
   padding-bottom: 10px;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 .sticky-progress-track {
   position: absolute;
@@ -5510,7 +5504,7 @@ details.keyboard-shortcuts[open],
 #rehearsal-tools-panel[open] {
   z-index: 40;
 }
-#sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])) {
+#sticky-edit-filter-bar.drawer-open {
   z-index: 980 !important;
 }
 #mt-minimap-shell {
@@ -5634,7 +5628,7 @@ body.synthwave-theme :is(
   #song-mode-panel,
   #personal-monitoring[open],
   #rehearsal-tools-panel[open],
-  #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])),
+  #sticky-edit-filter-bar.drawer-open,
   details.keyboard-shortcuts[open]
 ) {
   position: relative;
@@ -5660,11 +5654,11 @@ body.synthwave-theme :is(
 ) {
   position: fixed !important;
 }
-body.synthwave-theme #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])) {
+body.synthwave-theme #sticky-edit-filter-bar.drawer-open {
   position: sticky !important;
 }
 @media (max-width: 767px) {
-  body.synthwave-theme.su-mobile-bottom-dock #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])) {
+  body.synthwave-theme.su-mobile-bottom-dock #sticky-edit-filter-bar.drawer-open {
     position: fixed !important;
   }
 }
@@ -5683,7 +5677,7 @@ body.synthwave-theme :is(
   #song-mode-panel,
   #personal-monitoring[open],
   #rehearsal-tools-panel[open],
-  #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden])),
+  #sticky-edit-filter-bar.drawer-open,
   details.keyboard-shortcuts[open]
 ) > * {
   position: relative;
@@ -5703,7 +5697,7 @@ body.synthwave-theme .beat-precision-preview::before,
 body.synthwave-theme #song-mode-panel::before,
 body.synthwave-theme #personal-monitoring[open]::before,
 body.synthwave-theme #rehearsal-tools-panel[open]::before,
-body.synthwave-theme #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden]))::before,
+body.synthwave-theme #sticky-edit-filter-bar.drawer-open::before,
 body.synthwave-theme details.keyboard-shortcuts[open]::before {
   content: "" !important;
   position: absolute !important;
@@ -5775,7 +5769,7 @@ body.synthwave-theme .modal-content > :is(.close-button, .sound-picker-close, .s
   body.synthwave-theme #song-mode-panel::before,
   body.synthwave-theme #personal-monitoring[open]::before,
   body.synthwave-theme #rehearsal-tools-panel[open]::before,
-  body.synthwave-theme #sticky-edit-filter-bar:has(.mt-tools-drawer:not([hidden]))::before {
+  body.synthwave-theme #sticky-edit-filter-bar.drawer-open::before {
     inset: -6px -8px !important;
   }
 }
@@ -6111,6 +6105,22 @@ body.theme-3d-active .volume-controls-container .volume-label {
   color: var(--ReadableOnBackground, var(--TextPrimary)) !important;
 }
 
+/* Fence style recalculations per card and let Blink skip hidden modals/collapsed drawers */
+.track,
+.global-app-controls,
+#personal-monitoring,
+#rehearsal-tools-panel,
+.song-mode-panel {
+  contain: style;
+}
+
+.modal[hidden],
+#theme-menu[hidden],
+#rehearsal-tools-panel:not([open]) > :not(summary),
+#personal-monitoring:not([open]) > :not(summary) {
+  content-visibility: hidden;
+}
+
 body.theme-3d-active .track,
 body.theme-3d-active .global-app-controls,
 body.theme-3d-active #personal-monitoring,
@@ -6119,7 +6129,7 @@ body.theme-3d-active .song-mode-panel {
   isolation: auto !important;
   transform-style: preserve-3d !important;
   overflow: visible !important;
-  transform: perspective(1150px) rotateX(var(--d3-card-rx, 0deg)) rotateY(var(--d3-card-ry, 0deg));
+  transition: transform 75ms linear;
   box-shadow:
     inset 0 1px 0 var(--d3-rim),
     inset 0 -2px 0 color-mix(in srgb, var(--d3-edge-1) 60%, transparent),

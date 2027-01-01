@@ -1251,6 +1251,8 @@ const BarDisplayController = {
       .forEach(sq => sq.classList.remove('highlighted', 'highlighted-sub'));
     document.querySelectorAll('.bar-visual.active-bar')
       .forEach(bar => bar.classList.remove('active-bar'));
+    document.querySelectorAll('.track.is-beat-active')
+      .forEach(tr => tr.classList.remove('is-beat-active'));
 
     previousHighlightedBeatElements = [];
     currentActiveBarElements = [];
@@ -1263,17 +1265,20 @@ const BarDisplayController = {
     if (!targetBarDisplayContainer) return;
 
     // Clear previous highlight for THIS container
-    if (previousHighlightedBeatElements[containerIndex]) {
-      previousHighlightedBeatElements[containerIndex].classList.remove("highlighted", "highlighted-sub");
+    const prevBeat = previousHighlightedBeatElements[containerIndex];
+    if (prevBeat) {
+      prevBeat.classList.remove("highlighted", "highlighted-sub");
     }
-    if (currentActiveBarElements[containerIndex]) {
-        currentActiveBarElements[containerIndex].classList.remove("active-bar");
+    const prevBar = currentActiveBarElements[containerIndex];
+    if (prevBar) {
+      prevBar.classList.remove("active-bar");
     }
 
     const bars = targetBarDisplayContainer.querySelectorAll(".bar-visual");
     if (barIndex < 0 || barIndex >= bars.length) return;
 
     const targetBarElement = bars[barIndex];
+    const trackEl = targetBarDisplayContainer.closest(".track");
 
     if (shouldHighlight) {
       const barData = AppState.getTracks()[containerIndex]?.barSettings?.[barIndex];
@@ -1281,14 +1286,16 @@ const BarDisplayController = {
       const visualIndex = playbackSlot?.baseIndex ?? beatIndex;
       const beatToHighlight = targetBarElement.querySelector(`.beat-square[data-beat-index="${visualIndex}"]`);
       if (beatToHighlight) {
-        const wasAlreadyHighlighted = beatToHighlight.classList.contains("highlighted") || beatToHighlight.classList.contains("highlighted-sub");
-        beatToHighlight.classList.remove("highlighted", "highlighted-sub");
-        if (wasAlreadyHighlighted) void beatToHighlight.offsetWidth;
         beatToHighlight.classList.add("highlighted");
         previousHighlightedBeatElements[containerIndex] = beatToHighlight;
         targetBarElement.classList.add("active-bar");
         currentActiveBarElements[containerIndex] = targetBarElement;
+        if (trackEl && !trackEl.classList.contains("is-beat-active")) {
+          trackEl.classList.add("is-beat-active");
+        }
       }
+    } else if (trackEl) {
+      trackEl.classList.remove("is-beat-active");
     }
   },
 

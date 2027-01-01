@@ -1226,6 +1226,9 @@ function attachCardTools() {
   if (toolsDrawerEl) {
     toolsDrawerEl.hidden = !state.toolsOpen;
   }
+  if (editFilterBarEl) {
+    editFilterBarEl.classList.toggle('drawer-open', Boolean(state.toolsOpen));
+  }
 
   filterButtons.forEach((btn) => {
     const active = btn.dataset.mtFilter === state.filterMode;
