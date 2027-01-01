@@ -775,6 +775,7 @@ out vec3 vBaseCol;
 out float vEmissive;
 out float vRest;
 out float vAccent;
+out float vGhost;
 out float vPulse;
 
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1,0,0, 0,c,-s, 0,s,c); }
@@ -792,6 +793,7 @@ void main() {
 
   float isRest = step(0.5, mod(floor(flags), 2.0));
   float isAccent = step(1.5, mod(floor(flags), 4.0));
+  float isGhost = step(3.5, mod(floor(flags), 8.0));
 
   // Local 3D beat geometry anchored at z=0, extruding toward +Z
   vec3 scaled = vec3(aPos.x * w, aPos.y * h, (aPos.z + 0.5) * dz);
@@ -816,6 +818,7 @@ void main() {
   vEmissive = iColor.a + pulse * 1.05;
   vRest = isRest;
   vAccent = isAccent;
+  vGhost = isGhost;
   vPulse = pulse;
 
   // Exact pixel-to-NDC mapping at z = 0 with true 3D perspective foreshortening for z > 0!
@@ -840,6 +843,7 @@ in vec3 vBaseCol;
 in float vEmissive;
 in float vRest;
 in float vAccent;
+in float vGhost;
 in float vPulse;
 
 uniform vec3 uKeyCol;
@@ -937,7 +941,8 @@ void main() {
              + shallowAqua * (vEmissive * 0.34 + uAudio * 0.10);
 
     float activeAlpha = clamp(0.54 + fresnel * 0.38 + crestFoam * 0.28 + sunGlint * 0.40 + edgeMask * 0.24, 0.54, 0.98);
-    float alpha = vRest > 0.5 ? clamp(activeAlpha * 0.48, 0.26, 0.52) : activeAlpha;
+    float alpha = vRest > 0.5 ? clamp(activeAlpha * 0.48, 0.26, 0.52) : (vGhost > 0.5 ? clamp(activeAlpha * 0.68, 0.38, 0.72) : activeAlpha);
+    if (vGhost > 0.5) lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.59, 0.11))), 0.32) * 0.78;
     fragColor = vec4(lit * alpha, alpha);
     return;
 
@@ -993,7 +998,8 @@ void main() {
 
     float fireLum = dot(fire, vec3(0.333));
     float activeAlpha = clamp(0.48 + fresnel * 0.44 + clamp(facetEdge, 0.0, 1.0) * 0.34 + fireLum * 0.36 + totalSpec * 0.45, 0.48, 1.0);
-    float alpha = vRest > 0.5 ? clamp(activeAlpha * 0.44, 0.24, 0.48) : activeAlpha;
+    float alpha = vRest > 0.5 ? clamp(activeAlpha * 0.44, 0.24, 0.48) : (vGhost > 0.5 ? clamp(activeAlpha * 0.66, 0.34, 0.68) : activeAlpha);
+    if (vGhost > 0.5) lit *= 0.72;
     fragColor = vec4(lit * alpha, alpha);
     return;
 
@@ -1209,6 +1215,12 @@ void main() {
   }
 #endif
 
+  if (vGhost > 0.5) {
+    float gLum = dot(lit, vec3(0.299, 0.587, 0.114));
+    lit = mix(lit, vec3(gLum), 0.38) * 0.74;
+    float dash = step(0.5, fract((vUv.x + vUv.y) * 9.0));
+    lit = mix(lit, vec3(0.92), border * dash * 0.38);
+  }
 #if THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10 || THEME_ID == 12 || THEME_ID == 16
 #if THEME_ID == 8
   float baseA = 0.58;
@@ -1222,11 +1234,11 @@ void main() {
   float baseA = 0.62;
 #endif
   float optA = clamp(baseA + fresnel * 0.34 + border * 0.32 + spec * 0.28 + opticalBoost, baseA, 0.98);
-  float alpha = vRest > 0.5 ? clamp(optA * 0.48, 0.28, 0.50) : optA;
+  float alpha = vRest > 0.5 ? clamp(optA * 0.48, 0.28, 0.50) : (vGhost > 0.5 ? clamp(optA * 0.72, 0.42, 0.76) : optA);
 #elif THEME_ID == 14 || THEME_ID == 15
-  float alpha = vRest > 0.5 ? 0.94 : 1.0;
+  float alpha = vRest > 0.5 ? 0.94 : (vGhost > 0.5 ? 0.88 : 1.0);
 #else
-  float alpha = vRest > 0.5 ? 0.72 : 1.0;
+  float alpha = vRest > 0.5 ? 0.72 : (vGhost > 0.5 ? 0.84 : 1.0);
 #endif
   fragColor = vec4(lit * alpha, alpha);
 #endif
@@ -2007,8 +2019,9 @@ export function sync3DBeatBlocks(force = false) {
         if (!beatEl) continue;
 
         const isRest = rests.has(beatIdx);
-        const vel = velocities[beatIdx] ?? (slot.mainBeat ? 0.9 : 0.65);
+        const vel = velocities[beatIdx] ?? (beatIdx === 0 ? 1.0 : 0.7);
         const isAccent = !isRest && vel >= 0.95;
+        const isGhost = !isRest && vel <= 0.35;
         const sliceCount = Number(slices[beatIdx]) || 1;
         const hasCustomSound = !isRest && Boolean(beatSounds[beatIdx]);
 
@@ -2017,6 +2030,7 @@ export function sync3DBeatBlocks(force = false) {
         else if (isRest) rgb = [pal.bg[0] * 0.5 + 0.25, pal.bg[1] * 0.5 + 0.25, pal.bg[2] * 0.5 + 0.28];
         else if (hasCustomSound) rgb = pal.alt2;
         else if (isAccent) rgb = pal.accent;
+        else if (isGhost) rgb = [tCol[0] * 0.42 + pal.bg[0] * 0.38 + 0.14, tCol[1] * 0.42 + pal.bg[1] * 0.38 + 0.14, tCol[2] * 0.42 + pal.bg[2] * 0.38 + 0.16];
         else if (slot.mainBeat) rgb = tCol;
         else rgb = [tCol[0] * 0.58 + pal.highlight[0] * 0.42, tCol[1] * 0.58 + pal.highlight[1] * 0.42, tCol[2] * 0.58 + pal.highlight[2] * 0.42];
 
@@ -2024,7 +2038,7 @@ export function sync3DBeatBlocks(force = false) {
         const entry = {
           key, barKey: `${tIdx}:${bIdx}`, t: tIdx, b: bIdx, idx: beatIdx, el: beatEl,
           lx: 0, ly: 0, w: 0, h: 0,
-          isRest, isAccent, sliceCount,
+          isRest, isAccent, isGhost, sliceCount,
           r: rgb[0], g: rgb[1], bCol: rgb[2],
           pulse: prevPulses.get(key) || 0,
           hover: 0, press: 0,
@@ -2394,23 +2408,24 @@ function renderLoop(now) {
 
         const cx = st.lx - w * 0.5;
         const cy = h * 0.5 - st.ly;
-        const restMul = st.isRest ? 0.24 : st.isAccent ? 1.30 : 1.0;
+        const restMul = st.isRest ? 0.24 : st.isGhost ? 0.48 : st.isAccent ? 1.32 : 1.0;
+        const ghostScale = st.isGhost ? 0.80 : 1.0;
         const dz = Math.max(4, extrudeBaseZ * restMul * (1 - st.press * 0.55) + st.hover * 9 * norm + st.pulse * (26 + norm * 32));
-        const pz = (st.isRest ? -4 : st.isAccent ? 6 : 0) * norm + st.hover * 7 * norm - st.press * 9 * norm + st.pulse * (20 + norm * 24);
-        const flags = (st.isRest ? 1 : 0) + (st.isAccent ? 2 : 0);
-        const em = (st.isAccent ? 0.36 : 0.14) + st.hover * 0.24;
+        const pz = (st.isRest ? -4 : st.isGhost ? -2.5 : st.isAccent ? 7 : 0) * norm + st.hover * 7 * norm - st.press * 9 * norm + st.pulse * (20 + norm * 24);
+        const flags = (st.isRest ? 1 : 0) + (st.isAccent ? 2 : 0) + (st.isGhost ? 4 : 0);
+        const em = (st.isAccent ? 0.38 : st.isGhost ? 0.04 : 0.14) + st.hover * 0.24;
 
         if (st.sliceCount > 1 && !st.isRest) {
-          const blades = Math.min(6, st.sliceCount);
+          const blades = Math.min(8, st.sliceCount);
           const gap = Math.min(3, st.w * 0.07);
-          const bw = Math.max(3, (st.w - gap * (blades - 1)) / blades);
+          const bw = Math.max(2.5, (st.w * ghostScale - gap * (blades - 1)) / blades);
           for (let s = 0; s < blades && instCount < MAX_INSTANCES; s++) {
-            const bx = cx - st.w * 0.5 + bw * 0.5 + s * (bw + gap);
+            const bx = cx - (st.w * ghostScale) * 0.5 + bw * 0.5 + s * (bw + gap);
             const o = instCount * 12;
             instData[o]     = bx;
             instData[o + 1] = cy;
             instData[o + 2] = bw;
-            instData[o + 3] = st.h * 0.92;
+            instData[o + 3] = st.h * 0.92 * ghostScale;
             instData[o + 4] = dz * (0.88 + (s % 2) * 0.26);
             instData[o + 5] = pz;
             instData[o + 6] = st.pulse;
@@ -2425,8 +2440,8 @@ function renderLoop(now) {
           const o = instCount * 12;
           instData[o]     = cx;
           instData[o + 1] = cy;
-          instData[o + 2] = st.w * (1 + st.pulse * 0.07 - st.press * 0.04);
-          instData[o + 3] = st.h * (1 + st.pulse * 0.09 - st.press * 0.04);
+          instData[o + 2] = st.w * ghostScale * (1 + st.pulse * 0.07 - st.press * 0.04);
+          instData[o + 3] = st.h * ghostScale * (1 + st.pulse * 0.09 - st.press * 0.04);
           instData[o + 4] = dz;
           instData[o + 5] = pz;
           instData[o + 6] = st.pulse;

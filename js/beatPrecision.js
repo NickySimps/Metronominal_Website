@@ -17,7 +17,11 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   const listeners = [];
   function on(target, name, handler, options) { target.addEventListener(name, handler, options); listeners.push(() => target.removeEventListener(name, handler, options)); }
   const BEAT = '.beat-square[data-beat-index]:not(.removing-beat-animation)';
-  const retired = record => record.type === 'childList' && !record.addedNodes.length && record.removedNodes.length > 0 && [...record.removedNodes].every(n => n.nodeType === 1 && n.matches('.beat-square.removing-beat-animation'));
+  const is3DCanvasNode = n => n?.nodeType === 1 && n.classList?.contains('d3-bar-gl-canvas');
+  const retired = record => record.type === 'childList' && (
+    (!record.addedNodes.length && record.removedNodes.length > 0 && [...record.removedNodes].every(n => n.nodeType === 1 && n.matches('.beat-square.removing-beat-animation')))
+    || ((record.addedNodes.length > 0 || record.removedNodes.length > 0) && [...record.addedNodes, ...record.removedNodes].every(is3DCanvasNode))
+  );
   const valid = beat => beat?.isConnected && !beat.classList?.contains('removing-beat-animation') && interactionRoot.contains(beat);
   const allowed = () => role.state === 'solo' || role.isHost;
   const mode = () => AppState.isSliceMode?.() ? 'slice' : AppState.isRestMode() ? 'rest' : AppState.isAccentMode() ? 'accent' : doc.body.classList.contains('beat-edit-mode') ? 'edit' : 'normal';
@@ -490,10 +494,11 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
       cancel(); if (beat) openBeat(beat); return;
     }
     const releaseDist = Math.hypot(event.clientX - p.startX, event.clientY - p.startY);
-    const tapSlop = p.pointerType === 'touch' ? 24 : 10;
-    if (!p.active && ((p.pointerType !== 'touch' && p.moved) || releaseDist > tapSlop)) { cancel(); return; }
+    const tapSlop = p.pointerType === 'touch' ? 24 : 14;
+    if (!p.active && ((p.pointerType !== 'touch' && p.moved && releaseDist > tapSlop) || releaseDist > tapSlop)) { cancel(); return; }
     const r = p.bar.getBoundingClientRect();
-    const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+    const pad = 12;
+    const inside = event.clientX >= r.left - pad && event.clientX <= r.right + pad && event.clientY >= r.top - pad && event.clientY <= r.bottom + pad;
     const unchanged = sameTarget(p);
     // For direct taps (not an already-opened slow-slide lens) in edit modes on very small beats,
     // run spatial Gaussian confidence estimation so ambiguous taps open the 1-tap magnified picker!
