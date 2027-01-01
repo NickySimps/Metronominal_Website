@@ -233,6 +233,7 @@ const Oscilloscope = {
       document.addEventListener("pointerup", (event) => {
         if (modeMenu.hidden) return;
         const releaseOption = modeDragOption;
+        longPressOpened = false;
         if (!releaseOption) return;
         event.preventDefault();
         const before = this.mode;
@@ -245,20 +246,23 @@ const Oscilloscope = {
       });
       document.addEventListener("pointermove", (event) => {
         if (modeMenu.hidden) return;
-        if (event.pointerType === "touch") event.preventDefault();
+        if (event.pointerType === "touch" && longPressOpened) event.preventDefault();
         let hoveredOption = null;
-        modeMenu.querySelectorAll("[data-mode]").forEach((option) => {
-          const rect = option.getBoundingClientRect();
+        const opts = [...modeMenu.querySelectorAll("[data-mode]")];
+        for (let i = 0; i < opts.length; i++) {
+          const rect = opts[i].getBoundingClientRect();
           if (event.clientX >= rect.left && event.clientX <= rect.right
             && event.clientY >= rect.top && event.clientY <= rect.bottom) {
-            hoveredOption = option;
+            hoveredOption = opts[i];
           }
-        });
+        }
         setModeDragOption(hoveredOption);
       });
       document.addEventListener("pointerdown", (event) => {
         if (!modeMenu.hidden && !modeMenu.contains(event.target) && event.target !== btn) {
+          longPressOpened = false;
           modeMenu.hidden = true;
+          modeDragOption = null;
           btn.setAttribute("aria-expanded", "false");
           emitInteractionMotion(btn, 'close');
         }

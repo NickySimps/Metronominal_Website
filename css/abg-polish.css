@@ -90,7 +90,13 @@ body[data-texture-strength="bold"] #surface-texture {
 .sticky-mobile-controls,
 .sticky-edit-filter-bar,
 .mt-workspace-bar,
-.mt-minimap-drawer {
+.mt-minimap-drawer,
+.mt-tools-drawer,
+.subdivision-options-container,
+#visualizer-mode-menu,
+.ux-slice-picker,
+.su-popover,
+.beat-precision-preview {
   isolation: isolate;
 }
 
@@ -111,6 +117,12 @@ body[data-texture-strength="bold"] #surface-texture {
 .sticky-edit-filter-bar::after,
 .mt-workspace-bar::after,
 .mt-minimap-drawer::after,
+.mt-tools-drawer::after,
+.subdivision-options-container::after,
+#visualizer-mode-menu::after,
+.ux-slice-picker::after,
+.su-popover::after,
+.beat-precision-preview::after,
 .global-app-controls::after,
 .control-card-group::after,
 .track::after,
@@ -133,6 +145,44 @@ body[data-texture-strength="bold"] #surface-texture {
   opacity: 0.68;
 }
 
+/* Ensure every long-press menu, visualizer menu, beat magnifier & Track Map drawer inherits full theme colors */
+#visualizer-mode-menu,
+.subdivision-options-container,
+.ux-slice-picker,
+.su-popover,
+.beat-precision-preview,
+.mt-minimap-drawer,
+.mt-tools-drawer {
+  background-color: var(--Background, #181822);
+  color: var(--ReadableOnBackground, var(--TextPrimary));
+  border-color: color-mix(in srgb, var(--Main, var(--ReadableOnBackground, #000)) 58%, var(--ReadableOnBackground, #000) 24%);
+}
+
+#visualizer-mode-menu button {
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 22%, transparent);
+  border-radius: calc(var(--BorderRadius, 8px) * 0.75);
+}
+
+#visualizer-mode-menu button[aria-current="true"],
+#visualizer-mode-menu button[data-drag-hover="true"],
+#visualizer-mode-menu button:hover {
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+
+.beat-precision-preview .beat-precision-cell {
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  border-color: color-mix(in srgb, var(--ReadableOnBackground, #000) 24%, transparent);
+}
+
+.beat-precision-preview .beat-precision-cell[data-current="true"] {
+  background-color: var(--Accent, var(--Main));
+  color: var(--ReadableOnAccent, var(--ReadableOnMain, #fff));
+}
+
 /* Also texture the #theme-menu backdrop itself (without breaking position: absolute) */
 .theme-menu::before {
   background-image: var(--surface-card-texture, var(--surface-texture));
@@ -146,6 +196,12 @@ body[data-texture-strength="subtle"] :is(
   .sticky-edit-filter-bar,
   .mt-workspace-bar,
   .mt-minimap-drawer,
+  .mt-tools-drawer,
+  .subdivision-options-container,
+  #visualizer-mode-menu,
+  .ux-slice-picker,
+  .su-popover,
+  .beat-precision-preview,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -164,6 +220,12 @@ body[data-texture-strength="bold"] :is(
   .sticky-edit-filter-bar,
   .mt-workspace-bar,
   .mt-minimap-drawer,
+  .mt-tools-drawer,
+  .subdivision-options-container,
+  #visualizer-mode-menu,
+  .ux-slice-picker,
+  .su-popover,
+  .beat-precision-preview,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -183,6 +245,12 @@ body[data-texture="none"] :is(
   .sticky-edit-filter-bar,
   .mt-workspace-bar,
   .mt-minimap-drawer,
+  .mt-tools-drawer,
+  .subdivision-options-container,
+  #visualizer-mode-menu,
+  .ux-slice-picker,
+  .su-popover,
+  .beat-precision-preview,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -199,6 +267,12 @@ body[data-texture-strength="off"] :is(
   .sticky-edit-filter-bar,
   .mt-workspace-bar,
   .mt-minimap-drawer,
+  .mt-tools-drawer,
+  .subdivision-options-container,
+  #visualizer-mode-menu,
+  .ux-slice-picker,
+  .su-popover,
+  .beat-precision-preview,
   .global-app-controls,
   .control-card-group,
   .track,
@@ -258,14 +332,25 @@ body[data-plate="3dRoom"] #surface-texture {
   .mt-collapse-btn,
   .mt-minimap-toggle,
   .mt-minimap-row,
+  .mt-minimap-close,
   .mt-mm-btn,
   .mt-mm-add-btn,
+  .mt-mm-view-btn,
+  .mt-mm-edit-btn,
   .mt-mm-hist-btn,
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
   .su-mm-dock-btn,
+  .subdivision-option,
+  #visualizer-mode-menu button,
+  .beat-precision-cell,
   .ux-slice-opt,
+  .sticky-edit-btn,
   .sticky-util-btn,
+  .sticky-add-track-btn,
+  .mt-tools-toggle,
+  .mt-tools-drawer button,
+  .su-pop-close,
   .su-bar-btn,
   .su-extra-btn,
   .su-tl-bar,
@@ -600,14 +685,25 @@ body[data-texture-strength="off"] :is(
   .mt-collapse-btn,
   .mt-minimap-toggle,
   .mt-minimap-row,
+  .mt-minimap-close,
   .mt-mm-btn,
   .mt-mm-add-btn,
+  .mt-mm-view-btn,
+  .mt-mm-edit-btn,
   .mt-mm-hist-btn,
   .mt-mm-slot-btn,
   .mt-mm-compact-btn,
   .su-mm-dock-btn,
+  .subdivision-option,
+  #visualizer-mode-menu button,
+  .beat-precision-cell,
   .ux-slice-opt,
+  .sticky-edit-btn,
   .sticky-util-btn,
+  .sticky-add-track-btn,
+  .mt-tools-toggle,
+  .mt-tools-drawer button,
+  .su-pop-close,
   .su-bar-btn,
   .su-extra-btn,
   .su-tl-bar,
@@ -6047,16 +6143,47 @@ body.theme-3d-active:not(.synthwave-theme) .global-app-controls::before {
 }
 
 /* Sticky bars get solid 3D extruded slab edges & shadows without breaking sticky docking */
-body.theme-3d-active .top-controls-area,
-body.theme-3d-active #sticky-edit-filter-bar,
-body.theme-3d-active #mt-workspace-bar,
-body.theme-3d-active #sticky-mobile-controls {
+body.theme-3d-active :is(
+  .top-controls-area,
+  .sticky-mobile-controls,
+  #sticky-mobile-controls,
+  #sticky-edit-filter-bar,
+  #mt-workspace-bar,
+  .mt-tools-drawer
+) {
+  transform-style: preserve-3d;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   box-shadow:
-    inset 0 1px 0 var(--d3-rim),
-    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
-    0 calc(5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
-    0 calc(8px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
-    0 calc(12px * var(--theme-3d-depth)) calc(22px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.26 + 0.22 * var(--theme-3d-depth))) !important;
+    inset 0 1.5px 0 var(--d3-rim),
+    inset 0 -2px 0 color-mix(in srgb, var(--d3-edge-1) 60%, transparent),
+    0 calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(5.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(8.5px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
+    0 calc(13px * var(--theme-3d-depth)) calc(24px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.28 + 0.24 * var(--theme-3d-depth))) !important;
+}
+
+body.theme-3d-active:is([data-plate="comicBook"], [data-plate="manga"]) :is(
+  .top-controls-area,
+  .sticky-mobile-controls,
+  #sticky-mobile-controls,
+  #sticky-edit-filter-bar,
+  #mt-workspace-bar,
+  .mt-tools-drawer,
+  .modal-content,
+  .subdivision-options-container,
+  #visualizer-mode-menu,
+  #su-mini-fx-popover,
+  #su-bar-tempo-popover,
+  #ux-slice-picker,
+  .beat-precision-preview,
+  #mt-minimap-drawer,
+  #theme-menu
+) {
+  box-shadow:
+    calc(3px * var(--theme-3d-depth)) calc(4px * var(--theme-3d-depth)) 0 #111115,
+    calc(6px * var(--theme-3d-depth)) calc(8px * var(--theme-3d-depth)) 0 #111115,
+    calc(10px * var(--theme-3d-depth)) calc(12px * var(--theme-3d-depth)) 0 rgba(17, 17, 21, 0.42) !important;
 }
 
 /* Tier 2: Nested 3D Layers (Measure Bars, Control Groups, Track Rows, BPM Plinth) */
@@ -6171,7 +6298,7 @@ body.theme-3d-active:not(.theme-3d-beats-gl) .beat-square {
   transition: transform 95ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* All Interactive Buttons, Sound Labels, Selectors & Meter Pills become Tactile 3D Keys */
+/* All Interactive Buttons, Sound Labels, Selectors, Sticky Bar Controls, Track Map & Long-Press Menu Keys become Tactile 3D Keys */
 body.theme-3d-active :is(
   .track button,
   .track .sound-label,
@@ -6180,14 +6307,25 @@ body.theme-3d-active :is(
   .global-app-controls button,
   .global-app-controls select,
   .tempo-settings button,
+  .sticky-mobile-controls button,
+  #sticky-mobile-controls button,
   #sticky-edit-filter-bar button,
+  .mt-tools-drawer button,
   #mt-workspace-bar button,
   #add-track-btn,
   .bar-beat-indicator,
   .ux-meter-btn,
   .ux-mini-pill,
   #theme-menu-toggle,
-  #mt-minimap-toggle
+  #theme-menu button,
+  #mt-minimap-toggle,
+  #mt-minimap-drawer button,
+  .mt-minimap-row,
+  .subdivision-option,
+  #visualizer-mode-menu button,
+  .ux-slice-opt,
+  .su-popover button,
+  .beat-precision-cell
 ) {
   transform: translateZ(calc(20px * var(--theme-3d-depth, 0)));
   box-shadow:
@@ -6200,7 +6338,8 @@ body.theme-3d-active :is(
 }
 
 /* Hero Play/Stop Button extrudes extra-tall! */
-body.theme-3d-active #start-stop-btn {
+body.theme-3d-active #start-stop-btn,
+body.theme-3d-active .sticky-play-btn {
   transform: translateZ(calc(34px * var(--theme-3d-depth, 0)));
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.65),
@@ -6219,12 +6358,25 @@ body.theme-3d-active :is(
   .top-controls-area button,
   .global-app-controls button,
   .tempo-settings button,
+  .sticky-mobile-controls button,
+  #sticky-mobile-controls button,
   #sticky-edit-filter-bar button,
+  .mt-tools-drawer button,
   #mt-workspace-bar button,
   #add-track-btn,
   #start-stop-btn,
+  .sticky-play-btn,
   .bar-beat-indicator,
-  .ux-meter-btn
+  .ux-meter-btn,
+  #theme-menu button,
+  #mt-minimap-toggle,
+  #mt-minimap-drawer button,
+  .mt-minimap-row,
+  .subdivision-option,
+  #visualizer-mode-menu button,
+  .ux-slice-opt,
+  .su-popover button,
+  .beat-precision-cell
 ):active {
   transform: translateZ(calc(5px * var(--theme-3d-depth, 0))) translateY(calc(4px * var(--theme-3d-depth, 0))) scale(0.985) !important;
   box-shadow:
@@ -6256,18 +6408,26 @@ body.theme-3d-active input[type="range"]::-moz-range-thumb {
     0 calc(8px * var(--theme-3d-depth)) calc(12px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.35 + 0.25 * var(--theme-3d-depth))) !important;
 }
 
-/* Tier 4: Floating Popovers, Subdivision Menus & Modals Hover High in Foreground Parallax */
+/* Tier 4: Floating Popovers, Long-Press Menus, Track Map Drawer & Modals Hover High in Foreground Parallax
+ * Disable expensive backdrop-filter blur in 3D mode (all menus have opaque textured themes + crisp 3D depth!) */
 body.theme-3d-active :is(
   .modal-content,
   .subdivision-options-container,
+  #visualizer-mode-menu,
   #su-mini-fx-popover,
   #su-bar-tempo-popover,
   #ux-slice-picker,
+  .beat-precision-preview,
   #mt-minimap-drawer,
+  #mt-minimap-toggle,
   #theme-menu
 ) {
+  transform-style: preserve-3d;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   box-shadow:
-    inset 0 1px 0 var(--d3-rim),
+    inset 0 1.5px 0 var(--d3-rim),
+    inset 0 -2px 0 color-mix(in srgb, var(--d3-edge-1) 60%, transparent),
     0 calc(3px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
     0 calc(6.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
     0 calc(10px * var(--theme-3d-depth)) 0 var(--d3-edge-3),

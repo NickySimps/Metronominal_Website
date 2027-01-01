@@ -2114,7 +2114,7 @@ button:active,
   z-index: 4999;
   background: transparent;
   pointer-events: auto;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
 .subdivision-options-container.above {

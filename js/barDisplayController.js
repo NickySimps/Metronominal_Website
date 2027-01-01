@@ -619,6 +619,10 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
       event.stopPropagation();
       hideSubdivisionSelector();
     });
+    // Allow wheel/trackpad scrolling to dismiss immediately instead of freezing scroll!
+    subdivisionShield.addEventListener("wheel", () => {
+      hideSubdivisionSelector({ restoreFocus: false });
+    }, { passive: true });
     // Swallow any trailing synthetic click from releasing the opening long-press
     // without dismissing the newly opened menu.
     subdivisionShield.addEventListener("click", (event) => {
@@ -706,29 +710,40 @@ function showSubdivisionSelector(barElement, { gesture = false, canCommit = null
     createContainer(lowerSubdivisions, 'lower');
     createContainer(higherSubdivisions, 'higher');
     requestAnimationFrame(() => {
-        if (subdivisionTriggerElement !== barElement) return; const panels = [...document.querySelectorAll(`.subdivision-options-container[data-for-bar="${barElement.dataset.containerIndex}-${barElement.dataset.barIndex}"]`)].filter((panel) => panel.classList.contains('lower-panel') || panel.classList.contains('higher-panel'));
+        if (subdivisionTriggerElement !== barElement) return;
+        const panels = [...document.querySelectorAll(`.subdivision-options-container[data-for-bar="${barElement.dataset.containerIndex}-${barElement.dataset.barIndex}"]`)].filter((panel) => panel.classList.contains('lower-panel') || panel.classList.contains('higher-panel'));
         const lower = panels.find((panel) => panel.classList.contains('lower-panel'));
         const higher = panels.find((panel) => panel.classList.contains('higher-panel'));
-        if (!lower || !higher) return;
+        if (!lower && !higher) return;
         const margin = 10;
-        const lowerRect = lower.getBoundingClientRect();
-        const higherRect = higher.getBoundingClientRect();
-        const gap = (lowerRect.width + higherRect.width + margin * 2 + 8 <= window.innerWidth) ? 8 : 6;
         const anchorX = barRect.left + barRect.width / 2;
         const anchorY = barRect.top + barRect.height / 2;
-        const maxTop = Math.max(margin, window.innerHeight - Math.max(lowerRect.height, higherRect.height) - margin);
-        const top = Math.min(Math.max(margin, anchorY - Math.max(lowerRect.height, higherRect.height) / 2), maxTop);
-        const totalPairW = lowerRect.width + gap + higherRect.width;
-        let lowerLeft = anchorX - gap / 2 - lowerRect.width;
-        if (lowerLeft < margin) lowerLeft = margin;
-        if (lowerLeft + totalPairW > window.innerWidth - margin) {
-            lowerLeft = Math.max(margin, window.innerWidth - margin - totalPairW);
+        if (lower && higher) {
+          const lowerRect = lower.getBoundingClientRect();
+          const higherRect = higher.getBoundingClientRect();
+          const gap = (lowerRect.width + higherRect.width + margin * 2 + 8 <= window.innerWidth) ? 8 : 6;
+          const maxTop = Math.max(margin, window.innerHeight - Math.max(lowerRect.height, higherRect.height) - margin);
+          const top = Math.min(Math.max(margin, anchorY - Math.max(lowerRect.height, higherRect.height) / 2), maxTop);
+          const totalPairW = lowerRect.width + gap + higherRect.width;
+          let lowerLeft = anchorX - gap / 2 - lowerRect.width;
+          if (lowerLeft < margin) lowerLeft = margin;
+          if (lowerLeft + totalPairW > window.innerWidth - margin) {
+              lowerLeft = Math.max(margin, window.innerWidth - margin - totalPairW);
+          }
+          const higherLeft = Math.min(lowerLeft + lowerRect.width + gap, window.innerWidth - margin - higherRect.width);
+          lower.style.left = `${Math.round(lowerLeft)}px`;
+          higher.style.left = `${Math.round(higherLeft)}px`;
+          lower.style.top = `${Math.round(top)}px`;
+          higher.style.top = `${Math.round(top)}px`;
+        } else {
+          // Single-panel positioning (e.g. 4/1 or 1/32 boundary subdivisions)
+          const single = lower || higher;
+          const rect = single.getBoundingClientRect();
+          const left = Math.min(Math.max(margin, anchorX - rect.width / 2), Math.max(margin, window.innerWidth - margin - rect.width));
+          const top = Math.min(Math.max(margin, anchorY - rect.height / 2), Math.max(margin, window.innerHeight - margin - rect.height));
+          single.style.left = `${Math.round(left)}px`;
+          single.style.top = `${Math.round(top)}px`;
         }
-        const higherLeft = Math.min(lowerLeft + lowerRect.width + gap, window.innerWidth - margin - higherRect.width);
-        lower.style.left = `${Math.round(lowerLeft)}px`;
-        higher.style.left = `${Math.round(higherLeft)}px`;
-        lower.style.top = `${Math.round(top)}px`;
-        higher.style.top = `${Math.round(top)}px`;
     });
     subdivisionTriggerElement = barElement;
     subdivisionKeydownHandler = (event) => {
@@ -763,30 +778,39 @@ function hideSubdivisionSelector({ restoreFocus = true, immediate = false } = {}
     containers.forEach(container => {
         if (immediate || !container.classList.contains('visible')) { container.remove(); return; }
         container.classList.remove('visible');
-        container.addEventListener('transitionend', () => {
-            if (container.parentElement) {
-                container.remove();
-            }
-        }, { once: true });
+        const removeNow = () => { if (container.parentElement) container.remove(); };
+        container.addEventListener('transitionend', removeNow, { once: true });
+        setTimeout(removeNow, 260);
     });
+    if (trigger) {
+        document.dispatchEvent(new CustomEvent('subdivisionselectorclosed'));
+    }
     if (restoreFocus && trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
 }
 
 // The precision owner calls semantic picker actions, never legacy pointer handlers.
 function moveSubdivisionGesture(x, y) {
+    // Batch all layout reads BEFORE any classList writes to eliminate forced-layout thrashing!
+    const options = [...document.querySelectorAll('.subdivision-options-container .subdivision-option')];
+    const panels = [...document.querySelectorAll('.subdivision-options-container.visible')];
     let hit = null;
-    for (const option of document.querySelectorAll('.subdivision-options-container .subdivision-option')) {
-        const r = option.getBoundingClientRect();
-        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) hit = option;
-        option.classList.remove('hovered');
+    for (let i = 0; i < options.length; i++) {
+        const r = options[i].getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) hit = options[i];
     }
-    hoveredSubdivisionOption = hit;
-    hit?.classList.add('hovered');
-    // Panel padding and gaps still belong to the picker, even over the grid.
-    return hit || [...document.querySelectorAll('.subdivision-options-container.visible')].find(panel => {
-        const r = panel.getBoundingClientRect();
-        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-    }) || null;
+    let panelHit = null;
+    if (!hit) {
+        for (let i = 0; i < panels.length; i++) {
+            const r = panels[i].getBoundingClientRect();
+            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) { panelHit = panels[i]; break; }
+        }
+    }
+    if (hoveredSubdivisionOption !== hit) {
+        hoveredSubdivisionOption?.classList.remove('hovered');
+        hit?.classList.add('hovered');
+        hoveredSubdivisionOption = hit;
+    }
+    return hit || panelHit || null;
 }
 
 function handleBeatSquareClick(event) {

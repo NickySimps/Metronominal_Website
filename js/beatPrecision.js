@@ -450,7 +450,15 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   }
   on(doc, 'pointermove', event => {
     if (!pending || event.pointerId !== pending.id) return;
-    event.stopImmediatePropagation();
+    // Use stopPropagation (not stopImmediatePropagation) so document/window pointer
+    // observers (3D tilt, cursor FX, visualBus) never freeze during long-presses!
+    event.stopPropagation();
+    // For active picker/slicepicker holds, only evaluate the latest event coordinates
+    // instead of thrashing layout on every high-rate coalesced sub-sample.
+    if (pending.active && (pending.phase === 'picker' || pending.phase === 'slicepicker')) {
+      movePointer(event);
+      return;
+    }
     const samples = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
     for (const sample of samples) {
       if (!pending) break;
@@ -461,7 +469,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   }, true);
   on(doc, 'pointerup', event => {
     const p = pending; if (!p || event.pointerId !== p.id) return;
-    event.stopImmediatePropagation();
+    event.stopPropagation();
     if (p.phase === 'slicepicker') {
       clearTimeout(p.hold); p.holdMotion?.cancel?.(); p.holdMotion = null; pending = null;
       return;
@@ -578,6 +586,16 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   }
   on(window, 'blur', () => cancel(true));
   on(doc, 'visibilitychange', () => cancel(true));
+  on(doc, 'subdivisionselectorclosed', () => {
+    picker = null;
+    if (pending?.phase === 'picker') {
+      clearTimeout(pending.hold);
+      clearTimeout(pending.dwell);
+      pending.holdMotion?.cancel?.();
+      pending.holdMotion = null;
+      pending = null;
+    }
+  });
   on(doc, 'syncrolechange', event => { role = { state: event.detail?.state, isHost: event.detail?.isHost === true }; cancel(true); render(); });
   for (const name of ['roomauthoritychange', 'historyboundary', 'appstatechange', 'historyapplied', 'editmodechanged']) on(doc, name, () => { cancel(true); render(); });
   on(doc, 'playbackstatechange', () => { render(); });
