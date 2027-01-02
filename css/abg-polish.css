@@ -5728,7 +5728,71 @@ details.keyboard-shortcuts[open],
   z-index: 1400 !important;
 }
 .modal {
-  z-index: 2500 !important;
+  z-index: 3600 !important;
+}
+.modal .modal-content {
+  max-height: calc(100dvh - 72px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+#track-action-modal .track-action-group-label,
+#track-action-modal .track-action-option-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+#track-action-modal .track-action-group-description,
+#track-action-modal .track-action-description {
+  margin-left: 6px;
+  overflow-wrap: anywhere;
+}
+.modal-content .close-button,
+.sound-effects-close,
+.sound-picker-close {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+.sound-effects-close {
+  position: absolute !important;
+  top: 12px !important;
+  right: 14px !important;
+  left: auto !important;
+  z-index: 6 !important;
+}
+.sound-effects-heading {
+  padding-right: 46px !important;
+}
+#share-modal .sync-diagnostics-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 6px 10px !important;
+}
+#share-modal .sync-diagnostics-grid dt,
+#share-modal .sync-diagnostics-grid dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#share-modal #qrcode,
+#share-modal #qrcode img,
+#share-modal #qrcode canvas {
+  max-width: 100% !important;
+  height: auto !important;
+}
+#speed-trainer-modal .speed-trainer-controls > div {
+  gap: 14px 16px !important;
+}
+#speed-trainer-modal .speed-trainer-controls label.control-label {
+  display: block;
+  margin-bottom: 4px;
 }
 
 /* Theme menu: wide enough for NieR: Automata / Evangelion 01 / Spider-Man with zero horizontal overflow */
@@ -5937,16 +6001,26 @@ body.synthwave-theme details.keyboard-shortcuts[open]::before {
 }
 
 /* Modals (.modal-content) get a framed chromatic oval portal behind their glass card */
+body.synthwave-theme #theme-menu {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  max-height: calc(100dvh - 88px) !important;
+}
+body.synthwave-theme #theme-menu::before {
+  inset: 0 !important;
+  border-radius: 26px !important;
+}
 body.synthwave-theme .modal-content {
   position: relative;
   isolation: isolate;
+  overflow-x: hidden !important;
   border-color: rgba(0, 245, 255, 0.45) !important;
   background: rgba(14, 7, 36, 0.92) !important;
 }
 body.synthwave-theme .modal-content::before {
   content: "" !important;
   position: absolute !important;
-  inset: -12px -18px !important;
+  inset: 0 !important;
   z-index: -1 !important;
   pointer-events: none !important;
   border-radius: 50% !important;
@@ -5995,7 +6069,6 @@ body.synthwave-theme #rehearsal-tools-panel[open]::before {
 }
 @media (min-width: 768px) {
   body.synthwave-theme :is(
-    #theme-menu,
     #mt-minimap-drawer,
     #su-mini-fx-popover,
     #su-bar-tempo-popover
@@ -6626,6 +6699,42 @@ body.theme-3d-active details.keyboard-shortcuts {
   z-index: 6;
   margin-bottom: calc(4px * var(--theme-3d-depth, 0));
 }
+body.theme-3d-active details.keyboard-shortcuts[open] {
+  padding: 6px 12px 10px;
+  border-radius: min(var(--BorderRadius, 10px), 14px);
+  background-color: color-mix(in srgb, var(--Background, #181822) 92%, var(--Highlight, #fff) 8%);
+  border: 1.5px solid var(--d3-edge-1);
+  box-shadow:
+    inset 0 1.5px 0 var(--d3-rim),
+    0 calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(8px * var(--theme-3d-depth)) calc(14px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.24 + 0.2 * var(--theme-3d-depth)));
+}
+body.theme-3d-active details.keyboard-shortcuts kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background-color: var(--Highlight);
+  color: var(--ReadableOnHighlight, var(--TextPrimary));
+  border: 1px solid var(--d3-edge-1);
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-2);
+}
+
+/* Sound Picker cards: unified 3D card depth on the card shell (prevent double-shadow bar overlap on split select/preview buttons!) */
+body.theme-3d-active .sound-picker-card {
+  transform: translateZ(calc(12px * var(--theme-3d-depth, 0)));
+  box-shadow:
+    inset 0 1.5px 0 var(--d3-rim),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(4.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(6.5px * var(--theme-3d-depth)) 0 rgba(0, 0, 0, calc(0.26 * var(--theme-3d-depth))) !important;
+}
+body.theme-3d-active .sound-picker-card button {
+  transform: none !important;
+  box-shadow: none !important;
+}
 
 body.theme-3d-active :is(.track, #sticky-edit-filter-bar) button:disabled {
   opacity: 0.62 !important;
@@ -7202,6 +7311,20 @@ body.theme-3d-active :is(
       inset 0 2px 0 var(--d3-rim),
       0 -4px 16px rgba(0, 0, 0, calc(0.16 + 0.14 * var(--theme-3d-depth))) !important;
   }
+}
+
+/* Synthwave 3D: keep oval Warp-Portal floating overlays free of conflicting rectangular outer 3D box-shadows */
+body.synthwave-theme.theme-3d-active :is(
+  #theme-menu,
+  #visualizer-mode-menu,
+  #mt-minimap-drawer,
+  #su-mini-fx-popover,
+  #su-bar-tempo-popover,
+  #ux-slice-picker,
+  .subdivision-options-container,
+  .beat-precision-preview
+) {
+  box-shadow: none !important;
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
