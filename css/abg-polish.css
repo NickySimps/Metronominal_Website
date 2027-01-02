@@ -7327,6 +7327,122 @@ body.synthwave-theme.theme-3d-active :is(
   box-shadow: none !important;
 }
 
+/* Compact Studio Rack Tile-Accordion for #rehearsal-tools-panel (reduces 5,570px sprawl -> ~200px launcher / ~420px open tool!) */
+#rehearsal-tools-panel[open] {
+  padding: 8px 10px !important;
+  margin: 8px 0 !important;
+}
+#rehearsal-tools-panel > summary {
+  min-height: 34px !important;
+  padding: 5px 10px !important;
+  font-size: 0.9rem !important;
+}
+#rehearsal-tools-status,
+#workflow-tools-status {
+  font-size: 0.72rem !important;
+  line-height: 1.25 !important;
+  margin: 3px 0 5px !important;
+  opacity: 0.8;
+}
+#rehearsal-tools {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  max-height: min(56vh, 420px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 2px 2px 5px !important;
+  box-sizing: border-box !important;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 640px) {
+  #rehearsal-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    max-height: min(54vh, 400px) !important;
+  }
+}
+#rehearsal-tools > :not(.rehearsal-feature) {
+  grid-column: 1 / -1 !important;
+  order: 99 !important;
+}
+#rehearsal-tools > .rehearsal-feature {
+  min-width: 0 !important;
+  border-radius: min(var(--BorderRadius, 10px), 12px);
+  border: 1px solid color-mix(in srgb, var(--ReadableOnBackground, #000) 18%, transparent);
+  background: color-mix(in srgb, var(--Background, #fff) 94%, var(--Highlight, #eee) 6%);
+  overflow: visible;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+#rehearsal-tools > .rehearsal-feature.is-expanded {
+  grid-column: 1 / -1 !important;
+  order: 50 !important;
+  padding-bottom: 8px !important;
+}
+#rehearsal-tools > .rehearsal-feature.is-collapsed > :not(.rehearsal-acc-btn) {
+  display: none !important;
+}
+#rehearsal-tools > .rehearsal-feature.is-expanded > :not(.rehearsal-acc-btn) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+#rehearsal-tools > .rehearsal-feature.is-expanded .pro-studio-header > strong {
+  display: none !important;
+}
+.rehearsal-acc-btn {
+  width: 100% !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 5px 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 5px !important;
+  border: none !important;
+  border-radius: min(var(--BorderRadius, 10px), 11px) !important;
+  background: color-mix(in srgb, var(--Highlight, #ddd) 55%, var(--Background, #fff) 45%) !important;
+  color: var(--ReadableOnBackground, var(--TextPrimary)) !important;
+  font-size: 0.78rem !important;
+  font-weight: 800 !important;
+  text-align: left !important;
+  cursor: pointer;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+.rehearsal-acc-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#rehearsal-tools > .rehearsal-feature.is-expanded > .rehearsal-acc-btn {
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  margin-bottom: 6px !important;
+  background: color-mix(in srgb, var(--Main, #00b430) 24%, var(--Background, #fff) 76%) !important;
+}
+.rehearsal-acc-chevron {
+  flex: 0 0 auto;
+  display: inline-block;
+  font-size: 0.8rem;
+  transition: transform 160ms ease;
+}
+#rehearsal-tools > .rehearsal-feature.is-collapsed .rehearsal-acc-chevron {
+  transform: rotate(-90deg);
+}
+body.theme-3d-active #rehearsal-tools > .rehearsal-feature {
+  box-shadow:
+    inset 0 1px 0 var(--d3-rim),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(4px * var(--theme-3d-depth)) 0 var(--d3-edge-2) !important;
+}
+body.theme-3d-active .rehearsal-acc-btn {
+  transform: none !important;
+  box-shadow:
+    inset 0 1.5px 0 var(--d3-rim),
+    0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-2) !important;
+}
+
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   #theme-3d-stage-canvas,
   .d3-bar-gl-canvas {
