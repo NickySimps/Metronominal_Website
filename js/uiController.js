@@ -62,12 +62,10 @@ const UIController = {
         // 2. Reset core application state
         AppState.resetState();
 
-        // 3. Move controls back to default position BEFORE updating UI
-        const measuresContainer = DOM.measuresContainer;
+        // 3. Remove any stray legacy measures-container outside track cards (measures live inside each track)
         const metronomeContainer = DOM.metronomeContainer;
-        const startStopBtn = DOM.startStopBtn;
-        if (measuresContainer && metronomeContainer && startStopBtn && measuresContainer.parentNode !== metronomeContainer) {
-             metronomeContainer.insertBefore(measuresContainer, startStopBtn);
+        if (metronomeContainer) {
+            metronomeContainer.querySelectorAll(':scope > .measures-container').forEach((el) => el.remove());
         }
 
         // 4. Update UI elements based on reset state

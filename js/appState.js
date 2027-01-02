@@ -262,7 +262,64 @@ function base64ToArrayBuffer(base64) {
     return bytes.buffer;
 }
 
+const defaultClick1 = {
+  volume: 1.0,
+  frequency: 1700,
+  filterFrequency: 4500,
+  attack: 0.001,
+  decay: 0.018,
+  sustain: 0.08,
+  release: 0.014,
+};
+
+const defaultClick2 = {
+  volume: 1.0,
+  frequency: 850,
+  filterFrequency: 5100,
+  attack: 0.001,
+  decay: 0.016,
+  sustain: 0.08,
+  release: 0.014,
+};
+
+const defaultCrank1 = {
+  volume: 1.0,
+  frequency: 1550,
+  filterFrequency: 4400,
+  attack: 0.001,
+  decay: 0.022,
+  sustain: 0.08,
+  release: 0.022,
+};
+
+const defaultCrank2 = {
+  volume: 1.0,
+  frequency: 950,
+  filterFrequency: 3200,
+  attack: 0.001,
+  decay: 0.02,
+  sustain: 0.08,
+  release: 0.02,
+};
+
+function getDefaultSoundsForTrackIndex(trackIndex = 0) {
+  if (trackIndex === 1) {
+    return {
+      mainBeatSound: { sound: "Synth Kick", settings: { ...defaultKick } },
+      subdivisionSound: { sound: "Synth HiHat", settings: { ...defaultHiHat } },
+    };
+  }
+  return {
+    mainBeatSound: { sound: "Synth Click 1", settings: { ...defaultClick1 } },
+    subdivisionSound: { sound: "Synth Click 2", settings: { ...defaultClick2 } },
+  };
+}
+
 const defaultSoundSettings = {
+  "Synth Click 1": defaultClick1,
+  "Synth Click 2": defaultClick2,
+  "Synth Crank 1": defaultCrank1,
+  "Synth Crank 2": defaultCrank2,
   "Synth Kick": defaultKick,
   "Synth Snare": defaultSnare,
   "Synth HiHat": defaultHiHat,
@@ -470,8 +527,8 @@ const AppState = (function () {
       swing: 0,
       currentBar: 0,
       currentBeat: 0,
-      mainBeatSound: { sound: "Synth Kick", settings: { ...defaultKick } },
-      subdivisionSound: { sound: "Synth HiHat", settings: { ...defaultHiHat } },
+      mainBeatSound: { sound: "Synth Click 1", settings: { ...defaultClick1 } },
+      subdivisionSound: { sound: "Synth Click 2", settings: { ...defaultClick2 } },
       nextBeatTime: 0,
       analyserNode: null,
       mainAnalyserNode: null,
@@ -1004,6 +1061,7 @@ const publicAPI = {
     getTracks: () => Tracks,
     validateNetworkState: (state) => isSafeNetworkState(state),
     addTrack: () => {
+      const defaults = getDefaultSoundsForTrackIndex(Tracks.length);
       const newTrack = {
         barSettings: [{ beats: 4, subdivision: 1, rests: [] }],
         muted: false,
@@ -1013,11 +1071,8 @@ const publicAPI = {
         swing: 0,
         currentBar: 0,
         currentBeat: 0,
-        mainBeatSound: { sound: "Synth Kick", settings: { ...defaultKick } },
-        subdivisionSound: {
-          sound: "Synth HiHat",
-          settings: { ...defaultHiHat },
-        },
+        mainBeatSound: defaults.mainBeatSound,
+        subdivisionSound: defaults.subdivisionSound,
         nextBeatTime: 0,
         analyserNode: null,
       mainAnalyserNode: null,
@@ -1228,11 +1283,12 @@ const publicAPI = {
       }
       const soundOptions = options.sounds === true ? { main: { sound: true, settings: true }, sub: { sound: true, settings: true } } : (options.sounds || {});
       if (options.sounds) {
+        const trackDefaults = getDefaultSoundsForTrackIndex(trackIndex);
         for (const [key, selected] of [["mainBeatSound", soundOptions.main], ["subdivisionSound", soundOptions.sub]]) {
           if (!selected || (!selected.sound && !selected.settings)) continue;
-          const defaultSound = key === "mainBeatSound" ? "Synth Kick" : "Synth HiHat";
+          const defaultSound = trackDefaults[key].sound;
           const sound = selected.sound ? defaultSound : (track[key]?.sound || defaultSound);
-          const fallback = key === "mainBeatSound" ? defaultKick : defaultHiHat;
+          const fallback = trackDefaults[key].settings;
           track[key] = { sound, settings: { ...(defaultSoundSettings[sound] || fallback) } };
         }
       }
@@ -1956,10 +2012,10 @@ const publicAPI = {
           volume: 1.0,
           currentBar: 0,
           currentBeat: 0,
-          mainBeatSound: { sound: "Synth Kick", settings: { ...defaultKick } },
+          mainBeatSound: { sound: "Synth Click 1", settings: { ...defaultClick1 } },
           subdivisionSound: {
-            sound: "Synth HiHat",
-            settings: { ...defaultHiHat },
+            sound: "Synth Click 2",
+            settings: { ...defaultClick2 },
           },
           nextBeatTime: 0,
           analyserNode: null,

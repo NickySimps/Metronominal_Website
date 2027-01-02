@@ -2621,7 +2621,7 @@ button:not(:disabled):active {
   body[data-track-count="1"] input[type="range"].track-volume-slider,
   body[data-track-count="1"] input[type="range"].track-pitch-slider,
   body[data-track-count="1"] input[type="range"].track-swing-slider {
-    height: 20px !important;
+    height: max(var(--slider-thumb-size), 24px) !important;
   }
 
   /* Row 4 full width: Measure bar display (expands lushly on taller desktop monitors) */
@@ -7134,29 +7134,35 @@ body.theme-3d-active :is(
     0 calc(1px * var(--theme-3d-depth)) 0 var(--d3-edge-2) !important;
 }
 
-/* 3D Machined Slider Fader Caps & Recessed Slider Channels */
+/* 3D Machined Slider Fader Caps & Recessed Slider Channels (strictly contained inside slider bounds) */
 body.theme-3d-active input[type="range"] {
+  box-shadow: none !important;
+}
+body.theme-3d-active input[type="range"]:not(.vertical-slider)::-webkit-slider-runnable-track {
   box-shadow:
-    inset 0 calc(3px * var(--theme-3d-depth)) calc(5px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.50 * var(--theme-3d-depth))),
-    0 calc(1.5px * var(--theme-3d-depth)) 0 var(--d3-rim);
+    inset 0 calc(2px * var(--theme-3d-depth)) calc(3.5px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.45 * var(--theme-3d-depth))),
+    0 calc(1px * var(--theme-3d-depth)) 0 var(--d3-rim);
+}
+body.theme-3d-active input[type="range"]:not(.vertical-slider)::-moz-range-track {
+  box-shadow:
+    inset 0 calc(2px * var(--theme-3d-depth)) calc(3.5px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.45 * var(--theme-3d-depth))),
+    0 calc(1px * var(--theme-3d-depth)) 0 var(--d3-rim);
 }
 
 body.theme-3d-active input[type="range"]::-webkit-slider-thumb {
   box-shadow:
-    inset 0 2.5px 0 rgba(255, 255, 255, 0.72),
-    0 calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
-    0 calc(5.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
-    0 calc(8px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
-    0 calc(11px * var(--theme-3d-depth)) calc(14px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.38 + 0.25 * var(--theme-3d-depth))) !important;
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    0 calc(1.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(3px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(5px * var(--theme-3d-depth)) calc(7px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.32 + 0.20 * var(--theme-3d-depth))) !important;
 }
 
 body.theme-3d-active input[type="range"]::-moz-range-thumb {
   box-shadow:
-    inset 0 2.5px 0 rgba(255, 255, 255, 0.72),
-    0 calc(2.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
-    0 calc(5.5px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
-    0 calc(8px * var(--theme-3d-depth)) 0 var(--d3-edge-3),
-    0 calc(11px * var(--theme-3d-depth)) calc(14px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.38 + 0.25 * var(--theme-3d-depth))) !important;
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    0 calc(1.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(3px * var(--theme-3d-depth)) 0 var(--d3-edge-2),
+    0 calc(5px * var(--theme-3d-depth)) calc(7px * var(--theme-3d-depth)) rgba(0, 0, 0, calc(0.32 + 0.20 * var(--theme-3d-depth))) !important;
 }
 
 /* Tier 4: Floating Popovers, Long-Press Menus, Track Map Drawer & Modals Hover High in Foreground Parallax
@@ -7441,6 +7447,92 @@ body.theme-3d-active .rehearsal-acc-btn {
   box-shadow:
     inset 0 1.5px 0 var(--d3-rim),
     0 calc(2px * var(--theme-3d-depth)) 0 var(--d3-edge-2) !important;
+}
+
+/* ===========================================================================
+ * 2D & 3D Containment Audit Fixes (Buttons, Slider/Scroll Thumbs, Dropdowns)
+ * =========================================================================== */
+
+/* 1. Dropdowns (<select>): neutralize legacy 8px margin so selects NEVER overhang labels/containers */
+:is(
+  .modal-content,
+  #speed-trainer-modal,
+  #rehearsal-tools,
+  #theme-menu,
+  .mt-tools-drawer,
+  .song-mode-panel,
+  .track,
+  .ab-loop-inputs
+) select {
+  margin: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+#speed-trainer-modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#speed-trainer-modal label > select,
+#speed-trainer-modal label > input[type="number"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+#speed-trainer-modal .speed-trainer-controls > label {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* 2. Horizontal Range Slider Thumbs: keep thumbs centered on track & inset cleanly from card borders */
+input[type="range"]:not(.vertical-slider) {
+  padding: 0 6px !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.track-volume-controls,
+.track-pitch-group,
+.track-swing-group,
+.track-slider-row,
+.slider-wrapper {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: visible;
+}
+/* Ensure Gundam & all themes keep runnable track centered vertically with thumb */
+input[type="range"]:not(.vertical-slider)::-webkit-slider-runnable-track {
+  height: var(--slider-track-h, 6px) !important;
+  margin: 0 !important;
+}
+input[type="range"]:not(.vertical-slider)::-webkit-slider-thumb {
+  margin-top: calc((var(--slider-track-h, 6px) - var(--slider-thumb-size, 20px)) / 2) !important;
+}
+
+/* 3. Scrollbar Thumbs: inset track vertically so thumbs never poke past rounded container corners */
+:is(.modal-content, #theme-menu, #rehearsal-tools, .mt-tools-drawer, #sound-picker-options)::-webkit-scrollbar-track {
+  margin: 4px 0;
+}
+
+/* 4. Buttons inside tight cards/bars/modals: strict box-sizing & contained 3D bevel depth */
+:is(.modal-content, #rehearsal-tools, #theme-menu, .mt-tools-drawer, .track-controls, .measures-container) button {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.track-name {
+  padding-right: 6px !important;
+  box-sizing: border-box;
+}
+body.theme-3d-active :is(.track-name button, .su-bar-btn, #theme-menu button, #rehearsal-tools button) {
+  box-shadow:
+    inset 0 1.5px 0 var(--d3-rim),
+    0 calc(1.5px * var(--theme-3d-depth)) 0 var(--d3-edge-1),
+    0 calc(3px * var(--theme-3d-depth)) 0 var(--d3-edge-2) !important;
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

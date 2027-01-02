@@ -150,6 +150,9 @@ function setExclusiveEditMode(mode) {
 }
 
 function getSoundOptions() {
+  const defaultSounds = [
+    "Synth Click 1", "Synth Click 2", "Synth Crank 1", "Synth Crank 2",
+  ];
   const synthSounds = [
     "Synth Kick", "Synth Snare", "Synth Clap", "Synth HiHat", "Synth Open HiHat",
     "Synth Shaker", "Synth Claves", "Synth Hi Tom", "Synth Mid Tom", "Synth Low Tom",
@@ -158,12 +161,12 @@ function getSoundOptions() {
   ];
   const editedSounds = AppState.getCustomSounds();
   const recordings = AppState.getRecordings();
-  const stockSamples = ["Click1.mp3", "Click2.mp3", "Crank1.mp3", "Crank2.mp3"];
   return [
+    { id: "default", label: "Default Sounds", description: "Classic synthesized metronome clicks and mechanical cranks.", sounds: defaultSounds },
     { id: "synth", label: "Synth Sounds", description: "Built-in synthesized drum and tone voices.", sounds: synthSounds },
     { id: "edited", label: "Edited Sounds", description: "Your saved sound-editor presets.", sounds: editedSounds },
     { id: "recordings", label: "Recordings", description: "Sounds captured with the loop recorder.", sounds: recordings.filter((name) => /^Recording\s/i.test(name)) },
-    { id: "uploaded", label: "Uploaded Tracks", description: "Imported audio and bundled sample tracks.", sounds: [...stockSamples, ...recordings.filter((name) => !/^Recording\s/i.test(name))] },
+    { id: "uploaded", label: "Uploaded Tracks", description: "Imported audio sample tracks.", sounds: recordings.filter((name) => !/^Recording\s/i.test(name)) },
   ].filter((group) => group.sounds.length > 0);
 }
 

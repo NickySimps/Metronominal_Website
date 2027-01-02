@@ -10,7 +10,7 @@ import { validateMelody } from './melodySchema.js';
 
 // Melody promotes the entire envelope to a closed public-score contract. Do
 // not let opaque rhythm siblings, unused aliases or runtime drafts ride along.
-const PUBLIC_MELODY_SOURCES = new Set(['Synth Kick','Synth Snare','Synth HiHat','Synth Open HiHat','Synth Hi Tom','Synth Mid Tom','Synth Low Tom','Synth Clap','Synth Claves','Synth Shaker','Synth Cymbal','Synth Cowbell','Synth Woodblock','Synth Triangle','Synth Maraca','Synth Sine','Synth Square','Synth Sawtooth','Synth Ultrasaw','Synth Noise','Click1.mp3','Click2.mp3','Crank1.mp3','Crank2.mp3']);
+const PUBLIC_MELODY_SOURCES = new Set(['Synth Click 1','Synth Click 2','Synth Crank 1','Synth Crank 2','Synth Kick','Synth Snare','Synth HiHat','Synth Open HiHat','Synth Hi Tom','Synth Mid Tom','Synth Low Tom','Synth Clap','Synth Claves','Synth Shaker','Synth Cymbal','Synth Cowbell','Synth Woodblock','Synth Triangle','Synth Maraca','Synth Sine','Synth Square','Synth Sawtooth','Synth Ultrasaw','Synth Noise','Click1.mp3','Click2.mp3','Crank1.mp3','Crank2.mp3']);
 const PUBLIC_MELODY_NUMBERS = new Set(['volume','startFrequency','endFrequency','attack','decay','sustain','release','pitchEnvelopeTime','pitchShift','bodyFrequencyStart','bodyFrequencyEnd','noiseFilterFrequency','filterFrequency','frequency','frequency1','frequency2','qValue','detune','trimStart','trimEnd','highPassFrequency','lowPassFrequency','distortion','delayMix','delayTime','delayFeedback','reverbMix','reverbFeedback','probability']);
 export function isPublicMelodyState(state) {
   const keys = (value, allowed) => value && typeof value === 'object' && !Array.isArray(value)

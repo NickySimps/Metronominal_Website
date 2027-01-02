@@ -126,6 +126,7 @@ body * {
   gap: 6px;
   max-width: 0;
   opacity: 0;
+  visibility: hidden;
   overflow: hidden;
   white-space: nowrap;
   pointer-events: none;
@@ -142,12 +143,13 @@ body * {
 }
 
 .ab-loop-inputs.open {
-  max-width: 260px;
-  width: 260px;
+  max-width: min(260px, 100%);
+  width: min(260px, 100%);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   white-space: normal;
   opacity: 1;
+  visibility: visible;
   overflow: hidden;
   pointer-events: auto;
   margin-right: 6px;
@@ -398,6 +400,8 @@ input[type="range"]::-webkit-slider-runnable-track {
 .measures-container.hidden {
   max-height: 0;
   opacity: 0;
+  visibility: hidden;
+  overflow: hidden !important;
   padding: 0;
   margin: 0;
   pointer-events: none;
@@ -406,6 +410,7 @@ input[type="range"]::-webkit-slider-runnable-track {
 .measures-container.showing {
   max-height: 500px; /* Increased to ensure fit */
   opacity: 1;
+  visibility: visible;
   /* transform is handled by animation */
   padding: var(--s2);
   margin: var(--s2);
@@ -416,6 +421,8 @@ input[type="range"]::-webkit-slider-runnable-track {
 .measures-container.hiding {
   max-height: 0;
   opacity: 0;
+  visibility: hidden;
+  overflow: hidden !important;
   padding: 0;
   margin: 0;
   animation: bouncy-pop-out 0.2s ease-in forwards;
@@ -2897,7 +2904,9 @@ body[data-sync-quality="syncing"] #sync-quality { color: var(--Alt1); }
   border-radius: var(--BorderRadius);
   outline: none;
   opacity: 0.85;
-  margin: 0 4px;
+  margin: 0;
+  padding: 0 5px;
+  box-sizing: border-box;
   cursor: pointer;
   touch-action: none;
   transition: opacity 0.2s;
