@@ -8,6 +8,11 @@ let accessStatus = 'MIDI not connected. Use touch or keyboard controls.';
 
 let midiAccess = null;
 let selectedMidiOutput = null;
+let midiClockOutEnabled = false;
+let midiClockTimer = null;
+let midiClockBpm = 120;
+let midiClockRunning = false;
+const padListeners = new Set();
 
 
 const MidiController = {
@@ -84,6 +89,81 @@ const MidiController = {
         console.warn("Failed to send MIDI Clock:", e);
       }
     }
+  },
+
+  // #9: 24 PPQN MIDI Clock Out Scheduler + Live Pad/Note Bridge
+  isClockOutEnabled: () => midiClockOutEnabled,
+  getSelectedOutputId: () => selectedMidiOutput?.id || '',
+  setClockOutEnabled: (enabled) => {
+    midiClockOutEnabled = Boolean(enabled);
+    if (!midiClockOutEnabled) MidiController.stopClockStream();
+    notify();
+    return midiClockOutEnabled;
+  },
+  setClockTempo: (bpm) => {
+    const clamped = Math.max(20, Math.min(360, Number(bpm) || 120));
+    if (Math.abs(clamped - midiClockBpm) < 0.05) return;
+    midiClockBpm = clamped;
+    if (midiClockRunning) {
+      MidiController.startClockStream(midiClockBpm, false);
+    }
+  },
+  startClockStream: (bpm = midiClockBpm, sendStartByte = true) => {
+    midiClockBpm = Math.max(20, Math.min(360, Number(bpm) || 120));
+    if (midiClockTimer) {
+      clearInterval(midiClockTimer);
+      midiClockTimer = null;
+    }
+    if (!midiClockOutEnabled || !selectedMidiOutput) {
+      midiClockRunning = false;
+      return;
+    }
+    midiClockRunning = true;
+    if (sendStartByte) MidiController.sendMidiStart();
+    MidiController.sendMidiClock();
+    const intervalMs = 60000 / (midiClockBpm * 24);
+    midiClockTimer = setInterval(() => {
+      if (!midiClockOutEnabled || !midiClockRunning) {
+        MidiController.stopClockStream();
+        return;
+      }
+      MidiController.sendMidiClock();
+    }, Math.max(4, intervalMs));
+  },
+  stopClockStream: () => {
+    if (midiClockTimer) {
+      clearInterval(midiClockTimer);
+      midiClockTimer = null;
+    }
+    if (midiClockRunning) {
+      midiClockRunning = false;
+      if (midiClockOutEnabled) MidiController.sendMidiStop();
+    }
+  },
+  subscribePadNote: (listener) => {
+    if (typeof listener !== 'function') return () => {};
+    padListeners.add(listener);
+    const bindInputs = () => {
+      if (!midiAccess) return;
+      for (const inp of MidiController.getInputs()) {
+        if (!inp._metroPadBound) {
+          inp._metroPadBound = true;
+          inp.addEventListener('midimessage', (ev) => {
+            const d = ev.data;
+            if (!d || d.length < 3) return;
+            const status = d[0] & 0xf0;
+            if (status === 0x90 && d[2] > 0) {
+              const note = d[1], vel = d[2] / 127;
+              padListeners.forEach((cb) => { try { cb({ note, velocity: vel, channel: (d[0] & 0x0f) + 1 }); } catch {} });
+            }
+          });
+        }
+      }
+    };
+    bindInputs();
+    const unsub = () => { padListeners.delete(listener); };
+    subscribers.add(bindInputs);
+    return () => { unsub(); subscribers.delete(bindInputs); };
   }
 };
 

@@ -28,12 +28,42 @@ import { getViewportGL } from './viewportGL.js';
 const STORAGE_KEY = 'metronominal3DDepth';
 const LOCK_STORAGE_KEY = 'metronominal3DLockTilt';
 const QUALITY_STORAGE_KEY = 'metronominal3DQuality';
+const MASHUP_STORAGE_KEY = 'metronominal3DMashup';
 const QUALITY_TIERS = ['eco', 'std', 'ultra'];
 const QUALITY_LABELS = { eco: '⚡ Eco', std: '✦ Std', ultra: '★ Ultra' };
 const MAX_INSTANCES = 256;
 const MAX_FLAIRS = 32;
+const MAX_CARD_SHADOWS = 24;
 const PAD_X = 12;
 const PAD_Y = 26;
+
+const MASHUP_THEME_OPTIONS = [
+  { id: '', label: 'Follow Active Theme' },
+  { id: 'default', label: 'Pistachio' },
+  { id: 'synthwave', label: 'Synthwave' },
+  { id: 'evangelion01', label: 'Robot' },
+  { id: 'spiderMan', label: 'Spider' },
+  { id: 'nierAutomata', label: 'Automata' },
+  { id: 'iceCream', label: 'Ice Cream' },
+  { id: 'helloKitty', label: 'Hello Kitty' },
+  { id: 'beach', label: 'Beach' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'gundam', label: 'Gundam' },
+  { id: 'hiVis', label: 'Hi-Vis' },
+  { id: 'tuxedo', label: 'Tuxedo' },
+  { id: 'pastel', label: 'Pastel' },
+  { id: 'colorblind', label: 'Colorblind' },
+  { id: 'comicBook', label: 'Comic Book' },
+  { id: 'manga', label: 'Manga' },
+  { id: 'arizonaTea', label: 'Arizona' },
+];
+
+const MASHUP_PRESETS = [
+  { label: '🌌 Ocean in Space', world: 'dark', beat: 'beach' },
+  { label: '💎 Crystal Synth', world: 'synthwave', beat: 'tuxedo' },
+  { label: '🎀 Plush Arcade', world: 'hiVis', beat: 'helloKitty' },
+  { label: '🧇 Wood & Waffle', world: 'iceCream', beat: 'default' },
+];
 
 const PRESETS = [
   { val: 0, label: 'Off' },
@@ -1170,9 +1200,11 @@ void main() {
     vec3 endGrain = mix(vec3(0.32, 0.21, 0.11), vBaseCol * 0.55, 0.38) * (0.85 + 0.25 * fiber);
     float sideMask = 1.0 - smoothstep(0.75, 0.96, abs(N.z));
     // Crisp pistachio nut-shell split crease + roasted green kernel center harmonized with 2D beat color!
+    // Per-theme beat physics (#11): nut-shell cracks slightly wider on beat hits/accents revealing more roasted kernel!
     vec2 np = (vUv - 0.5) * vec2(1.15, 1.45);
-    float kernel = smoothstep(0.27, 0.20, length(np)) * (1.0 - vRest);
-    float shellLip = smoothstep(0.32, 0.26, length(np)) * (1.0 - kernel) * (1.0 - vRest);
+    float crack = vPulse * 0.085;
+    float kernel = smoothstep(0.27 + crack, 0.20 + crack * 0.7, length(np)) * (1.0 - vRest);
+    float shellLip = smoothstep(0.32 + crack, 0.26 + crack, length(np)) * (1.0 - kernel) * (1.0 - vRest);
     vec3 harmonizedWood = mix(timberCol, vBaseCol * (0.86 + 0.28 * (ring * 0.6 + fiber * 0.4)), 0.56);
     vec3 faceWood = vRest > 0.5 ? walnutRest : (vAccent > 0.5 ? mix(timberCol, pistachioCol, 0.52) : harmonizedWood);
     faceWood = mix(faceWood, vec3(0.90, 0.80, 0.60), shellLip * 0.70);
@@ -1265,7 +1297,8 @@ void main() {
 
 #elif THEME_ID == 5
     // ICE CREAM: Ultra-Glossy Melting Dipped Ice-Cream Glaze Dripping Over Waffle/Wafer + Candy Sprinkles!
-    float dripCurve = 0.52
+    // Per-theme beat physics (#11): viscous glaze stretches downward smoothly on beat hits!
+    float dripCurve = 0.52 - vPulse * 0.14
       + 0.16 * sin(vUv.x * 16.0 + 0.5)
       + 0.09 * sin(vUv.x * 29.0 - 1.3)
       + 0.05 * cos(vUv.x * 46.0 + 0.4);
@@ -1354,6 +1387,8 @@ void main() {
     float edgeWear = smoothstep(0.38, 0.49, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5))) * step(0.56, bNoise(vUv * 26.0));
     float hazBand = step(vUv.y, 0.14) * step(0.24, vUv.x) * step(vUv.x, 0.86) * step(0.5, fract((vUv.x + vUv.y) * 14.0));
     base = mix(base, vec3(0.18, 0.24, 0.32), clamp(panel * 0.58 + bolt * 0.48, 0.0, 0.88));
+    // Per-theme beat physics (#11): brief warm amber hydraulic cooling-vent seam flash on recoil hit
+    base = mix(base, vec3(0.96, 0.58, 0.16), clamp(panel * vPulse * 0.65, 0.0, 0.65));
     base = mix(base, vec3(0.95, 0.76, 0.12), hazBand * (vAccent > 0.5 ? 0.72 : 0.24));
     base = mix(base, vec3(0.58, 0.62, 0.68), edgeWear * 0.45);
 
@@ -1568,13 +1603,13 @@ void main() {
 }`;
 
 /* ============================================================================
- * GLSL SHADERS — Per-Bar Additive Theme Flair Bursts & Playhead Laser Scanners
+ * GLSL SHADERS — Per-Bar Additive Theme Flair Bursts, Scanners & Theme-Native Playhead Travelers
  * ========================================================================== */
 const FLAIR_VS = `#version 300 es
 precision highp float;
 const vec2 QUAD[4] = vec2[4](vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(-1.0,1.0), vec2(1.0,1.0));
 layout(location = 0) in vec4 iData;  // cx, cy, size, life
-layout(location = 1) in vec4 iColor; // r, g, b, flairType (0=ring,1=laserX,2=octagon,3=silk6,4=star4,5=scannerBar)
+layout(location = 1) in vec4 iColor; // r, g, b, flairType (0-4=burst,5=scannerBar,6-11=themeTravelers)
 uniform vec2 uRes;
 out vec2 vLocal;
 out vec3 vCol;
@@ -1586,7 +1621,7 @@ void main() {
   vCol = iColor.rgb;
   vLife = iData.w;
   vType = iColor.a;
-  vec2 aspectScale = vType > 4.5 ? vec2(4.0, iData.z) : vec2(iData.z, iData.z);
+  vec2 aspectScale = (vType > 4.5 && vType < 5.5) ? vec2(4.0, iData.z) : vec2(iData.z, iData.z);
   vec2 px = iData.xy + q * aspectScale;
   vec2 ndc = (px / max(vec2(1.0), uRes)) * 2.0;
   gl_Position = vec4(ndc.x, ndc.y, 0.0, 1.0);
@@ -1602,6 +1637,55 @@ out vec4 fragColor;
 void main() {
   float r = length(vLocal);
   float a = 0.0;
+  if (vType > 5.5) {
+    // Theme-Native 3D Playhead Travelers (#15): crisp sculpted glyphs with clean dark outline for readability
+    float fillM = 0.0;
+    float rimM = 0.0;
+    if (vType > 10.5) {
+      // 11: 4-point star charm / golden firefly orb (Hello Kitty, Pistachio, Dark, Tuxedo, Pastel, etc.)
+      float s4 = pow(abs(vLocal.x), 0.62) + pow(abs(vLocal.y), 0.62);
+      fillM = smoothstep(0.76, 0.56, s4);
+      rimM = smoothstep(0.92, 0.72, s4) * (1.0 - fillM);
+    } else if (vType > 9.5) {
+      // 10: Octagonal AT-Field emblem (Robot / EVA)
+      float ang = atan(vLocal.y, vLocal.x) + vLife * 1.4;
+      float oct = cos(floor(0.5 + ang / 0.785398) * 0.785398 - ang) * r;
+      fillM = smoothstep(0.14, 0.04, abs(oct - 0.56)) + smoothstep(0.28, 0.14, r) * 0.75;
+      rimM = smoothstep(0.76, 0.62, oct) * (1.0 - clamp(fillM, 0.0, 1.0)) * 0.55;
+    } else if (vType > 8.5) {
+      // 9: Skipping glossy water/glaze droplet (Beach, Ice Cream, Arizona)
+      vec2 dp = vLocal;
+      dp.x *= mix(1.55, 0.92, clamp((dp.y + 0.65) * 0.75, 0.0, 1.0));
+      float d = length(dp + vec2(0.0, 0.10));
+      fillM = smoothstep(0.68, 0.50, d);
+      rimM = smoothstep(0.84, 0.66, d) * (1.0 - fillM);
+    } else if (vType > 7.5) {
+      // 8: Spider-silk 6-spoke zip node (Spider)
+      float ang = atan(vLocal.y, vLocal.x);
+      float hex = cos(floor(0.5 + ang / 1.0472) * 1.0472 - ang) * r;
+      float spokes = smoothstep(0.14, 0.03, abs(sin(ang * 3.0)) * r) * step(r, 0.76);
+      fillM = clamp(smoothstep(0.32, 0.18, r) + smoothstep(0.10, 0.03, abs(hex - 0.58)) + spokes * 0.7, 0.0, 1.0);
+      rimM = smoothstep(0.84, 0.66, hex) * (1.0 - fillM) * 0.6;
+    } else if (vType > 6.5) {
+      // 7: YoRHa Pod / Gundam hexagonal tactical reticle
+      float ang = atan(vLocal.y, vLocal.x);
+      float hex = cos(floor(0.5 + ang / 1.0472) * 1.0472 - ang) * r;
+      float cross = (smoothstep(0.09, 0.02, abs(vLocal.x)) + smoothstep(0.09, 0.02, abs(vLocal.y))) * step(0.24, r) * step(r, 0.80);
+      fillM = clamp(smoothstep(0.10, 0.03, abs(hex - 0.58)) + smoothstep(0.22, 0.12, r) + cross * 0.7, 0.0, 1.0);
+      rimM = smoothstep(0.76, 0.62, hex) * (1.0 - fillM) * 0.65;
+    } else {
+      // 6: Lightcycle diamond spark (Synthwave, Hi-Vis)
+      float dia = abs(vLocal.x) * 0.85 + abs(vLocal.y) * 1.15;
+      fillM = smoothstep(0.72, 0.44, dia);
+      rimM = smoothstep(0.92, 0.68, dia) * (1.0 - fillM);
+    }
+    a = clamp(fillM + rimM, 0.0, 0.96) * vLife;
+    if (a < 0.01) discard;
+    float spec = smoothstep(0.34, 0.06, length(vLocal - vec2(-0.16, 0.20))) * fillM;
+    vec3 bodyCol = mix(vec3(0.08, 0.09, 0.12), vCol + vec3(0.32) * spec, clamp(fillM / max(0.01, fillM + rimM), 0.0, 1.0));
+    fragColor = vec4(bodyCol, a);
+    return;
+  }
   if (vType > 4.5) {
     a = (1.0 - abs(vLocal.x)) * (1.0 - pow(abs(vLocal.y), 4.0)) * 0.90;
   } else if (vType > 3.5) {
@@ -1625,6 +1709,54 @@ void main() {
   }
   if (a < 0.01) discard;
   fragColor = vec4(vCol * (1.25 + (1.0 - vLife) * 0.4), clamp(a, 0.0, 0.96));
+}`;
+
+/* ============================================================================
+ * GLSL SHADERS — Hybrid GPU Card-Chassis Soft Directional Cast Shadows (#20)
+ * ========================================================================== */
+const SHADOW_VS = `#version 300 es
+precision highp float;
+const vec2 QUAD[4] = vec2[4](vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(-1.0,1.0), vec2(1.0,1.0));
+layout(location = 0) in vec4 iRect;  // cx, cy (CSS px top-left), halfW, halfH
+layout(location = 1) in vec4 iStyle; // radiusPx, blurPx, alpha, unused
+uniform vec2 uCssRes;
+uniform vec2 uOffset;
+out vec2 vLocalPx;
+out vec2 vHalfPx;
+out float vRadPx;
+out float vBlurPx;
+out float vAlpha;
+void main() {
+  vec2 q = QUAD[gl_VertexID];
+  float pad = iStyle.y * 2.1 + 4.0;
+  vec2 halfExt = iRect.zw + vec2(pad);
+  vec2 posCss = iRect.xy + uOffset + q * halfExt;
+  vec2 ndc = vec2((posCss.x / max(1.0, uCssRes.x)) * 2.0 - 1.0, 1.0 - (posCss.y / max(1.0, uCssRes.y)) * 2.0);
+  vLocalPx = q * halfExt;
+  vHalfPx = iRect.zw;
+  vRadPx = iStyle.x;
+  vBlurPx = max(2.0, iStyle.y);
+  vAlpha = iStyle.z;
+  gl_Position = vec4(ndc, 0.0, 1.0);
+}`;
+
+const SHADOW_FS = `#version 300 es
+precision highp float;
+in vec2 vLocalPx;
+in vec2 vHalfPx;
+in float vRadPx;
+in float vBlurPx;
+in float vAlpha;
+uniform vec3 uShadowCol;
+out vec4 fragColor;
+void main() {
+  float r = min(vRadPx, min(vHalfPx.x, vHalfPx.y));
+  vec2 q = abs(vLocalPx) - max(vec2(0.0), vHalfPx - vec2(r));
+  float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  float soft = 1.0 - smoothstep(-vBlurPx * 0.35, vBlurPx * 1.45, sd);
+  float a = soft * soft * vAlpha;
+  if (a < 0.004) discard;
+  fragColor = vec4(uShadowCol, a);
 }`;
 
 /* ============================================================================
@@ -1817,10 +1949,26 @@ let depthPct = 0;
 let tiltLocked = false;
 let qualityTier = 'std';
 let activeTheme = 'default';
+let mashup = { world: '', beat: '' };
 let webglFailed = false;
 let listenersBound = false;
 let contextListenersBound = false;
 let controlsApi = null;
+
+// Layer 1B: Hybrid GPU Card-Chassis Soft Directional Cast Shadows (#20, 1 draw call!)
+let shadowProg = null;
+let shadowVao = null;
+let shadowBuf = null;
+let shadowLoc = {};
+const shadowData = new Float32Array(MAX_CARD_SHADOWS * 8);
+let shadowCount = 0;
+let cardShadowRectsDirty = true;
+let lastShadowMeasureMs = 0;
+
+// Audio-Spectrum Reactive 3D Lighting scratch vectors (#13, zero per-frame allocations!)
+const dynKeyCol = new Float32Array(3);
+const dynRimCol = new Float32Array(3);
+const dynShadowCol = new Float32Array(3);
 
 // Layer 1: Unified Single-Context WebGL2 Viewport (shared with interactionFx.js!) + Static GPU FBO World Cache
 let viewportGL = null;
@@ -1930,6 +2078,7 @@ let barRecords = []; // { barKey, t, b, barEl, canvas, ctx2d, cssW, cssH, pw, ph
 const beatByKey = new Map();
 const barRecByEl = new WeakMap();
 const activeScanners = new Map(); // "t:b" -> beatKey
+const barTravelers = new Map();   // "t:b" -> { fromLx, fromLy, toLx, toLy, prog, active, beatKey }
 const flairByBar = new Map();     // "t:b" -> [{ lx, ly, size, life, r, g, b, type }]
 let barVisObserver = null;
 let structureDirty = true;
@@ -2003,12 +2152,51 @@ function saveQualityPref(tier) {
   return valid;
 }
 
+function loadMashupPref() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MASHUP_STORAGE_KEY) || '{}');
+    const world = raw && typeof raw.world === 'string' && THEME_PROFILES[raw.world] ? raw.world : '';
+    const beat = raw && typeof raw.beat === 'string' && THEME_PROFILES[raw.beat] ? raw.beat : '';
+    return { world, beat };
+  } catch {
+    return { world: '', beat: '' };
+  }
+}
+
+function saveMashupPref(next) {
+  const clean = {
+    world: next?.world && THEME_PROFILES[next.world] ? next.world : '',
+    beat: next?.beat && THEME_PROFILES[next.beat] ? next.beat : '',
+  };
+  try { localStorage.setItem(MASHUP_STORAGE_KEY, JSON.stringify(clean)); } catch { /* ignore */ }
+  return clean;
+}
+
 function getThemeSkin(themeName = activeTheme) {
   return themeName === 'random' ? (document.body.dataset.randomFx || 'random') : (themeName || 'default');
 }
 
 function getProfile(themeName = activeTheme) {
   return THEME_PROFILES[getThemeSkin(themeName)] || THEME_PROFILES.default;
+}
+
+function getWorldProfile() {
+  if (mashup.world && THEME_PROFILES[mashup.world]) return THEME_PROFILES[mashup.world];
+  return getProfile(activeTheme);
+}
+
+function getBeatProfile() {
+  if (mashup.beat && THEME_PROFILES[mashup.beat]) return THEME_PROFILES[mashup.beat];
+  return getProfile(activeTheme);
+}
+
+function getTravelerType(beatId) {
+  if (beatId === 1 || beatId === 10) return 6.0; // Synthwave / Hi-Vis lightcycle diamond
+  if (beatId === 4 || beatId === 9) return 7.0;  // Automata / Gundam hexagonal Pod reticle
+  if (beatId === 3) return 8.0;                  // Spider 6-spoke silk zip node
+  if (beatId === 7 || beatId === 5 || beatId === 16) return 9.0; // Beach / Ice Cream / Arizona droplet
+  if (beatId === 2) return 10.0;                 // Robot / EVA AT-Field octagon
+  return 11.0;                                   // Hello Kitty / Pistachio / Dark / Tuxedo / Pastel / etc. star charm
 }
 
 let paletteTransitionUntil = 0;
@@ -2211,6 +2399,95 @@ function renderWorldIntoViewport(gl, pw, ph) {
   }
 }
 
+function initCardShadowPass(gl) {
+  if (!gl || shadowProg) return Boolean(shadowProg);
+  try {
+    shadowProg = compileProgram(gl, SHADOW_VS, SHADOW_FS);
+    shadowLoc = {
+      uCssRes: gl.getUniformLocation(shadowProg, 'uCssRes'),
+      uOffset: gl.getUniformLocation(shadowProg, 'uOffset'),
+      uShadowCol: gl.getUniformLocation(shadowProg, 'uShadowCol'),
+    };
+    shadowVao = gl.createVertexArray();
+    gl.bindVertexArray(shadowVao);
+    shadowBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, shadowData.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribDivisor(0, 1);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16);
+    gl.vertexAttribDivisor(1, 1);
+    gl.bindVertexArray(null);
+    return true;
+  } catch (err) {
+    console.warn('Theme3DStage: card shadow pass disabled:', err);
+    shadowProg = null;
+    return false;
+  }
+}
+
+function measureCardShadowRects(cssW, cssH, norm) {
+  const els = document.querySelectorAll('.track, .global-app-controls, .top-controls-area');
+  let n = 0;
+  const blurPx = 12 + norm * 16;
+  const alpha = Math.min(0.42, 0.14 + norm * 0.24);
+  for (let i = 0; i < els.length && n < MAX_CARD_SHADOWS; i++) {
+    const el = els[i];
+    if (!el.isConnected || el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 24 || r.height < 20) continue;
+    if (r.bottom < -40 || r.top > cssH + 40 || r.right < -40 || r.left > cssW + 40) continue;
+    const o = n * 8;
+    shadowData[o] = r.left + r.width * 0.5;
+    shadowData[o + 1] = r.top + r.height * 0.5;
+    shadowData[o + 2] = r.width * 0.5;
+    shadowData[o + 3] = r.height * 0.5;
+    shadowData[o + 4] = 14.0;
+    shadowData[o + 5] = blurPx;
+    shadowData[o + 6] = alpha;
+    shadowData[o + 7] = 0;
+    n++;
+  }
+  shadowCount = n;
+  cardShadowRectsDirty = false;
+  lastShadowMeasureMs = performance.now();
+}
+
+function renderCardShadowsIntoViewport(gl, pw, ph, cssW, cssH) {
+  if (depthPct <= 0 || isSuppressed() || !shadowProg || !shadowVao || !shadowBuf) return;
+  const norm = depthPct / 100;
+  if (cardShadowRectsDirty || shadowCount === 0) {
+    measureCardShadowRects(cssW, cssH, norm);
+  }
+  if (shadowCount <= 0) return;
+
+  const wp = getWorldProfile();
+  // Theme-matched ambient cast shadow tint (deep cool indigo on dark themes, warm umber on organic themes)
+  if (wp.id === 1 || wp.id === 2 || wp.id === 3 || wp.id === 8 || wp.id === 10) {
+    dynShadowCol[0] = 0.01; dynShadowCol[1] = 0.02; dynShadowCol[2] = 0.08;
+  } else if (wp.id === 0 || wp.id === 5 || wp.id === 7) {
+    dynShadowCol[0] = 0.14; dynShadowCol[1] = 0.09; dynShadowCol[2] = 0.04;
+  } else {
+    dynShadowCol[0] = 0.05; dynShadowCol[1] = 0.06; dynShadowCol[2] = 0.10;
+  }
+
+  const tiltMul = (tiltLocked || qualityTier === 'eco') ? 0 : 1;
+  const offX = (0.5 - smoothNx) * 28 * norm * tiltMul;
+  const offY = (10 + (0.5 - smoothNy) * 16 * tiltMul) * norm;
+
+  gl.useProgram(shadowProg);
+  gl.uniform2f(shadowLoc.uCssRes, cssW, cssH);
+  gl.uniform2f(shadowLoc.uOffset, offX, offY);
+  gl.uniform3fv(shadowLoc.uShadowCol, dynShadowCol);
+  gl.bindVertexArray(shadowVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, shadowData.subarray(0, shadowCount * 8));
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, shadowCount);
+  gl.bindVertexArray(null);
+}
+
 function bindContextRecovery() {
   if (contextListenersBound) return;
   contextListenersBound = true;
@@ -2218,6 +2495,7 @@ function bindContextRecovery() {
     viewportGL.onContextLost(() => {
       stopLoop();
       worldVao = null; worldNoiseTex = null; worldProgCache.clear(); releaseWorldFbo(); worldDirty = true;
+      shadowProg = null; shadowVao = null; shadowBuf = null; cardShadowRectsDirty = true;
     });
     viewportGL.onContextRestored((restoredGl) => {
       webglFailed = false;
@@ -2227,6 +2505,8 @@ function bindContextRecovery() {
         worldNoiseTex = createNoiseTexture(wgl);
         worldProgCache.clear();
         worldFboKey = '';
+        initCardShadowPass(wgl);
+        cardShadowRectsDirty = true;
       }
       if (depthPct > 0 && !isSuppressed() && initWebGL2()) {
         structureDirty = true;
@@ -2310,8 +2590,11 @@ function initWebGL2() {
         if (vp.isSoftwareGL) isSoftwareGL = true;
         worldVao = wgl.createVertexArray();
         worldNoiseTex = createNoiseTexture(wgl);
-        getWorldProgram(getProfile(activeTheme).id);
+        getWorldProgram(getWorldProfile().id);
         vp.registerWorldRenderer(renderWorldIntoViewport);
+        if (initCardShadowPass(wgl)) {
+          vp.registerCardShadowRenderer(renderCardShadowsIntoViewport);
+        }
         document.getElementById('theme-3d-stage-canvas')?.remove();
       }
     }
@@ -2354,7 +2637,7 @@ function initWebGL2() {
     const brName = String(bDbg ? bgl.getParameter(bDbg.UNMASKED_RENDERER_WEBGL) : bgl.getParameter(bgl.RENDERER) || '');
     if (/SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(brName)) isSoftwareGL = true;
     beatNoiseTex = createNoiseTexture(bgl);
-    getBeatProgram(getProfile(activeTheme).id);
+    getBeatProgram(getBeatProfile().id);
     flairProg = compileProgram(bgl, FLAIR_VS, FLAIR_FS);
     fLoc.uRes = bgl.getUniformLocation(flairProg, 'uRes');
 
@@ -2631,9 +2914,32 @@ function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
   const key = `${trackIndex}:${barIndex}:${beatIndex}`;
   activeScanners.set(barKey, key);
   const entry = beatByKey.get(key);
+  if (entry) {
+    // Theme-Native 3D Playhead Traveler (#15): smooth parabolic hop from previous beat to current beat!
+    const prevTr = barTravelers.get(barKey);
+    if (prevTr && prevTr.active) {
+      const pe = prevTr.prog * prevTr.prog * (3 - 2 * prevTr.prog);
+      prevTr.fromLx = prevTr.fromLx + (prevTr.toLx - prevTr.fromLx) * pe;
+      prevTr.fromLy = prevTr.fromLy + (prevTr.toLy - prevTr.fromLy) * pe;
+      prevTr.toLx = entry.lx;
+      prevTr.toLy = entry.ly;
+      prevTr.prog = 0;
+      prevTr.beatKey = key;
+    } else {
+      barTravelers.set(barKey, {
+        fromLx: entry.lx,
+        fromLy: entry.ly,
+        toLx: entry.lx,
+        toLy: entry.ly,
+        prog: 1,
+        active: true,
+        beatKey: key,
+      });
+    }
+  }
   if (entry && !entry.isRest) {
     entry.pulse = 1.0;
-    const prof = getProfile(activeTheme);
+    const beatProf = getBeatProfile();
     let list = flairByBar.get(barKey);
     if (!list) { list = []; flairByBar.set(barKey, list); }
     if (list.length >= 10) list.shift();
@@ -2642,8 +2948,8 @@ function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
       lx: entry.lx, ly: entry.ly,
       size: Math.max(entry.w, entry.h) * 0.68,
       life: 1.0,
-      r: prof.rim[0], g: prof.rim[1], b: prof.rim[2],
-      type: prof.flair,
+      r: beatProf.rim[0], g: beatProf.rim[1], b: beatProf.rim[2],
+      type: beatProf.flair,
     });
   }
   wake(40);
@@ -2651,6 +2957,7 @@ function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
 
 function clear3DPlayheads() {
   activeScanners.clear();
+  barTravelers.clear();
   wake(10);
 }
 
@@ -2849,45 +3156,67 @@ function renderLoop(now) {
 
   const realEnergy = audio.isPlaying ? Math.min(1, audio.energy * 1.55 + audio.beatPulse * 0.45) : 0;
   const realLow = audio.isPlaying ? Math.min(1, audio.low * 1.7) : 0;
+  const realMid = audio.isPlaying ? Math.min(1, (audio.mid || 0) * 1.65) : 0;
+  const realHigh = audio.isPlaying ? Math.min(1, (audio.high || 0) * 1.65) : 0;
 
   smoothNx += (targetNx - smoothNx) * Math.min(1, dt * 7);
   smoothNy += (targetNy - smoothNy) * Math.min(1, dt * 7);
 
   phaseSec += dt * (audio.isPlaying ? (1 + realEnergy * 1.4) : 0.28);
-  const prof = getProfile(activeTheme);
-  const isRand = activeTheme === 'random';
-  const randPal = isRand ? (cachedRandPal || (cachedRandPal = readThemePaletteRgb())) : null;
+  const worldProf = getWorldProfile();
+  const beatProf = getBeatProfile();
+  const isRandWorld = !mashup.world && activeTheme === 'random';
+  const isRandBeat = !mashup.beat && activeTheme === 'random';
+  const randPal = (isRandWorld || isRandBeat) ? (cachedRandPal || (cachedRandPal = readThemePaletteRgb())) : null;
 
-  // === DRAW CALL #1: Unified Single-Context WebGL2 World + Static GPU FBO Cache ===
-  const isAnimatedWorldTheme = prof.id === 0 || prof.id === 1 || prof.id === 2 || prof.id === 6 || prof.id === 7 || prof.id === 8 || prof.id === 10 || prof.id === 12 || prof.id === 16;
-  const worldKey = `${prof.id}:${norm.toFixed(3)}:${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${realEnergy.toFixed(3)}:${realLow.toFixed(3)}:${worldWidthPx}x${worldHeightPx}`;
-  const shouldDrawWorld = worldDirty || worldKey !== lastWorldKey || (isAnimatedWorldTheme && !isSoftwareGL);
+  // Audio-Spectrum Reactive 3D Scene Lighting (#13): bass warms key light, mids breathe rim, highs crisp up specular!
+  // Carefully capped so the 14 physical non-emissive materials remain crisp with zero glow blowout.
+  const baseKey = beatProf.key;
+  dynKeyCol[0] = Math.min(1.15, baseKey[0] + realLow * 0.14 + realHigh * 0.04);
+  dynKeyCol[1] = Math.min(1.15, baseKey[1] + realLow * 0.05 + realHigh * 0.08);
+  dynKeyCol[2] = Math.min(1.15, Math.max(0.05, baseKey[2] - realLow * 0.04 + realHigh * 0.14));
+
+  const baseRim = isRandBeat ? randPal.accent : beatProf.rim;
+  const rimBoost = 1.0 + realMid * 0.18 + realHigh * 0.08;
+  dynRimCol[0] = Math.min(1.2, baseRim[0] * rimBoost);
+  dynRimCol[1] = Math.min(1.2, baseRim[1] * rimBoost);
+  dynRimCol[2] = Math.min(1.2, baseRim[2] * rimBoost);
+
+  // === DRAW CALL #1: Unified Single-Context WebGL2 World + Static GPU FBO Cache + Card Shadows (#20) ===
+  const isAnimatedWorldTheme = worldProf.id === 0 || worldProf.id === 1 || worldProf.id === 2 || worldProf.id === 6 || worldProf.id === 7 || worldProf.id === 8 || worldProf.id === 10 || worldProf.id === 12 || worldProf.id === 16;
+  const worldKey = `${worldProf.id}:${norm.toFixed(3)}:${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${realEnergy.toFixed(3)}:${realLow.toFixed(3)}:${worldWidthPx}x${worldHeightPx}`;
+  const shouldDrawWorld = worldDirty || cardShadowRectsDirty || worldKey !== lastWorldKey || (isAnimatedWorldTheme && !isSoftwareGL);
   if (shouldDrawWorld) {
+    const worldRim = isRandWorld ? randPal.accent : [
+      Math.min(1.2, worldProf.rim[0] * (1 + realMid * 0.18)),
+      Math.min(1.2, worldProf.rim[1] * (1 + realLow * 0.10)),
+      Math.min(1.2, worldProf.rim[2] * (1 + realHigh * 0.18)),
+    ];
     if (unifiedWorld && viewportGL && !viewportGL.isLost()) {
       const forceBake = worldDirty;
       lastWorldKey = worldKey;
       worldDirty = false;
       latestWorldFrame = {
-        themeId: prof.id,
+        themeId: worldProf.id,
         time: phaseSec,
         depth: norm,
         audio: realEnergy,
         low: realLow,
         lightX: smoothNx,
         lightY: smoothNy,
-        skyTop: prof.skyTop,
-        skyBot: prof.skyBot,
-        floorCol: isRand ? randPal.bg : prof.floor,
-        gridCol: isRand ? randPal.main : prof.grid,
-        rimCol: isRand ? randPal.accent : prof.rim,
-        fillCol: isRand ? randPal.main : prof.fill,
+        skyTop: worldProf.skyTop,
+        skyBot: worldProf.skyBot,
+        floorCol: isRandWorld ? randPal.bg : worldProf.floor,
+        gridCol: isRandWorld ? randPal.main : worldProf.grid,
+        rimCol: worldRim,
+        fillCol: isRandWorld ? randPal.main : worldProf.fill,
         animated: isAnimatedWorldTheme && !isSoftwareGL,
         forceBake,
       };
       viewportGL.setWorldActive(true);
       viewportGL.compositeNow();
     } else if (wgl) {
-      const wp = getWorldProgram(prof.id);
+      const wp = getWorldProgram(worldProf.id);
       if (wp) {
         lastWorldKey = worldKey;
         worldDirty = false;
@@ -2903,12 +3232,12 @@ function renderLoop(now) {
         wgl.uniform1f(wl.uAudio, realEnergy);
         wgl.uniform1f(wl.uLow, realLow);
         wgl.uniform2f(wl.uLight, smoothNx, smoothNy);
-        wgl.uniform3fv(wl.uSkyTop, prof.skyTop);
-        wgl.uniform3fv(wl.uSkyBot, prof.skyBot);
-        wgl.uniform3fv(wl.uFloorCol, isRand ? randPal.bg : prof.floor);
-        wgl.uniform3fv(wl.uGridCol, isRand ? randPal.main : prof.grid);
-        wgl.uniform3fv(wl.uRimCol, isRand ? randPal.accent : prof.rim);
-        wgl.uniform3fv(wl.uFillCol, isRand ? randPal.main : prof.fill);
+        wgl.uniform3fv(wl.uSkyTop, worldProf.skyTop);
+        wgl.uniform3fv(wl.uSkyBot, worldProf.skyBot);
+        wgl.uniform3fv(wl.uFloorCol, isRandWorld ? randPal.bg : worldProf.floor);
+        wgl.uniform3fv(wl.uGridCol, isRandWorld ? randPal.main : worldProf.grid);
+        wgl.uniform3fv(wl.uRimCol, worldRim);
+        wgl.uniform3fv(wl.uFillCol, isRandWorld ? randPal.main : worldProf.fill);
         wgl.drawArrays(wgl.TRIANGLE_STRIP, 0, 4);
       }
     }
@@ -2916,21 +3245,21 @@ function renderLoop(now) {
 
   // === LAYER 2: Specialized Beat Shader + Zero-Copy ImageBitmap Transfer (Viewport Culled!) ===
   let anyMoving = false;
-  const bp = bgl ? getBeatProgram(prof.id) : null;
+  const bp = bgl ? getBeatProgram(beatProf.id) : null;
   if (bgl && bp && barRecords.length > 0) {
     const bl = bp.loc;
     const dpr = getBeatDpr();
     const tiltMul = (tiltLocked || qualityTier === 'eco') ? 0 : 1;
     // Smoothly extrude from flat 2D (~1.2px) at 1% up to full 40px 3D depth at 100%!
     const extrudeBaseZ = 1.2 + norm * 38.8;
-    const shape = beatMeshes[prof.shape] || beatMeshes[0];
+    const shape = beatMeshes[beatProf.shape] || beatMeshes[0];
     const palNow = cachedRandPal || (cachedRandPal = readThemePaletteRgb());
 
-    const camKey = `${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${norm.toFixed(3)}:${prof.id}:${tiltMul}:${qualityTier}`;
+    const camKey = `${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${norm.toFixed(3)}:${beatProf.id}:${tiltMul}:${qualityTier}`;
     const camChanged = camKey !== lastCamKey;
     lastCamKey = camKey;
 
-    const isAnimatedBeatTheme = prof.id === 2 || prof.id === 7 || prof.id === 8 || prof.id === 11;
+    const isAnimatedBeatTheme = beatProf.id === 2 || beatProf.id === 7 || beatProf.id === 8 || beatProf.id === 11;
 
     let maxPw = offCanvas.width;
     let maxPh = offCanvas.height;
@@ -2983,7 +3312,10 @@ function renderLoop(now) {
     const tiltAccX = Math.max(-18, Math.min(18, (tiltVelX - prevTiltVelX) / physDt));
     prevTiltNormX = tiltNormX;
     prevTiltVelX = tiltVelX;
-    const isBeachFluid = prof.id === 7;
+    const isBeachFluid = beatProf.id === 7;
+    // Per-Theme Beat Physics spring parameters (#11) for non-Beach themes
+    const physOmega = beatProf.id === 6 ? 15.0 : beatProf.id === 5 ? 9.5 : beatProf.id === 4 ? 24.0 : beatProf.id === 9 ? 20.0 : beatProf.id === 11 ? 22.0 : 17.0;
+    const physZeta = beatProf.id === 6 ? 0.22 : beatProf.id === 5 ? 0.28 : beatProf.id === 4 ? 0.50 : beatProf.id === 9 ? 0.42 : beatProf.id === 11 ? 0.18 : 0.32;
 
     for (let rIdx = 0; rIdx < barRecords.length; rIdx++) {
       const rec = barRecords[rIdx];
@@ -3068,10 +3400,37 @@ function renderLoop(now) {
           if (Math.abs(sloshAng - eqAng) > 0.005 || Math.abs(sloshVel) > 0.015 || Math.abs(splashY) > 0.005 || Math.abs(splashVel) > 0.015 || churn > 0.012) {
             barMoving = true;
           }
+        } else {
+          // Per-Theme 3D Beat Spring Physics (#11): plush squish, glaze wobble, nut recoil, hydraulic snap, chip detent, crystal chime!
+          let pAmp = st.physAmp || 0;
+          let pVel = st.physVel || 0;
+          if (prevPulse > 0.82 && !st.physKicked) {
+            const impulse = beatProf.id === 6 ? 7.8 : beatProf.id === 5 ? 5.6 : beatProf.id === 4 ? -6.5 : beatProf.id === 9 ? -7.2 : 5.4;
+            pVel += impulse * (st.isAccent ? 1.25 : 1.0);
+            st.physKicked = true;
+          } else if (prevPulse < 0.35) {
+            st.physKicked = false;
+          }
+          const pAcc = -physOmega * physOmega * pAmp - 2 * physZeta * physOmega * pVel;
+          pVel += pAcc * physDt;
+          pAmp = Math.max(-0.55, Math.min(0.65, pAmp + pVel * physDt));
+          st.physAmp = pAmp;
+          st.physVel = pVel;
+          if (Math.abs(pAmp) > 0.004 || Math.abs(pVel) > 0.018) {
+            barMoving = true;
+          } else if (pAmp !== 0 || pVel !== 0) {
+            st.physAmp = 0;
+            st.physVel = 0;
+          }
         }
       }
+      const trState = barTravelers.get(rec.barKey);
+      if (trState && trState.active && trState.prog < 1) {
+        trState.prog = Math.min(1, trState.prog + dt * 7.6);
+        barMoving = true;
+      }
       const flListCheck = flairByBar.get(rec.barKey);
-      const hasFlairOrScan = Boolean(activeScanners.get(rec.barKey) || (flListCheck && flListCheck.length > 0));
+      const hasFlairOrScan = Boolean(activeScanners.get(rec.barKey) || (trState && trState.active) || (flListCheck && flListCheck.length > 0));
       if (barMoving) anyMoving = true;
 
       const needsDraw = rec.dirty || camChanged || audio.isPlaying || barMoving || hasFlairOrScan || (isAnimatedBeatTheme && !isSoftwareGL);
@@ -3095,8 +3454,16 @@ function renderLoop(now) {
         const cy = h * 0.5 - st.ly;
         const restMul = st.isRest ? 0.24 : st.isGhost ? 0.48 : st.isAccent ? 1.32 : 1.0;
         const ghostScale = st.isGhost ? 0.80 : 1.0;
-        const dz = Math.max(1.2, extrudeBaseZ * restMul * (1 - st.press * 0.55) + st.hover * 9 * norm + st.pulse * (10 + norm * 42));
-        const pz = (st.isRest ? -4 : st.isGhost ? -2.5 : st.isAccent ? 7 : 0) * norm + st.hover * 7 * norm - st.press * 9 * norm + st.pulse * (8 + norm * 32);
+        const pSpring = isBeachFluid ? 0 : (st.physAmp || 0);
+        // Theme-specific 3D deformation from spring physics (#11):
+        // Hello Kitty (6): elastic plush squash-and-stretch bulge; Ice Cream (5): viscous wobble;
+        // Gundam (9) / Automata (4): crisp axial recoil/detent kick; others: lively harmonic bounce!
+        const wSpringMul = beatProf.id === 6 ? (1 + pSpring * 0.16) : beatProf.id === 5 ? (1 + pSpring * 0.10) : (1 + pSpring * 0.05);
+        const hSpringMul = beatProf.id === 6 ? (1 + pSpring * 0.14) : beatProf.id === 5 ? (1 - pSpring * 0.08) : (1 + pSpring * 0.05);
+        const dzSpring = beatProf.id === 6 ? (-pSpring * 14 * norm) : (pSpring * 12 * norm);
+        const pzSpring = (beatProf.id === 4 || beatProf.id === 9) ? (pSpring * 14 * norm) : (pSpring * 7 * norm);
+        const dz = Math.max(1.2, extrudeBaseZ * restMul * (1 - st.press * 0.55) + st.hover * 9 * norm + st.pulse * (10 + norm * 42) + dzSpring);
+        const pz = (st.isRest ? -4 : st.isGhost ? -2.5 : st.isAccent ? 7 : 0) * norm + st.hover * 7 * norm - st.press * 9 * norm + st.pulse * (8 + norm * 32) + pzSpring;
         const flags = (st.isRest ? 1 : 0) + (st.isAccent ? 2 : 0) + (st.isGhost ? 4 : 0) + (st.isEdited ? 8 : 0);
         const em = (st.isAccent ? 0.38 : st.isGhost ? 0.04 : 0.14) + st.hover * 0.24;
 
@@ -3109,15 +3476,15 @@ function renderLoop(now) {
             const o = instCount * 12;
             instData[o]     = bx;
             instData[o + 1] = cy;
-            instData[o + 2] = bw;
-            instData[o + 3] = st.h * 0.92 * ghostScale;
+            instData[o + 2] = bw * wSpringMul;
+            instData[o + 3] = st.h * 0.92 * ghostScale * hSpringMul;
             instData[o + 4] = dz * (0.88 + (s % 2) * 0.26);
             instData[o + 5] = pz;
             instData[o + 6] = st.pulse;
             instData[o + 7] = flags | 2;
-            instData[o + 8] = isBeachFluid ? (st.sloshAng || 0) : prof.rim[0];
-            instData[o + 9] = isBeachFluid ? (st.splashY || 0) : prof.rim[1];
-            instData[o + 10] = isBeachFluid ? (st.churn || 0) : prof.rim[2];
+            instData[o + 8] = isBeachFluid ? (st.sloshAng || 0) : beatProf.rim[0];
+            instData[o + 9] = isBeachFluid ? (st.splashY || 0) : beatProf.rim[1];
+            instData[o + 10] = isBeachFluid ? (st.churn || 0) : beatProf.rim[2];
             instData[o + 11] = em + 0.2;
             instCount++;
           }
@@ -3125,8 +3492,8 @@ function renderLoop(now) {
           const o = instCount * 12;
           instData[o]     = cx;
           instData[o + 1] = cy;
-          instData[o + 2] = st.w * ghostScale * (1 + st.pulse * 0.07 - st.press * 0.04);
-          instData[o + 3] = st.h * ghostScale * (1 + st.pulse * 0.09 - st.press * 0.04);
+          instData[o + 2] = st.w * ghostScale * (1 + st.pulse * 0.07 - st.press * 0.04) * wSpringMul;
+          instData[o + 3] = st.h * ghostScale * (1 + st.pulse * 0.09 - st.press * 0.04) * hSpringMul;
           instData[o + 4] = dz;
           instData[o + 5] = pz;
           instData[o + 6] = st.pulse;
@@ -3162,19 +3529,19 @@ function renderLoop(now) {
         bgl.uniform2f(bl.uDeckRot, deckRotX, deckRotY);
         if (bl.uCornerRad !== null) bgl.uniform1f(bl.uCornerRad, palNow.cornerRad ?? 8);
         if (bl.uUseRounded !== null) bgl.uniform1f(bl.uUseRounded, shape.isRounded ? 1.0 : 0.0);
-        bgl.uniform3fv(bl.uKeyCol, prof.key);
-        bgl.uniform3fv(bl.uFillCol, isRand ? randPal.main : prof.fill);
-        bgl.uniform3fv(bl.uRimCol, isRand ? randPal.accent : prof.rim);
+        bgl.uniform3fv(bl.uKeyCol, dynKeyCol);
+        bgl.uniform3fv(bl.uFillCol, isRandBeat ? randPal.main : beatProf.fill);
+        bgl.uniform3fv(bl.uRimCol, dynRimCol);
         if (bl.uMainCol !== null) bgl.uniform3fv(bl.uMainCol, palNow.main);
         if (bl.uAccentCol !== null) bgl.uniform3fv(bl.uAccentCol, palNow.accent);
         if (bl.uAlt1Col !== null) bgl.uniform3fv(bl.uAlt1Col, palNow.alt1);
         if (bl.uAlt2Col !== null) bgl.uniform3fv(bl.uAlt2Col, palNow.alt2);
         if (bl.uHighlightCol !== null) bgl.uniform3fv(bl.uHighlightCol, palNow.beatHighlight);
         bgl.uniform3f(bl.uLightPos, lightX, lightY, 640);
-        bgl.uniform1f(bl.uStyle, prof.style);
+        bgl.uniform1f(bl.uStyle, beatProf.style);
         bgl.uniform1f(bl.uTime, phaseSec);
-        bgl.uniform1f(bl.uSpecStr, prof.spec);
-        bgl.uniform1f(bl.uRough, prof.rough);
+        bgl.uniform1f(bl.uSpecStr, beatProf.spec * (1 + realHigh * 0.18));
+        bgl.uniform1f(bl.uRough, beatProf.rough);
         bgl.uniform1f(bl.uAudio, realEnergy);
 
         bgl.bindVertexArray(shape.vao);
@@ -3183,7 +3550,7 @@ function renderLoop(now) {
 
       // Per-Bar Playhead Laser Scanner + Theme Flair Bursts — ONLY for inherently light-emitting themes!
       // Physical non-emissive materials (wood, paper, ice cream, plush, water, armor, ink) NEVER emit neon halos or laser beams!
-      const isEmissiveTheme = prof.id === 1 || prof.id === 2 || prof.id === 8 || prof.id === 10;
+      const isEmissiveTheme = beatProf.id === 1 || beatProf.id === 2 || beatProf.id === 8 || beatProf.id === 10;
       let fCount = 0;
       const scanBeatKey = isEmissiveTheme ? activeScanners.get(rec.barKey) : null;
       if (scanBeatKey) {
@@ -3194,7 +3561,7 @@ function renderLoop(now) {
           flairData[o + 1] = h * 0.5 - st.ly;
           flairData[o + 2] = st.h * 0.68;
           flairData[o + 3] = 1.0;
-          flairData[o + 4] = prof.rim[0]; flairData[o + 5] = prof.rim[1]; flairData[o + 6] = prof.rim[2]; flairData[o + 7] = 5.0;
+          flairData[o + 4] = dynRimCol[0]; flairData[o + 5] = dynRimCol[1]; flairData[o + 6] = dynRimCol[2]; flairData[o + 7] = 5.0;
           fCount++;
         }
       }
@@ -3236,6 +3603,39 @@ function renderLoop(now) {
         bgl.drawArraysInstanced(bgl.TRIANGLE_STRIP, 0, 4, fCount);
       }
 
+      // Theme-Native 3D Playhead Traveler (#15): glides smoothly beat-to-beat with parabolic arc!
+      // Uses crisp SRC_ALPHA/ONE_MINUS_SRC_ALPHA on physical themes (zero neon blowout!) and additive on emissive themes.
+      if (trState && trState.active) {
+        const liveTarget = beatByKey.get(trState.beatKey);
+        if (liveTarget && liveTarget.w >= 3) {
+          trState.toLx = liveTarget.lx;
+          trState.toLy = liveTarget.ly;
+        }
+        const te = trState.prog * trState.prog * (3 - 2 * trState.prog);
+        const hopY = Math.sin(te * Math.PI) * (9 + norm * 8);
+        const tx = trState.fromLx + (trState.toLx - trState.fromLx) * te;
+        const ty = trState.fromLy + (trState.toLy - trState.fromLy) * te - hopY - ((liveTarget?.h || 32) * 0.44);
+        const trType = getTravelerType(beatProf.id);
+        const trCol = isEmissiveTheme ? dynRimCol : (beatProf.id === 7 ? [0.18, 0.86, 0.96] : beatProf.id === 0 ? [0.98, 0.86, 0.36] : palNow.accent);
+        flairData[0] = tx - w * 0.5;
+        flairData[1] = h * 0.5 - ty;
+        flairData[2] = Math.max(8, Math.min(14, (liveTarget?.h || 32) * 0.32));
+        flairData[3] = 0.96;
+        flairData[4] = trCol[0];
+        flairData[5] = trCol[1];
+        flairData[6] = trCol[2];
+        flairData[7] = trType;
+
+        bgl.disable(bgl.DEPTH_TEST);
+        bgl.blendFunc(bgl.SRC_ALPHA, isEmissiveTheme ? bgl.ONE : bgl.ONE_MINUS_SRC_ALPHA);
+        bgl.useProgram(flairProg);
+        bgl.uniform2f(fLoc.uRes, w, h);
+        bgl.bindVertexArray(flairVao);
+        bgl.bindBuffer(bgl.ARRAY_BUFFER, flairBuf);
+        bgl.bufferSubData(bgl.ARRAY_BUFFER, 0, flairData.subarray(0, 8));
+        bgl.drawArraysInstanced(bgl.TRIANGLE_STRIP, 0, 4, 1);
+      }
+
       // Zero-copy GPU ImageBitmap handoff straight to compositor (falls back cleanly to 2D blit!)
       if (rec.bmpCtx) {
         rec.bmpCtx.transferFromImageBitmap(offCanvas.transferToImageBitmap());
@@ -3251,7 +3651,7 @@ function renderLoop(now) {
   updateCompositorTilt(norm, now);
 
   if (dirtyFrames > 0) dirtyFrames--;
-  const isAnimatedTheme = isAnimatedWorldTheme || prof.id === 11;
+  const isAnimatedTheme = isAnimatedWorldTheme || beatProf.id === 11 || beatProf.id === 7;
   if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || now < paletteTransitionUntil || (isAnimatedTheme && norm > 0 && !isSoftwareGL)) {
     rafId = requestAnimationFrame(renderLoop);
   }
@@ -3271,7 +3671,16 @@ function bindGlobalListeners() {
   window.addEventListener('resize', () => {
     resizeWorldCanvas();
     markAllBarsLayoutDirty();
+    cardShadowRectsDirty = true;
     if (depthPct > 0) wake(12);
+  }, { passive: true });
+
+  window.addEventListener('scroll', () => {
+    if (depthPct <= 0 || isSuppressed()) return;
+    if ((performance.now() - lastShadowMeasureMs) >= 48) {
+      cardShadowRectsDirty = true;
+      wake(4);
+    }
   }, { passive: true });
 
   document.addEventListener('pointerover', (e) => {
@@ -3324,7 +3733,7 @@ function bindGlobalListeners() {
 
   for (const ev of ['trackselectionchanged', 'barstructurechanged', 'beatsoundedited', 'historyapplied', 'appstatechange', 'editmodechanged']) {
     document.addEventListener(ev, () => {
-      if (depthPct > 0) { structureDirty = true; wake(12); }
+      if (depthPct > 0) { structureDirty = true; cardShadowRectsDirty = true; wake(12); }
     });
   }
   AppState.subscribeMusicalMutations?.(() => {
@@ -3413,11 +3822,36 @@ export function set3DQuality(tier) {
   applyDepthCSS();
   resizeWorldCanvas();
   markAllBarsLayoutDirty();
+  cardShadowRectsDirty = true;
   controlsApi?.sync(depthPct);
   if (depthPct > 0) {
     updateCompositorTilt(depthPct / 100);
     wake(14);
   }
+}
+
+export function set3DMashup(next = {}, { persist = true } = {}) {
+  const merged = {
+    world: next.world !== undefined ? next.world : mashup.world,
+    beat: next.beat !== undefined ? next.beat : mashup.beat,
+  };
+  mashup = persist ? saveMashupPref(merged) : {
+    world: merged.world && THEME_PROFILES[merged.world] ? merged.world : '',
+    beat: merged.beat && THEME_PROFILES[merged.beat] ? merged.beat : '',
+  };
+  worldDirty = true;
+  worldFboKey = '';
+  lastCamKey = '';
+  for (let i = 0; i < barRecords.length; i++) barRecords[i].dirty = true;
+  controlsApi?.sync(depthPct);
+  if (depthPct > 0 && !isSuppressed()) {
+    wake(20);
+  }
+  return { ...mashup };
+}
+
+export function get3DMashup() {
+  return { ...mashup };
 }
 
 export function get3DDepth() {
@@ -3431,6 +3865,7 @@ export function mount3DStageControls(themeMenu) {
 
   tiltLocked = loadTiltLockPref();
   qualityTier = loadQualityPref();
+  mashup = loadMashupPref();
 
   const section = document.createElement('div');
   section.className = 'theme-3d-controls';
@@ -3506,7 +3941,67 @@ export function mount3DStageControls(themeMenu) {
     set3DDepth(Number(slider.value));
   });
 
-  section.append(head, slider, presetRow);
+  // Custom 3D Theme Mashup Studio (#18): lives INSIDE .theme-3d-controls so .theme-3d-controls stays #theme-menu's last child!
+  const mashupDetails = document.createElement('details');
+  mashupDetails.className = 'theme-3d-mashup';
+  mashupDetails.id = 'theme-3d-mashup-panel';
+
+  const mashupSummary = document.createElement('summary');
+  mashupSummary.textContent = '🎛️ 3D Theme Mashup Studio';
+
+  const mashupBody = document.createElement('div');
+  mashupBody.className = 'theme-3d-mashup-body';
+
+  const buildSelectRow = (id, labelText, key) => {
+    const row = document.createElement('div');
+    row.className = 'theme-3d-mashup-row';
+    const lbl = document.createElement('label');
+    lbl.htmlFor = id;
+    lbl.textContent = labelText;
+    const sel = document.createElement('select');
+    sel.id = id;
+    for (const opt of MASHUP_THEME_OPTIONS) {
+      const o = document.createElement('option');
+      o.value = opt.id;
+      o.textContent = opt.label;
+      sel.appendChild(o);
+    }
+    sel.value = mashup[key] || '';
+    sel.addEventListener('change', () => {
+      set3DMashup({ [key]: sel.value });
+    });
+    row.append(lbl, sel);
+    return { row, sel };
+  };
+
+  const worldSel = buildSelectRow('theme-3d-mashup-world', '3D World', 'world');
+  const beatSel = buildSelectRow('theme-3d-mashup-beat', '3D Beats', 'beat');
+
+  const mashupPresetsEl = document.createElement('div');
+  mashupPresetsEl.className = 'theme-3d-mashup-presets';
+  for (const mp of MASHUP_PRESETS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = mp.label;
+    b.dataset.mashupWorld = mp.world;
+    b.dataset.mashupBeat = mp.beat;
+    b.addEventListener('click', () => {
+      if (depthPct <= 0) set3DDepth(85);
+      set3DMashup({ world: mp.world, beat: mp.beat });
+    });
+    mashupPresetsEl.appendChild(b);
+  }
+  const resetMashupBtn = document.createElement('button');
+  resetMashupBtn.type = 'button';
+  resetMashupBtn.id = 'theme-3d-mashup-reset';
+  resetMashupBtn.textContent = '↺ Match Theme';
+  resetMashupBtn.addEventListener('click', () => set3DMashup({ world: '', beat: '' }));
+  mashupPresetsEl.appendChild(resetMashupBtn);
+
+  mashupBody.append(worldSel.row, beatSel.row, mashupPresetsEl);
+  mashupDetails.append(mashupSummary, mashupBody);
+
+  section.append(head, slider, presetRow, mashupDetails);
   themeMenu.appendChild(section);
 
   const sync = (val = depthPct) => {
@@ -3521,6 +4016,9 @@ export function mount3DStageControls(themeMenu) {
     qualBtn.dataset.quality = qualityTier;
     qualBtn.textContent = QUALITY_LABELS[qualityTier];
     qualBtn.hidden = pct === 0;
+    mashupDetails.hidden = pct === 0;
+    if (worldSel.sel.value !== (mashup.world || '')) worldSel.sel.value = mashup.world || '';
+    if (beatSel.sel.value !== (mashup.beat || '')) beatSel.sel.value = mashup.beat || '';
     for (const btn of presetBtns) {
       const pVal = Number(btn.dataset.depthPreset);
       const isMatch = pVal === 0
@@ -3548,6 +4046,8 @@ if (typeof window !== 'undefined') {
     set3DDepth,
     set3DTiltLocked,
     set3DQuality,
+    set3DMashup,
+    get3DMashup,
     get3DDepth,
     sync3DBeatBlocks,
     getStats: () => ({
@@ -3556,7 +4056,13 @@ if (typeof window !== 'undefined') {
       bars: barRecords.length,
       beats: beatByKey.size,
       barCanvases: document.querySelectorAll('#all-tracks-wrapper .bar-visual > .d3-bar-gl-canvas').length,
-      flair: getProfile(activeTheme).flair,
+      flair: getBeatProfile().flair,
+      worldThemeId: getWorldProfile().id,
+      beatThemeId: getBeatProfile().id,
+      mashup: { ...mashup },
+      gpuCardShadows: Boolean(shadowProg && shadowCount > 0),
+      cardShadowCount: shadowCount,
+      travelerCount: barTravelers.size,
       zeroLagChildCanvas: true,
       specializedShaders: true,
       zeroCopyBitmap: useZeroCopyBitmap,

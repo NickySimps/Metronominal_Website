@@ -58,6 +58,7 @@ export function getViewportGL() {
   let dirty = false;
 
   let worldRenderer = null;
+  let cardShadowRenderer = null;
   let fxRenderer = null;
   let worldActive = false;
   let fxActive = false;
@@ -146,6 +147,15 @@ export function getViewportGL() {
 
     if (drawWorld) {
       worldRenderer(gl, canvas.width, canvas.height);
+      if (cardShadowRenderer) {
+        if (isWebGL2) gl.bindVertexArray(null);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        cardShadowRenderer(gl, canvas.width, canvas.height, cssW, cssH);
+      }
       // Restore default framebuffer & unbind WebGL2 VAO so GLSL 1.00 cursor FX never inherit stale state!
       if (isWebGL2) gl.bindVertexArray(null);
       gl.disable(gl.SCISSOR_TEST);
@@ -188,6 +198,7 @@ export function getViewportGL() {
     isLost() { return contextLost || gl.isContextLost(); },
     resize,
     registerWorldRenderer(fn) { worldRenderer = fn; },
+    registerCardShadowRenderer(fn) { cardShadowRenderer = fn; },
     registerFxRenderer(fn) { fxRenderer = fn; },
     setWorldActive(active) {
       const next = Boolean(active);

@@ -708,7 +708,7 @@ function triggerDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-async function exportGrooveWav() {
+export async function exportGrooveWav() {
   const tracks = AppState.getTracks();
   if (!tracks.length || typeof OfflineAudioContext === 'undefined') {
     UIController.showTemporaryMessage?.('Offline audio export unavailable', 'error');
@@ -863,7 +863,7 @@ function buildGrooveMidiBlob() {
   return new Blob([header, ...chunks], { type: 'audio/midi' });
 }
 
-function exportGrooveMidi() {
+export function exportGrooveMidi() {
   const blob = buildGrooveMidiBlob();
   if (!blob) return;
   const bpm = AppState.getTempo();

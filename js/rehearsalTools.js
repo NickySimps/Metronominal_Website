@@ -2,6 +2,7 @@ import { initializeRehearsalRoomControls } from './rehearsalRoomController.js';
 import { initializeHistoryControls } from './editHistory.js';
 import { initializeRehearsalLibrary } from './rehearsalLibrary.js';
 import { initializeAdaptiveVisualization } from './adaptiveVisualization.js';
+import { initializeProStudioSuite } from './proStudioSuite.js';
 import { emitInteractionMotion } from './interactionMotion.js';
 
 const initialized = new WeakSet();
@@ -12,12 +13,16 @@ export async function initializeRehearsalTools(root) {
   const document = root.ownerDocument;
   const status = document.getElementById('rehearsal-tools-status');
   const failed = [];
-  for (const [id, label, initialize] of [
+  const features = [
     ['room', 'Room readiness and control', initializeRehearsalRoomControls],
     ['history', 'Undo and redo', initializeHistoryControls],
     ['library', 'Cues and setlists', initializeRehearsalLibrary],
     ['visual', 'Adaptive visualization', initializeAdaptiveVisualization],
-  ]) {
+  ];
+  if (typeof initializeProStudioSuite === 'function') {
+    features.push(['pro-studio', 'Pro studio performance suite', initializeProStudioSuite]);
+  }
+  for (const [id, label, initialize] of features) {
     const section = document.createElement('div');
     section.id = `rehearsal-${id}-root`;
     section.className = 'rehearsal-feature';
