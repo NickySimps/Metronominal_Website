@@ -23,6 +23,7 @@ import AppState from './appState.js';
 import visualBus from './visualBus.js';
 import { getVisualBeatSlots } from './beatTiming.js';
 import { hasBeatSoundOverride } from './barDisplayController.js';
+import { getViewportGL } from './viewportGL.js';
 
 const STORAGE_KEY = 'metronominal3DDepth';
 const LOCK_STORAGE_KEY = 'metronominal3DLockTilt';
@@ -1821,7 +1822,9 @@ let listenersBound = false;
 let contextListenersBound = false;
 let controlsApi = null;
 
-// Layer 1: Full-screen 3D World Backdrop (Dedicated WebGL2 Worker + GPU FBO Cache + fallback!)
+// Layer 1: Unified Single-Context WebGL2 Viewport (shared with interactionFx.js!) + Static GPU FBO World Cache
+let viewportGL = null;
+let unifiedWorld = false;
 let worldCanvas = null;
 let worldWorker = null;
 let worldWorkerReady = false;
@@ -1831,6 +1834,13 @@ let worldHeightPx = 360;
 let wgl = null;
 let worldVao = null;
 let worldNoiseTex = null;
+let worldFbo = null;
+let worldFboTex = null;
+let worldFboW = 0;
+let worldFboH = 0;
+let worldFboKey = '';
+let lastWorldBakeMs = 0;
+let latestWorldFrame = null;
 const worldProgCache = new Map(); // tid -> { prog, loc }
 let lastWorldKey = '';
 let worldDirty = true;
@@ -2103,10 +2113,129 @@ function getWorldDpr() {
   return Math.max(0.55, +(base * dynScale).toFixed(2));
 }
 
+function releaseWorldFbo() {
+  if (wgl) {
+    if (worldFbo) wgl.deleteFramebuffer(worldFbo);
+    if (worldFboTex) wgl.deleteTexture(worldFboTex);
+  }
+  worldFbo = null;
+  worldFboTex = null;
+  worldFboW = 0;
+  worldFboH = 0;
+  worldFboKey = '';
+}
+
+function ensureWorldFbo(gl, w, h) {
+  const tw = Math.max(2, w);
+  const th = Math.max(2, h);
+  if (worldFbo && worldFboTex && worldFboW === tw && worldFboH === th) return true;
+  releaseWorldFbo();
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (!ok) {
+    gl.deleteFramebuffer(fb);
+    gl.deleteTexture(tex);
+    return false;
+  }
+  worldFbo = fb;
+  worldFboTex = tex;
+  worldFboW = tw;
+  worldFboH = th;
+  worldFboKey = '';
+  return true;
+}
+
+function drawWorldShader(gl, f, renderW, renderH) {
+  const wp = getWorldProgram(f.themeId);
+  if (!wp) return;
+  const wl = wp.loc;
+  gl.disable(gl.BLEND);
+  gl.useProgram(wp.prog);
+  gl.bindVertexArray(worldVao);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, worldNoiseTex);
+  if (wl.uNoiseTex !== null) gl.uniform1i(wl.uNoiseTex, 0);
+  gl.uniform2f(wl.uRes, renderW, renderH);
+  gl.uniform1f(wl.uTime, f.time);
+  gl.uniform1f(wl.uDepth, f.depth);
+  gl.uniform1f(wl.uAudio, f.audio);
+  gl.uniform1f(wl.uLow, f.low);
+  gl.uniform2f(wl.uLight, f.lightX, f.lightY);
+  gl.uniform3fv(wl.uSkyTop, f.skyTop);
+  gl.uniform3fv(wl.uSkyBot, f.skyBot);
+  gl.uniform3fv(wl.uFloorCol, f.floorCol);
+  gl.uniform3fv(wl.uGridCol, f.gridCol);
+  gl.uniform3fv(wl.uRimCol, f.rimCol);
+  gl.uniform3fv(wl.uFillCol, f.fillCol);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+function renderWorldIntoViewport(gl, pw, ph) {
+  const f = latestWorldFrame;
+  if (!f || !worldVao || !worldNoiseTex) return;
+  const baseScale = isSoftwareGL ? 0.42 : (qualityTier === 'eco' ? 0.62 : qualityTier === 'ultra' ? 1.0 : 0.80);
+  const scale = Math.min(1.0, Math.max(0.38, dynScale * baseScale));
+  const useFbo = ensureWorldFbo(gl, Math.round(pw * scale), Math.round(ph * scale));
+  if (useFbo) {
+    const nowMs = performance.now();
+    const animInterval = isSoftwareGL ? 140 : (qualityTier === 'eco' ? 56 : 38);
+    const cacheKey = `${f.themeId}:${f.depth.toFixed(3)}:${f.lightX.toFixed(3)}:${f.lightY.toFixed(3)}:${f.audio.toFixed(3)}:${f.low.toFixed(3)}:${worldFboW}x${worldFboH}`;
+    const needBake = f.forceBake || cacheKey !== worldFboKey || (f.animated && (nowMs - lastWorldBakeMs) >= animInterval);
+    if (needBake) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, worldFbo);
+      gl.viewport(0, 0, worldFboW, worldFboH);
+      drawWorldShader(gl, f, worldFboW, worldFboH);
+      worldFboKey = cacheKey;
+      lastWorldBakeMs = nowMs;
+      f.forceBake = false;
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, worldFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, worldFboW, worldFboH, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+  } else {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, pw, ph);
+    drawWorldShader(gl, f, pw, ph);
+  }
+}
+
 function bindContextRecovery() {
   if (contextListenersBound) return;
   contextListenersBound = true;
-  if (worldCanvas && !worldWorker) {
+  if (unifiedWorld && viewportGL) {
+    viewportGL.onContextLost(() => {
+      stopLoop();
+      worldVao = null; worldNoiseTex = null; worldProgCache.clear(); releaseWorldFbo(); worldDirty = true;
+    });
+    viewportGL.onContextRestored((restoredGl) => {
+      webglFailed = false;
+      wgl = restoredGl;
+      if (wgl) {
+        worldVao = wgl.createVertexArray();
+        worldNoiseTex = createNoiseTexture(wgl);
+        worldProgCache.clear();
+        worldFboKey = '';
+      }
+      if (depthPct > 0 && !isSuppressed() && initWebGL2()) {
+        structureDirty = true;
+        worldDirty = true;
+        applyDepthCSS();
+        wake(20);
+      }
+    });
+  } else if (worldCanvas && !worldWorker) {
     worldCanvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       stopLoop();
@@ -2163,71 +2292,40 @@ function initMainThreadWorldFallback() {
 }
 
 function initWebGL2() {
-  if ((worldWorker || wgl) && bgl) return true;
+  if ((unifiedWorld || worldWorker || wgl) && bgl) return true;
   if (webglFailed) return false;
   try {
     // Remove any legacy fixed beat overlay canvas
     document.getElementById('theme-3d-beat-canvas')?.remove();
 
-    // 1. World Backdrop Canvas (z-index: 1) — prefer Dedicated Off-Main-Thread WebGL2 Worker + GPU FBO Cache!
-    worldCanvas = document.getElementById('theme-3d-stage-canvas');
-    if (!worldCanvas) {
-      worldCanvas = document.createElement('canvas');
-      worldCanvas.id = 'theme-3d-stage-canvas';
-      worldCanvas.setAttribute('aria-hidden', 'true');
-      const osc = document.getElementById('background-oscilloscope');
-      if (osc && osc.parentNode) osc.before(worldCanvas);
-      else document.body.prepend(worldCanvas);
-    }
-
-    if (!worldWorker && !wgl && !worldWorkerFailed && typeof Worker === 'function' && typeof worldCanvas.transferControlToOffscreen === 'function') {
-      try {
-        const offWorld = worldCanvas.transferControlToOffscreen();
-        const workerUrl = new URL('./theme3DWorker.js', import.meta.url);
-        worldWorker = new Worker(workerUrl);
-        const w = Math.max(2, Math.round(window.innerWidth * getWorldDpr()));
-        const h = Math.max(2, Math.round(window.innerHeight * getWorldDpr()));
-        worldWidthPx = w;
-        worldHeightPx = h;
-        worldWorker.onmessage = (ev) => {
-          const d = ev.data;
-          if (!d) return;
-          if (d.type === 'ready') {
-            worldWorkerReady = true;
-            if (d.isSoftwareGL) isSoftwareGL = true;
-            worldDirty = true;
-            if (depthPct > 0 && !isSuppressed()) wake(6);
-          } else if (d.type === 'error') {
-            worldWorker?.terminate();
-            worldWorker = null;
-            worldWorkerReady = false;
-            worldWorkerFailed = true;
-            if (initMainThreadWorldFallback() && depthPct > 0 && !isSuppressed()) wake(8);
-          }
-        };
-        worldWorker.onerror = () => {
-          worldWorker?.terminate();
-          worldWorker = null;
-          worldWorkerReady = false;
-          worldWorkerFailed = true;
-          if (initMainThreadWorldFallback() && depthPct > 0 && !isSuppressed()) wake(8);
-        };
-        worldWorker.postMessage({
-          type: 'init',
-          canvas: offWorld,
-          worldVs: WORLD_VS,
-          worldFs: WORLD_FS,
-          width: w,
-          height: h,
-          initialThemeId: getProfile(activeTheme).id,
-        }, [offWorld]);
-      } catch {
-        worldWorker = null;
-        worldWorkerFailed = true;
+    // 1. Unified Single-Context WebGL2 Viewport (#abgStarfieldGL, shared with interactionFx.js!)
+    //    Drops total active WebGL contexts from 3 -> 2 in 3D mode (eliminates duplicate fullscreen swapchain & worker context!)
+    if (!unifiedWorld && !worldWorker && !wgl) {
+      const vp = getViewportGL();
+      if (vp && vp.isWebGL2) {
+        viewportGL = vp;
+        unifiedWorld = true;
+        worldCanvas = vp.canvas;
+        wgl = vp.gl;
+        if (vp.isSoftwareGL) isSoftwareGL = true;
+        worldVao = wgl.createVertexArray();
+        worldNoiseTex = createNoiseTexture(wgl);
+        getWorldProgram(getProfile(activeTheme).id);
+        vp.registerWorldRenderer(renderWorldIntoViewport);
+        document.getElementById('theme-3d-stage-canvas')?.remove();
       }
     }
 
-    if (!worldWorker && !wgl) {
+    if (!unifiedWorld && !worldWorker && !wgl) {
+      worldCanvas = document.getElementById('theme-3d-stage-canvas');
+      if (!worldCanvas) {
+        worldCanvas = document.createElement('canvas');
+        worldCanvas.id = 'theme-3d-stage-canvas';
+        worldCanvas.setAttribute('aria-hidden', 'true');
+        const osc = document.getElementById('background-oscilloscope');
+        if (osc && osc.parentNode) osc.before(worldCanvas);
+        else document.body.prepend(worldCanvas);
+      }
       if (!initMainThreadWorldFallback()) throw new Error('WebGL2 unavailable');
     }
 
@@ -2323,6 +2421,16 @@ function initWebGL2() {
 }
 
 function resizeWorldCanvas() {
+  if (unifiedWorld && viewportGL) {
+    const cssW = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+    const cssH = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, depthPct > 0 ? 1.0 : 1.5);
+    viewportGL.resize(cssW, cssH, dpr);
+    worldWidthPx = viewportGL.width;
+    worldHeightPx = viewportGL.height;
+    worldDirty = true;
+    return;
+  }
   if (!worldCanvas) return;
   const w = Math.max(2, Math.round(window.innerWidth * getWorldDpr()));
   const h = Math.max(2, Math.round(window.innerHeight * getWorldDpr()));
@@ -2571,7 +2679,14 @@ function applyDepthCSS() {
   }
 
   const show = norm > 0 && !webglFailed;
-  if (worldCanvas) {
+  if (unifiedWorld && viewportGL) {
+    viewportGL.setWorldActive(show);
+    if (!show) {
+      releaseWorldFbo();
+      latestWorldFrame = null;
+      viewportGL.compositeNow();
+    }
+  } else if (worldCanvas) {
     worldCanvas.style.display = show ? 'block' : 'none';
     worldCanvas.style.opacity = show ? String(Math.min(1, 0.35 + norm * 0.65)) : '0';
   }
@@ -2743,17 +2858,16 @@ function renderLoop(now) {
   const isRand = activeTheme === 'random';
   const randPal = isRand ? (cachedRandPal || (cachedRandPal = readThemePaletteRgb())) : null;
 
-  // === DRAW CALL #1: Off-Main-Thread Worker + GPU FBO World Cache (or Main-Thread Fallback) ===
+  // === DRAW CALL #1: Unified Single-Context WebGL2 World + Static GPU FBO Cache ===
   const isAnimatedWorldTheme = prof.id === 0 || prof.id === 1 || prof.id === 2 || prof.id === 6 || prof.id === 7 || prof.id === 8 || prof.id === 10 || prof.id === 12 || prof.id === 16;
   const worldKey = `${prof.id}:${norm.toFixed(3)}:${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${realEnergy.toFixed(3)}:${realLow.toFixed(3)}:${worldWidthPx}x${worldHeightPx}`;
   const shouldDrawWorld = worldDirty || worldKey !== lastWorldKey || (isAnimatedWorldTheme && !isSoftwareGL);
   if (shouldDrawWorld) {
-    if (worldWorker && worldWorkerReady) {
+    if (unifiedWorld && viewportGL && !viewportGL.isLost()) {
       const forceBake = worldDirty;
       lastWorldKey = worldKey;
       worldDirty = false;
-      worldWorker.postMessage({
-        type: 'frame',
+      latestWorldFrame = {
         themeId: prof.id,
         time: phaseSec,
         depth: norm,
@@ -2768,9 +2882,10 @@ function renderLoop(now) {
         rimCol: isRand ? randPal.accent : prof.rim,
         fillCol: isRand ? randPal.main : prof.fill,
         animated: isAnimatedWorldTheme && !isSoftwareGL,
-        quality: qualityTier,
         forceBake,
-      });
+      };
+      viewportGL.setWorldActive(true);
+      viewportGL.compositeNow();
     } else if (wgl) {
       const wp = getWorldProgram(prof.id);
       if (wp) {
@@ -3445,8 +3560,10 @@ if (typeof window !== 'undefined') {
       zeroLagChildCanvas: true,
       specializedShaders: true,
       zeroCopyBitmap: useZeroCopyBitmap,
+      unifiedViewportGL: unifiedWorld,
+      activeWebGLContexts: (unifiedWorld ? 1 : (worldWorker || wgl ? 1 : 0)) + (bgl ? 1 : 0),
       worldWorkerActive: Boolean(worldWorker && worldWorkerReady),
-      fboWorldCache: Boolean(worldWorker && worldWorkerReady),
+      fboWorldCache: Boolean(worldFbo || (worldWorker && worldWorkerReady)),
       gpuNoiseTex: true,
       dynScale,
       emaFrameMs: Number(emaFrameMs.toFixed(1)),

@@ -6115,11 +6115,14 @@ body.synthwave-theme #rehearsal-tools-panel[open]::before {
   transition: opacity 240ms ease;
 }
 
-/* Only push opaque full-backdrop shaders (Hello Kitty quilt & Spider glass) behind the 3D World
- * so their 3D worlds replace the flat backdrop while their #abgAmbientCanvas sparkles/webs stay on top at z:3! */
-body.theme-3d-active:is(.hk-gl-quilt, .spider-gl-glass) #abgStarfieldGL {
-  z-index: 0;
-  opacity: calc(1 - var(--theme-3d-depth, 0) * 0.85) !important;
+/* Unified WebGL2 Viewport (#abgStarfieldGL at z:2) composites BOTH 3D World Backdrop & GPU Cursor FX
+ * inside ONE shared WebGL2 context! Keep it visible at full opacity in 3D mode even if Cursor FX is Subtle/Off,
+ * and use GPU hardware multiply blending instead of CSS mix-blend-mode so the 3D world never darkens! */
+body.theme-3d-active #abgStarfieldGL {
+  z-index: 2;
+  display: block !important;
+  opacity: 1 !important;
+  mix-blend-mode: normal !important;
 }
 
 body.theme-3d-active #surface-texture {

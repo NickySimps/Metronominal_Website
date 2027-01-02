@@ -26,6 +26,7 @@
  */
 
 import visualBus from './visualBus.js';
+import { getViewportGL } from './viewportGL.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const _fxMqReduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -327,32 +328,10 @@ const GPU_FBO_MODES = { pastel: 1, iceCream: 2, manga: 3 };
 const GPU_QUAD_MODES = { synthwave: 1, beach: 2, original: 3, arizonaTea: 5, tuxedo: 6, default: 7, helloKitty: 11, spiderMan: 12 };
 
 function createStarfieldGL(onRestored = null) {
-  let glCanvas = document.getElementById('abgStarfieldGL');
-  if (!glCanvas) {
-    glCanvas = document.createElement('canvas');
-    glCanvas.id = 'abgStarfieldGL';
-    glCanvas.setAttribute('aria-hidden', 'true');
-    document.body.prepend(glCanvas);
-  }
-  const gl = glCanvas.getContext('webgl', {
-    alpha: true,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    premultipliedAlpha: true,
-    preserveDrawingBuffer: false,
-    powerPreference: 'default',
-  });
-  if (!gl) {
-    glCanvas.remove();
-    return null;
-  }
-  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-  const renderer = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
-  if (/SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(renderer)) {
-    glCanvas.remove();
-    return null;
-  }
+  const vp = getViewportGL();
+  if (!vp || vp.isSoftwareGL) return null;
+  const glCanvas = vp.canvas;
+  const gl = vp.gl;
 
   function compile(type, src) {
     const sh = gl.createShader(type);
@@ -1380,7 +1359,7 @@ function createStarfieldGL(onRestored = null) {
     gl.enableVertexAttribArray(qPos);
     gl.vertexAttribPointer(qPos, 2, gl.FLOAT, false, 0, 0);
     gl.uniform1f(qTime, timeSec);
-    gl.uniform2f(qRes, curW, curH);
+    gl.uniform2f(qRes, vp.cssW, vp.cssH);
     gl.uniform2f(qMouse, mx, my);
     gl.uniform1f(qFade, fade);
     gl.uniform1i(qMode, mode);
@@ -1392,68 +1371,141 @@ function createStarfieldGL(onRestored = null) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  let contextLost = false;
-  const onCtxLost = (e) => {
-    e.preventDefault();
-    contextLost = true;
+  let lastFxPass = { kind: 'none' };
+
+  function drawFxPass(ctxGl, pw, ph, { worldActive } = { worldActive: false }) {
+    if (lastFxPass.kind === 'none') return;
+    const fxScale = (worldActive && fxMode() === 'subtle') ? 0.56 : 1.0;
+
+    if (lastFxPass.kind === 'fbo') {
+      const { simMode, outFade } = lastFxPass;
+      const cur = fbos[fboIdx];
+      if (!cur) return;
+      ctxGl.enable(ctxGl.BLEND);
+      // True GPU hardware multiply glazing for Pastel watercolor & Manga ink directly onto the 3D world!
+      if (worldActive && (simMode === 1 || simMode === 3)) {
+        ctxGl.blendFunc(ctxGl.DST_COLOR, ctxGl.ONE_MINUS_SRC_ALPHA);
+      } else {
+        ctxGl.blendFunc(ctxGl.ONE, ctxGl.ONE_MINUS_SRC_ALPHA);
+      }
+      ctxGl.useProgram(blitProg);
+      ctxGl.bindBuffer(ctxGl.ARRAY_BUFFER, quadBuf);
+      ctxGl.enableVertexAttribArray(blitPos);
+      ctxGl.vertexAttribPointer(blitPos, 2, ctxGl.FLOAT, false, 0, 0);
+      ctxGl.activeTexture(ctxGl.TEXTURE0);
+      ctxGl.bindTexture(ctxGl.TEXTURE_2D, cur.tex);
+      ctxGl.uniform1i(blitTex, 0);
+      ctxGl.uniform2f(blitTexel, 1 / fboW, 1 / fboH);
+      if (blitRes) ctxGl.uniform2f(blitRes, curW, curH);
+      ctxGl.uniform1i(blitModeLoc, simMode);
+      if (blitOutFade) ctxGl.uniform1f(blitOutFade, outFade * fxScale);
+      ctxGl.drawArrays(ctxGl.TRIANGLE_STRIP, 0, 4);
+      return;
+    }
+
+    if (lastFxPass.kind === 'dark') {
+      const { timeSec, mx, my, introAlpha, cursorFade, scrollNorm } = lastFxPass;
+      ctxGl.blendFunc(ctxGl.ONE, ctxGl.ONE_MINUS_SRC_ALPHA);
+      drawQuad(0, timeSec, mx, my, introAlpha * fxScale, [scrollNorm, 0, 0, 0]);
+
+      ctxGl.blendFunc(ctxGl.SRC_ALPHA, ctxGl.ONE);
+      ctxGl.useProgram(starProg);
+      ctxGl.bindBuffer(ctxGl.ARRAY_BUFFER, starBuf);
+      const stride = 8 * 4;
+      for (const [loc, size, off] of sAttrs) {
+        if (loc >= 0) {
+          ctxGl.enableVertexAttribArray(loc);
+          ctxGl.vertexAttribPointer(loc, size, ctxGl.FLOAT, false, stride, off * 4);
+        }
+      }
+      ctxGl.uniform1f(sTime, timeSec);
+      ctxGl.uniform2f(sRes, vp.cssW, vp.cssH);
+      ctxGl.uniform2f(sMouse, mx, my);
+      if (sCursorFade) ctxGl.uniform1f(sCursorFade, cursorFade * introAlpha * fxScale);
+      if (sScroll) ctxGl.uniform1f(sScroll, scrollNorm);
+      ctxGl.uniform1fv(sGlow, glowArr);
+      ctxGl.uniform1f(sDpr, vp.dpr * (0.45 + 0.55 * introAlpha));
+      ctxGl.drawArrays(ctxGl.POINTS, 0, starCount);
+      return;
+    }
+
+    if (lastFxPass.kind === 'quad') {
+      const { mode, timeSec, mx, my, fade, tideVec, angle, scissored, minX, minY, maxX, maxY } = lastFxPass;
+      ctxGl.blendFunc(ctxGl.ONE, ctxGl.ONE_MINUS_SRC_ALPHA);
+      if (scissored) {
+        const sx = Math.max(0, Math.floor(minX * vp.dpr));
+        const sy = Math.max(0, Math.floor((vp.cssH - maxY) * vp.dpr));
+        const sx2 = Math.min(pw, Math.ceil(maxX * vp.dpr));
+        const sy2 = Math.min(ph, Math.ceil((vp.cssH - minY) * vp.dpr));
+        const sw = sx2 - sx;
+        const sh = sy2 - sy;
+        if (sw <= 0 || sh <= 0) return;
+        ctxGl.enable(ctxGl.SCISSOR_TEST);
+        ctxGl.scissor(sx, sy, sw, sh);
+        drawQuad(mode, timeSec, mx, my, fade * fxScale, tideVec, angle);
+        ctxGl.disable(ctxGl.SCISSOR_TEST);
+      } else {
+        drawQuad(mode, timeSec, mx, my, fade * fxScale, tideVec, angle);
+      }
+    }
+  }
+
+  vp.registerFxRenderer(drawFxPass);
+  const unsubLost = vp.onContextLost(() => {
     glDirty = false;
-  };
-  const onCtxRestored = () => {
-    contextLost = false;
-    glDirty = true;
-    glCanvas.removeEventListener('webglcontextlost', onCtxLost, false);
-    glCanvas.removeEventListener('webglcontextrestored', onCtxRestored, false);
+    lastFxPass = { kind: 'none' };
+  });
+  const unsubRestored = vp.onContextRestored(() => {
+    unsubLost();
+    unsubRestored();
     if (typeof onRestored === 'function') onRestored();
-  };
-  glCanvas.addEventListener('webglcontextlost', onCtxLost, false);
-  glCanvas.addEventListener('webglcontextrestored', onCtxRestored, false);
+  });
 
   return {
-    isLost() { return contextLost || gl.isContextLost(); },
+    isLost() { return vp.isLost(); },
     resize(w, h, dpr) {
-      if (contextLost || gl.isContextLost()) return;
-      const nw = Math.max(1, Math.round(w * dpr));
-      const nh = Math.max(1, Math.round(h * dpr));
-      if (curW === w && curH === h && curDpr === dpr && glCanvas.width === nw && glCanvas.height === nh) return;
-      curW = w; curH = h; curDpr = dpr;
-      glCanvas.width = nw;
-      glCanvas.height = nh;
-      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
-      if (fbosReady) ensureFbos();
-      glDirty = true;
+      if (vp.isLost()) return;
+      curW = Math.max(1, Math.round(w));
+      curH = Math.max(1, Math.round(h));
+      curDpr = Math.max(0.5, Number(dpr) || 1);
+      const changed = vp.resize(curW, curH, curDpr);
+      if (changed && fbosReady) ensureFbos();
+      if (changed) glDirty = true;
     },
     clear() {
-      if (!glDirty || contextLost || gl.isContextLost()) return;
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      lastFxPass = { kind: 'none' };
+      vp.setFxActive(false);
+      if (!glDirty && !vp.isWorldActive()) return;
       glDirty = false;
+      vp.compositeNow();
     },
     releaseFbos,
     clearFbo() {
-      gl.disable(gl.SCISSOR_TEST);
-      for (let i = 0; i < 2; i++) {
-        if (!fbos[i]) continue;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[i].fb);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+      if (!vp.isLost()) {
+        if (vp.isWebGL2) gl.bindVertexArray(null);
+        gl.disable(gl.SCISSOR_TEST);
+        for (let i = 0; i < 2; i++) {
+          if (!fbos[i]) continue;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[i].fb);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (glDirty) {
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        glDirty = false;
-      }
+      lastFxPass = { kind: 'none' };
+      vp.setFxActive(false);
+      glDirty = false;
+      vp.compositeNow();
     },
     stepAndRenderFbo(simMode, timeSec, brushVec, brushCol, outFade = 1.0) {
-      if (contextLost || gl.isContextLost()) return;
+      if (vp.isLost()) return;
       ensureFbos();
       if (!fbos[0] || !fbos[1]) return;
+      if (vp.isWebGL2) gl.bindVertexArray(null);
       gl.disable(gl.SCISSOR_TEST);
       const src = fbos[fboIdx];
       const dst = fbos[1 - fboIdx];
-      // 1. Diffusion / Drip simulation step into dst FBO (no blending!)
+      // 1. Diffusion / Drip simulation step into dst FBO (offscreen, no blending!)
       gl.disable(gl.BLEND);
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
       gl.viewport(0, 0, fboW, fboH);
@@ -1472,61 +1524,24 @@ function createStarfieldGL(onRestored = null) {
       gl.uniform4f(simBrushCol, brushCol[0], brushCol[1], brushCol[2], brushCol[3]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       fboIdx = 1 - fboIdx;
-
-      // 2. Display dst FBO cleanly onto screen (with gentle outro feather on final frames)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.useProgram(blitProg);
-      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-      gl.enableVertexAttribArray(blitPos);
-      gl.vertexAttribPointer(blitPos, 2, gl.FLOAT, false, 0, 0);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, dst.tex);
-      gl.uniform1i(blitTex, 0);
-      gl.uniform2f(blitTexel, 1 / fboW, 1 / fboH);
-      if (blitRes) gl.uniform2f(blitRes, curW, curH);
-      gl.uniform1i(blitModeLoc, simMode);
-      if (blitOutFade) gl.uniform1f(blitOutFade, outFade);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // 2. Composite [3D World -> FBO Cursor FX] atomically onto the shared WebGL2 viewport!
+      lastFxPass = { kind: 'fbo', simMode, outFade };
+      vp.setFxActive(true);
+      vp.compositeNow();
       glDirty = true;
     },
     renderDark(timeSec, mx, my, glows, introAlpha = 1.0, cursorFade = 1.0, scrollNorm = 0.0) {
-      if (contextLost || gl.isContextLost()) return;
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      drawQuad(0, timeSec, mx, my, introAlpha, [scrollNorm, 0, 0, 0]);
-
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-      gl.useProgram(starProg);
-      gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
-      const stride = 8 * 4;
-      for (const [loc, size, off] of sAttrs) {
-        if (loc >= 0) {
-          gl.enableVertexAttribArray(loc);
-          gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off * 4);
-        }
-      }
+      if (vp.isLost()) return;
       for (let i = 0; i < 24; i++) glowArr[i] = (glows[i] || 0) * introAlpha;
-      gl.uniform1f(sTime, timeSec);
-      gl.uniform2f(sRes, curW, curH);
-      gl.uniform2f(sMouse, mx, my);
-      if (sCursorFade) gl.uniform1f(sCursorFade, cursorFade * introAlpha);
-      if (sScroll) gl.uniform1f(sScroll, scrollNorm);
-      gl.uniform1fv(sGlow, glowArr);
-      gl.uniform1f(sDpr, curDpr * (0.45 + 0.55 * introAlpha));
-      gl.drawArrays(gl.POINTS, 0, starCount);
+      lastFxPass = { kind: 'dark', timeSec, mx, my, introAlpha, cursorFade, scrollNorm };
+      vp.setFxActive(true);
+      vp.compositeNow();
       glDirty = true;
     },
     renderThemeQuad(skin, timeSec, mx, my, fade, tideVec = null, angle = 0.78) {
-      if (contextLost || gl.isContextLost()) return false;
+      if (vp.isLost()) return false;
       const mode = GPU_QUAD_MODES[skin];
       if (!mode) return false;
       const active =
@@ -1536,31 +1551,22 @@ function createStarfieldGL(onRestored = null) {
         (mode === 2 && tideVec && (tideVec[0] > 0.004 || tideVec[1] > 0.004));
       if (!active) {
         if (glDirty) {
-          gl.disable(gl.SCISSOR_TEST);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-          gl.clearColor(0, 0, 0, 0);
-          gl.clear(gl.COLOR_BUFFER_BIT);
+          lastFxPass = { kind: 'none' };
+          vp.setFxActive(false);
           glDirty = false;
+          vp.compositeNow();
         }
         return true;
       }
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-      // Hardware SCISSOR_TEST culling for localized cursor shaders (skips 65-95% of fragments on 1080p-4K!)
       let scissored = false;
-      let minX = 0, minY = 0, maxX = curW, maxY = curH;
+      let minX = 0, minY = 0, maxX = vp.cssW, maxY = vp.cssH;
       if (mode === 1) {
-        // Union of CRT cursor scan band and active GPU pixel-glitch shockwave ring
         const hasBand = fade > 0.005 && mx > -400;
         const hasPulse = tideVec && tideVec[3] > 0.005;
         if (hasBand || hasPulse) {
           scissored = true;
-          minX = curW; minY = curH; maxX = 0; maxY = 0;
+          minX = vp.cssW; minY = vp.cssH; maxX = 0; maxY = 0;
           if (hasBand) {
             minX = Math.min(minX, mx - 420); maxX = Math.max(maxX, mx + 420);
             minY = Math.min(minY, my - 175); maxY = Math.max(maxY, my + 175);
@@ -1578,24 +1584,23 @@ function createStarfieldGL(onRestored = null) {
         scissored = true;
         minX = tideVec[0] - 480; maxX = tideVec[0] + 480; minY = tideVec[1] - 480; maxY = tideVec[1] + 480;
       }
-      if (scissored) {
-        const sx = Math.max(0, Math.floor(minX * curDpr));
-        const sy = Math.max(0, Math.floor((curH - maxY) * curDpr));
-        const sx2 = Math.min(glCanvas.width, Math.ceil(maxX * curDpr));
-        const sy2 = Math.min(glCanvas.height, Math.ceil((curH - minY) * curDpr));
-        if (sx2 > sx && sy2 > sy) {
-          gl.enable(gl.SCISSOR_TEST);
-          gl.scissor(sx, sy, sx2 - sx, sy2 - sy);
-          drawQuad(mode, timeSec, mx, my, fade, tideVec, angle);
-          gl.disable(gl.SCISSOR_TEST);
-          glDirty = true;
-        } else {
-          glDirty = false;
-        }
-      } else {
-        drawQuad(mode, timeSec, mx, my, fade, tideVec, angle);
-        glDirty = true;
+
+      if (scissored && (maxX <= 0 || maxY <= 0 || minX >= vp.cssW || minY >= vp.cssH)) {
+        lastFxPass = { kind: 'none' };
+        vp.setFxActive(false);
+        glDirty = false;
+        vp.compositeNow();
+        return true;
       }
+
+      lastFxPass = {
+        kind: 'quad', mode, timeSec, mx, my, fade,
+        tideVec: tideVec ? [tideVec[0], tideVec[1], tideVec[2], tideVec[3]] : null,
+        angle, scissored, minX, minY, maxX, maxY,
+      };
+      vp.setFxActive(true);
+      vp.compositeNow();
+      glDirty = true;
       return true;
     },
   };
@@ -3813,11 +3818,23 @@ export function initCursorFX() {
     },
     { passive: true, capture: true }
   );
+  let lastPtrMoveTs = 0;
   window.addEventListener(
     'pointermove',
     e => {
       const now = performance.now();
       if (e.pointerType === 'touch' && now - lastTouchEvtTs < 80) return;
+      lastPtrMoveTs = now;
+      handleMoveAt(e.clientX, e.clientY, now);
+    },
+    { passive: true, capture: true }
+  );
+  // Desktop mousemove fallback for browsers/drivers/extensions that emit mousemove without pointermove
+  window.addEventListener(
+    'mousemove',
+    e => {
+      const now = performance.now();
+      if (now - lastPtrMoveTs < 24 || now - lastTouchEvtTs < 120) return;
       handleMoveAt(e.clientX, e.clientY, now);
     },
     { passive: true, capture: true }
