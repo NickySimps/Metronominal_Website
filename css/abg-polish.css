@@ -2953,36 +2953,24 @@ body[data-track-count="1"] .mt-minimap-shell {
     position: sticky;
     top: 55px;
     z-index: 920;
-    width: 100%;
-    max-width: 100%;
-    margin: 4px 0 6px;
-    padding: 5px 6px;
-    transition: border-radius 160ms ease-out;
-  }
-
-  body.sticky-playback-active:not(.mt-header-collapsed) .sticky-edit-filter-bar {
-    top: 125px;
     width: 100vw;
     max-width: 100vw;
+    margin: 4px 0 6px;
     margin-left: calc(50% - 50vw);
     margin-right: calc(50% - 50vw);
     padding: 5px 8px;
     border-radius: 0;
     border-left: none;
     border-right: none;
+  }
+
+  body.sticky-playback-active:not(.mt-header-collapsed) .sticky-edit-filter-bar {
+    top: 125px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
   }
 
   body.mt-header-collapsed .sticky-edit-filter-bar {
     top: 46px;
-    width: 100vw;
-    max-width: 100vw;
-    margin-left: calc(50% - 50vw);
-    margin-right: calc(50% - 50vw);
-    padding: 5px 8px;
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
   }
 
   .sticky-ef-primary {
@@ -5598,26 +5586,54 @@ input[type="range"].ux-thumb-grabbed::-moz-range-thumb {
   border-color: var(--Accent, var(--Main));
 }
 
-/* #18: One-Handed Bottom Transport Drawer Option on Mobile */
+/* #18: One-Handed Bottom Transport Drawer Option on Mobile
+ * Stacks ALL THREE sticky bars cleanly at the bottom with 0px overlap:
+ *   - Bottom 0..55px:    .top-controls-area (Sync / Tap / Accel / Perform / Scope / Reset / Samples)
+ *   - Bottom 55..125px:  #sticky-mobile-controls.sticky-active (Tempo / Play / Vol when scrolled)
+ *   - Bottom 125..170px (scrolled) or 55..100px (at top): #sticky-edit-filter-bar (Rest / Accent / Beat / Slice / Filter / Undo / Redo / +Track)
+ *   - Above stack: #mt-minimap-shell & .theme-controls */
 @media (max-width: 767px) {
   body.su-mobile-bottom-dock {
-    padding-bottom: 132px !important;
+    padding-top: 8px !important;
+    padding-bottom: 184px !important;
   }
-  body.su-mobile-bottom-dock #sticky-mobile-controls {
+  body.su-mobile-bottom-dock .top-controls-area {
+    position: fixed !important;
     top: auto !important;
     bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 55px !important;
+    z-index: 1000 !important;
+    border-bottom: none !important;
+    border-top: 1px solid color-mix(in srgb, var(--TextPrimary) 25%, transparent) !important;
+    box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.28) !important;
+  }
+  body.su-mobile-bottom-dock #sticky-mobile-controls {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 55px !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    height: 70px !important;
+    z-index: 970 !important;
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.28) !important;
   }
-  body.su-mobile-bottom-dock #sticky-mobile-controls:not(.visible) {
-    transform: translateY(105%) !important;
+  body.su-mobile-bottom-dock #sticky-mobile-controls:not(.sticky-active) {
+    transform: translateY(220%) !important;
+    pointer-events: none !important;
   }
-  body.su-mobile-bottom-dock #sticky-mobile-controls.visible {
+  body.su-mobile-bottom-dock #sticky-mobile-controls.sticky-active {
     transform: translateY(0) !important;
+    pointer-events: auto !important;
   }
   body.su-mobile-bottom-dock #sticky-edit-filter-bar {
     position: fixed !important;
     top: auto !important;
-    bottom: 70px !important;
+    bottom: 125px !important;
     left: 0 !important;
     right: 0 !important;
     width: 100vw !important;
@@ -5626,19 +5642,46 @@ input[type="range"].ux-thumb-grabbed::-moz-range-thumb {
     border-radius: 0 !important;
     border-left: none !important;
     border-right: none !important;
-    z-index: 940 !important;
+    z-index: 950 !important;
     box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.22);
   }
   body.su-mobile-bottom-dock:not(.sticky-playback-active) #sticky-edit-filter-bar {
-    bottom: 0 !important;
+    bottom: 55px !important;
+  }
+  body.su-mobile-bottom-dock #sticky-edit-filter-bar.drawer-open {
+    z-index: 1450 !important;
   }
   body.su-mobile-bottom-dock #mt-minimap-shell,
   body.su-mobile-bottom-dock .theme-controls {
-    bottom: 128px !important;
+    bottom: 184px !important;
+    z-index: 1350 !important;
+    transition: opacity 150ms ease, transform 150ms ease, bottom 160ms ease !important;
+  }
+  body.su-mobile-bottom-dock.mt-filter-drawer-open #mt-minimap-shell,
+  body.su-mobile-bottom-dock.mt-filter-drawer-open .theme-controls {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(10px) scale(0.92) !important;
   }
   body.su-mobile-bottom-dock:not(.sticky-playback-active) #mt-minimap-shell,
   body.su-mobile-bottom-dock:not(.sticky-playback-active) .theme-controls {
-    bottom: 58px !important;
+    bottom: 114px !important;
+  }
+  body.su-mobile-bottom-dock #mt-minimap-shell.is-open,
+  body.su-mobile-bottom-dock .theme-controls.menu-open {
+    z-index: 1460 !important;
+  }
+  body.su-mobile-bottom-dock #mt-minimap-drawer,
+  body.su-mobile-bottom-dock #theme-menu {
+    max-height: calc(100dvh - 246px) !important;
+  }
+  body.su-mobile-bottom-dock:not(.sticky-playback-active) #mt-minimap-drawer,
+  body.su-mobile-bottom-dock:not(.sticky-playback-active) #theme-menu {
+    max-height: calc(100dvh - 176px) !important;
+  }
+  body.su-mobile-bottom-dock #sticky-edit-filter-bar .mt-tools-drawer {
+    max-height: calc(100dvh - 200px) !important;
+    overflow-y: auto !important;
   }
 }
 

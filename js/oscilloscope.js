@@ -1090,12 +1090,12 @@ const Oscilloscope = {
         this.settledSilent = false;
       } else {
         this.renderingPolicy.onFrame?.({ timestamp, interval, cost: 0 });
-        // Sleep the 60Hz rAF completely while silent; wake immediately on playbackstarted or 160ms poll!
+        // Sleep the 60Hz rAF completely while silent; wake immediately on playbackstarted or 600ms poll!
         if (this.silentPollTimer === null) {
           this.silentPollTimer = setTimeout(() => {
             this.silentPollTimer = null;
             if (this.isDrawing && !document.hidden) this.scheduleFrame();
-          }, 160);
+          }, 600);
         }
         return;
       }

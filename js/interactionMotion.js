@@ -392,6 +392,7 @@ export function initializeInteractionMotion(doc = globalThis.document) {
     };
 
     const onViewportInvalidate = () => {
+      if (activeEffects.size === 0) return;
       clearActiveEffects();
     };
 
@@ -454,13 +455,13 @@ export function initializeInteractionMotion(doc = globalThis.document) {
 
     doc.addEventListener('toggle', onDetailsToggle, true);
     doc.addEventListener('pointerdown', onPointerDownCapture, true);
-    doc.addEventListener('scroll', onViewportInvalidate, true);
+    doc.addEventListener('scroll', onViewportInvalidate, { capture: true, passive: true });
     doc.addEventListener('visibilitychange', onVisibilityChange);
     doc.addEventListener('fullscreenchange', onFullscreenChange);
 
     if (view && typeof view.addEventListener === 'function') {
-      view.addEventListener('scroll', onViewportInvalidate);
-      view.addEventListener('resize', onViewportInvalidate);
+      view.addEventListener('scroll', onViewportInvalidate, { passive: true });
+      view.addEventListener('resize', onViewportInvalidate, { passive: true });
       view.addEventListener('blur', onViewportInvalidate);
     }
 

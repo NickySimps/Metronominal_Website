@@ -619,6 +619,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
   // (ignore sub-pixel focus jitter, mobile URL bar shifts, or internal scrollable drawers/panels).
   let lastWinScrollY = window.scrollY || 0;
   on(doc, 'scroll', (e) => {
+    if (!pending && !picker && !preview && !confidenceActive) return;
     const t = e.target;
     const isPageScroll = t === doc || t === doc.documentElement || t === doc.body || t?.classList?.contains?.('main-container');
     if (!isPageScroll) return;
@@ -626,7 +627,7 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     if (Math.abs(curY - lastWinScrollY) < 12) return;
     lastWinScrollY = curY;
     cancel();
-  }, true);
+  }, { capture: true, passive: true });
   let lastVpW = window.innerWidth, lastVpH = window.visualViewport?.height || window.innerHeight, lastVpTop = window.visualViewport?.offsetTop || 0;
   on(window, 'resize', () => {
     const dw = Math.abs(window.innerWidth - lastVpW);
@@ -686,9 +687,9 @@ export function initializeBeatPrecision(controlsRoot, interactionRoot = document
     if(pending.transaction) { interruptEditTransaction(pending.transaction,change); pending.transaction=null; }
     cancel(true);
   });
-  let wasEditing = `${editing()}:${mode()}`;
-  const themeObserver = new MutationObserver(()=>{ const now = `${editing()}:${mode()}`; if (now !== wasEditing) { wasEditing = now; cancel(true); } render(); if (pending?.active) drawPreview(); });
-  themeObserver.observe(doc.body,{attributes:true,attributeFilter:['class']}); themeObserver.observe(doc.documentElement,{attributes:true,attributeFilter:['style','class']});
+  let wasEditing = `${editing()}:${mode()}:${allowed()}`;
+  const themeObserver = new MutationObserver(()=>{ const now = `${editing()}:${mode()}:${allowed()}`; if (now !== wasEditing) { wasEditing = now; cancel(true); render(); } if (pending?.active) drawPreview(); });
+  themeObserver.observe(doc.body,{attributes:true,attributeFilter:['class']});
   if (doc.fonts?.addEventListener) on(doc.fonts,'loadingdone',()=>{ if (pending?.active) drawPreview(); });
   const controller = { destroy() { if (destroyed) return; destroyed = true; unsubscribeMutations(); observer.disconnect(); themeObserver.disconnect(); listeners.forEach(remove => remove()); cancel(true); for (const [b,a] of managed) restoreBeat(b,a); managed.clear(); for (const ui of groups.values()) ui.group.remove(); groups.clear(); interactionRoot.classList.remove('beat-precision-enabled','beat-precision-editing'); mounts.delete(controlsRoot); } };
   render(); mounts.set(controlsRoot, controller); return controller;

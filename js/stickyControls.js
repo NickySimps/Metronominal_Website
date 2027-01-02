@@ -95,15 +95,22 @@ const StickyControls = {
 
   setupScrollListener: () => {
     const mainContainer = document.querySelector(".main-container");
+    let lastFloatingActive = null;
+    let floatingRaf = 0;
+
     const updateFloatingState = () => {
+      floatingRaf = 0;
       const startStopBtn = DOM.startStopBtn;
       if (!startStopBtn) return;
 
-      const rect = startStopBtn.getBoundingClientRect();
-      const transform = getComputedStyle(startStopBtn).transform;
-      const explicitlyTranslatedOffscreen = transform !== "none"
-        && new DOMMatrixReadOnly(transform).m42 < -1;
       const scrollOffset = Math.max(window.scrollY || 0, mainContainer ? mainContainer.scrollTop : 0);
+      const rect = startStopBtn.getBoundingClientRect();
+      let explicitlyTranslatedOffscreen = false;
+      if (scrollOffset <= 1) {
+        const transform = getComputedStyle(startStopBtn).transform;
+        explicitlyTranslatedOffscreen = transform !== "none"
+          && new DOMMatrixReadOnly(transform).m42 < -1;
+      }
       const topSafeEdge = window.innerWidth <= 767 ? 52 : 0;
       const mainTransportIsVisible = scrollOffset <= 1 && !explicitlyTranslatedOffscreen
         ? true
@@ -112,27 +119,30 @@ const StickyControls = {
           && rect.right > 0
           && rect.left < window.innerWidth;
       const floatingControlsAreActive = !mainTransportIsVisible;
+      if (floatingControlsAreActive === lastFloatingActive) return;
+      lastFloatingActive = floatingControlsAreActive;
       StickyControls.elements.container.classList.toggle("sticky-active", floatingControlsAreActive);
       StickyControls.elements.container.toggleAttribute("inert", !floatingControlsAreActive);
       StickyControls.elements.container.setAttribute("aria-hidden", String(!floatingControlsAreActive));
       document.body.classList.toggle("sticky-playback-active", floatingControlsAreActive);
     };
 
-    window.addEventListener("scroll", updateFloatingState, { passive: true });
+    const scheduleFloatingUpdate = () => {
+      if (floatingRaf) return;
+      floatingRaf = requestAnimationFrame(updateFloatingState);
+    };
+
+    window.addEventListener("scroll", scheduleFloatingUpdate, { passive: true });
     if (mainContainer) {
-      mainContainer.addEventListener("scroll", updateFloatingState, { passive: true });
+      mainContainer.addEventListener("scroll", scheduleFloatingUpdate, { passive: true });
     }
-    window.addEventListener("resize", updateFloatingState);
+    window.addEventListener("resize", scheduleFloatingUpdate, { passive: true });
     if ("IntersectionObserver" in window) {
-      StickyControls.visibilityObserver = new IntersectionObserver(updateFloatingState, { threshold: 0 });
+      StickyControls.visibilityObserver = new IntersectionObserver(scheduleFloatingUpdate, { threshold: 0 });
       StickyControls.visibilityObserver.observe(DOM.startStopBtn);
     }
     if ("MutationObserver" in window) {
-      StickyControls.layoutObserver = new MutationObserver(updateFloatingState);
-      const mainContainer = document.querySelector(".main-container");
-      if (mainContainer) {
-        StickyControls.layoutObserver.observe(mainContainer, { childList: true, subtree: true });
-      }
+      StickyControls.layoutObserver = new MutationObserver(scheduleFloatingUpdate);
       StickyControls.layoutObserver.observe(DOM.startStopBtn, { attributes: true, attributeFilter: ["class", "style"] });
     }
     updateFloatingState();

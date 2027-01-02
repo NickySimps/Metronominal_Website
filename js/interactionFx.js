@@ -194,6 +194,10 @@ export function initScrollFX(texEl = document.getElementById('surface-texture') 
     anim.finished.finally(() => svg.remove());
   }
 
+  let railScrolling = false;
+  let lastBgY = NaN;
+  const RAIL_VAR_SKINS = new Set(['beach', 'gundam', 'dark', 'original', 'manga']);
+
   function update() {
     raf = 0;
     const mode = fxMode();
@@ -208,12 +212,17 @@ export function initScrollFX(texEl = document.getElementById('surface-texture') 
     lastT = now;
 
     const skin = skinId();
+    const is3D = document.body.classList.contains('theme-3d-active');
+    const isCompact = window.innerWidth <= 767;
     const factor = mode === 'subtle' ? 0.08 : 0.15;
 
-    if (texEl && !document.body.classList.contains('theme-3d-active')) {
-      const px = skin === 'beach' ? -(y * factor * 0.65) : 0;
+    if (texEl && !is3D && !isCompact) {
       const py = -(y * factor);
-      texEl.style.backgroundPosition = `${px.toFixed(1)}px ${py.toFixed(1)}px`;
+      if (Number.isNaN(lastBgY) || Math.abs(py - lastBgY) >= 2.0) {
+        lastBgY = py;
+        const px = skin === 'beach' ? -(y * factor * 0.65) : 0;
+        texEl.style.backgroundPosition = `${px.toFixed(0)}px ${py.toFixed(0)}px`;
+      }
     }
 
     if (scrollMetricsDirty) {
@@ -222,23 +231,29 @@ export function initScrollFX(texEl = document.getElementById('surface-texture') 
       scrollMetricsDirty = false;
     }
     const prog = Math.max(0, Math.min(1, y / cachedMaxScroll));
-    pip.style.transform = `translateY(${(prog * cachedTrackH).toFixed(1)}px)`;
+    pip.style.transform = `translate3d(0, ${(prog * cachedTrackH).toFixed(1)}px, 0)`;
 
-    const energy = Math.min(1, speed / 1200);
-    const fast = speed > 650 ? Math.min(0.88, (speed - 500) / 1300) : 0;
-    rail.style.setProperty('--scroll-shift-y', `${-(y * 0.35).toFixed(1)}px`);
-    rail.style.setProperty('--scroll-shift-x', `${(y * 0.25).toFixed(1)}px`);
-    rail.style.setProperty('--scroll-energy', String(0.35 + energy * 0.65));
-    rail.style.setProperty('--scroll-fast', String(fast.toFixed(2)));
+    if (RAIL_VAR_SKINS.has(skin)) {
+      const energy = Math.min(1, speed / 1200);
+      const fast = speed > 650 ? Math.min(0.88, (speed - 500) / 1300) : 0;
+      rail.style.setProperty('--scroll-shift-y', `${-(y * 0.35).toFixed(0)}px`);
+      rail.style.setProperty('--scroll-shift-x', `${(y * 0.25).toFixed(0)}px`);
+      rail.style.setProperty('--scroll-energy', String((0.35 + energy * 0.65).toFixed(2)));
+      rail.style.setProperty('--scroll-fast', String(fast.toFixed(2)));
+    }
 
-    rail.classList.add('is-scrolling');
+    if (!railScrolling) {
+      railScrolling = true;
+      rail.classList.add('is-scrolling');
+    }
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
+      railScrolling = false;
       rail.classList.remove('is-scrolling');
       scrollMetricsDirty = true;
     }, 280);
 
-    if (speed > 240) spawnMarginMote(skin, dir);
+    if (speed > 240 && !isCompact && !is3D) spawnMarginMote(skin, dir);
   }
 
   const onScroll = () => {
@@ -1847,8 +1862,11 @@ export function initCursorFX() {
     observeAll();
     new MutationObserver(observeAll).observe(grid, { childList: true, subtree: false });
   }
+  let fxScrollingUntil = 0;
+  let fxScrollResumeTimer = 0;
   const onAnyScroll = () => {
     frameRectsDirty = true;
+    fxScrollingUntil = performance.now() + 150;
     if (skinId() === 'tuxedo' && tuxCloth.depth > 0.005) kick();
   };
   window.addEventListener('scroll', onAnyScroll, { passive: true });
@@ -2315,8 +2333,24 @@ export function initCursorFX() {
   function renderFrame(now) {
     raf = 0;
     if (document.hidden) return;
+    const skinNow = skinId();
+    // Yield 100% main thread during active scrolling (except Dark's scroll constellation parallax)
+    if (now < fxScrollingUntil && skinNow !== 'dark' && !pendingMove) {
+      if (!fxScrollResumeTimer) {
+        fxScrollResumeTimer = setTimeout(() => {
+          fxScrollResumeTimer = 0;
+          kick();
+        }, 160);
+      }
+      return;
+    }
     if (document.body.classList.contains('theme-3d-active') && !pendingMove && (now - lastFx3DRenderMs) < 31) {
-      raf = requestAnimationFrame(renderFrame);
+      if (!fxScrollResumeTimer) {
+        fxScrollResumeTimer = setTimeout(() => {
+          fxScrollResumeTimer = 0;
+          kick();
+        }, 32);
+      }
       return;
     }
     lastFx3DRenderMs = now;

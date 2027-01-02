@@ -372,6 +372,9 @@ export function setToolsDrawerOpen(open, { focusSearch = false } = {}) {
     }
     return;
   }
+  if (next) {
+    document.dispatchEvent(new CustomEvent('floatingmenuopen', { detail: { source: 'filter' } }));
+  }
   animateLayoutFLIP(() => {
     state.toolsOpen = next;
     syncMultiTrackUI();
@@ -916,7 +919,21 @@ function buildMinimap() {
 
   minimapToggleEl.addEventListener('click', () => {
     state.minimapOpen = !state.minimapOpen;
+    if (state.minimapOpen) {
+      document.dispatchEvent(new CustomEvent('floatingmenuopen', { detail: { source: 'minimap' } }));
+    }
     syncMinimap();
+  });
+
+  document.addEventListener('floatingmenuopen', (e) => {
+    const src = e.detail?.source;
+    if (src !== 'minimap' && state.minimapOpen) {
+      state.minimapOpen = false;
+      syncMinimap();
+    }
+    if (src !== 'filter' && state.toolsOpen) {
+      setToolsDrawerOpen(false);
+    }
   });
 
   shell.querySelector('.mt-minimap-close').addEventListener('click', () => {
@@ -982,6 +999,7 @@ function syncMinimap() {
     return;
   }
 
+  minimapShellEl.classList.toggle('is-open', state.minimapOpen);
   minimapToggleEl.setAttribute('aria-expanded', String(state.minimapOpen));
   minimapToggleEl.classList.toggle('is-active', state.minimapOpen);
   minimapDrawerEl.hidden = !state.minimapOpen;
@@ -1229,6 +1247,7 @@ function attachCardTools() {
   if (editFilterBarEl) {
     editFilterBarEl.classList.toggle('drawer-open', Boolean(state.toolsOpen));
   }
+  document.body.classList.toggle('mt-filter-drawer-open', Boolean(state.toolsOpen));
 
   filterButtons.forEach((btn) => {
     const active = btn.dataset.mtFilter === state.filterMode;

@@ -1717,10 +1717,11 @@ void main() {
 const SHADOW_VS = `#version 300 es
 precision highp float;
 const vec2 QUAD[4] = vec2[4](vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(-1.0,1.0), vec2(1.0,1.0));
-layout(location = 0) in vec4 iRect;  // cx, cy (CSS px top-left), halfW, halfH
+layout(location = 0) in vec4 iRect;  // docCx, docCy (CSS px in document space), halfW, halfH
 layout(location = 1) in vec4 iStyle; // radiusPx, blurPx, alpha, unused
 uniform vec2 uCssRes;
 uniform vec2 uOffset;
+uniform float uScrollY;
 out vec2 vLocalPx;
 out vec2 vHalfPx;
 out float vRadPx;
@@ -1730,7 +1731,7 @@ void main() {
   vec2 q = QUAD[gl_VertexID];
   float pad = iStyle.y * 2.1 + 4.0;
   vec2 halfExt = iRect.zw + vec2(pad);
-  vec2 posCss = iRect.xy + uOffset + q * halfExt;
+  vec2 posCss = vec2(iRect.x, iRect.y - uScrollY) + uOffset + q * halfExt;
   vec2 ndc = vec2((posCss.x / max(1.0, uCssRes.x)) * 2.0 - 1.0, 1.0 - (posCss.y / max(1.0, uCssRes.y)) * 2.0);
   vLocalPx = q * halfExt;
   vHalfPx = iRect.zw;
@@ -1963,7 +1964,11 @@ let shadowLoc = {};
 const shadowData = new Float32Array(MAX_CARD_SHADOWS * 8);
 let shadowCount = 0;
 let cardShadowRectsDirty = true;
-let lastShadowMeasureMs = 0;
+let shadowBufferDirty = true;
+let scrollingUntil = 0;
+let scrollResumeTimer = 0;
+let lastScrollPlayMs = 0;
+let lastAnimBeatMs = 0;
 
 // Audio-Spectrum Reactive 3D Lighting scratch vectors (#13, zero per-frame allocations!)
 const dynKeyCol = new Float32Array(3);
@@ -2371,14 +2376,19 @@ function drawWorldShader(gl, f, renderW, renderH) {
 function renderWorldIntoViewport(gl, pw, ph) {
   const f = latestWorldFrame;
   if (!f || !worldVao || !worldNoiseTex) return;
-  const baseScale = isSoftwareGL ? 0.42 : (qualityTier === 'eco' ? 0.62 : qualityTier === 'ultra' ? 1.0 : 0.80);
+  const isMobile = window.innerWidth <= 767;
+  const baseScale = isSoftwareGL ? 0.42 : (isMobile ? 0.54 : (qualityTier === 'eco' ? 0.62 : qualityTier === 'ultra' ? 1.0 : 0.78));
   const scale = Math.min(1.0, Math.max(0.38, dynScale * baseScale));
   const useFbo = ensureWorldFbo(gl, Math.round(pw * scale), Math.round(ph * scale));
   if (useFbo) {
     const nowMs = performance.now();
-    const animInterval = isSoftwareGL ? 140 : (qualityTier === 'eco' ? 56 : 38);
+    const isScrolling = nowMs < scrollingUntil;
+    const animInterval = isSoftwareGL ? 180 : (isMobile ? 85 : (qualityTier === 'eco' ? 64 : 42));
     const cacheKey = `${f.themeId}:${f.depth.toFixed(3)}:${f.lightX.toFixed(3)}:${f.lightY.toFixed(3)}:${f.audio.toFixed(3)}:${f.low.toFixed(3)}:${worldFboW}x${worldFboH}`;
-    const needBake = f.forceBake || cacheKey !== worldFboKey || (f.animated && (nowMs - lastWorldBakeMs) >= animInterval);
+    // Freeze expensive procedural world FBO rebakes while scrolling or mid-beat-press (pure 1-call hardware blit -> <2ms tap latency!)
+    const pacedReady = (nowMs - lastWorldBakeMs) >= animInterval;
+    const keyChanged = cacheKey !== worldFboKey && (!isSoftwareGL || pacedReady);
+    const needBake = f.forceBake || !worldFboKey || (!isScrolling && !pressedKey && (keyChanged || (f.animated && pacedReady)));
     if (needBake) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, worldFbo);
       gl.viewport(0, 0, worldFboW, worldFboH);
@@ -2406,6 +2416,7 @@ function initCardShadowPass(gl) {
     shadowLoc = {
       uCssRes: gl.getUniformLocation(shadowProg, 'uCssRes'),
       uOffset: gl.getUniformLocation(shadowProg, 'uOffset'),
+      uScrollY: gl.getUniformLocation(shadowProg, 'uScrollY'),
       uShadowCol: gl.getUniformLocation(shadowProg, 'uShadowCol'),
     };
     shadowVao = gl.createVertexArray();
@@ -2428,8 +2439,10 @@ function initCardShadowPass(gl) {
   }
 }
 
-function measureCardShadowRects(cssW, cssH, norm) {
+function measureCardShadowRects(norm) {
+  // Measure once in document-space coordinates (NEVER called on scroll -> 0 layout thrashing while scrolling!)
   const els = document.querySelectorAll('.track, .global-app-controls, .top-controls-area');
+  const sy = window.scrollY || document.documentElement.scrollTop || 0;
   let n = 0;
   const blurPx = 12 + norm * 16;
   const alpha = Math.min(0.42, 0.14 + norm * 0.24);
@@ -2438,10 +2451,9 @@ function measureCardShadowRects(cssW, cssH, norm) {
     if (!el.isConnected || el.offsetParent === null) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 24 || r.height < 20) continue;
-    if (r.bottom < -40 || r.top > cssH + 40 || r.right < -40 || r.left > cssW + 40) continue;
     const o = n * 8;
     shadowData[o] = r.left + r.width * 0.5;
-    shadowData[o + 1] = r.top + r.height * 0.5;
+    shadowData[o + 1] = r.top + sy + r.height * 0.5;
     shadowData[o + 2] = r.width * 0.5;
     shadowData[o + 3] = r.height * 0.5;
     shadowData[o + 4] = 14.0;
@@ -2452,14 +2464,16 @@ function measureCardShadowRects(cssW, cssH, norm) {
   }
   shadowCount = n;
   cardShadowRectsDirty = false;
-  lastShadowMeasureMs = performance.now();
+  shadowBufferDirty = true;
 }
 
 function renderCardShadowsIntoViewport(gl, pw, ph, cssW, cssH) {
   if (depthPct <= 0 || isSuppressed() || !shadowProg || !shadowVao || !shadowBuf) return;
+  // On compact mobile screens (edge-to-edge cards) or software WebGL, skip full-card SDF pass!
+  if (cssW <= 767 || isSoftwareGL) return;
   const norm = depthPct / 100;
-  if (cardShadowRectsDirty || shadowCount === 0) {
-    measureCardShadowRects(cssW, cssH, norm);
+  if (cardShadowRectsDirty) {
+    measureCardShadowRects(norm);
   }
   if (shadowCount <= 0) return;
 
@@ -2476,14 +2490,19 @@ function renderCardShadowsIntoViewport(gl, pw, ph, cssW, cssH) {
   const tiltMul = (tiltLocked || qualityTier === 'eco') ? 0 : 1;
   const offX = (0.5 - smoothNx) * 28 * norm * tiltMul;
   const offY = (10 + (0.5 - smoothNy) * 16 * tiltMul) * norm;
+  const sy = window.scrollY || document.documentElement.scrollTop || 0;
 
   gl.useProgram(shadowProg);
   gl.uniform2f(shadowLoc.uCssRes, cssW, cssH);
   gl.uniform2f(shadowLoc.uOffset, offX, offY);
+  gl.uniform1f(shadowLoc.uScrollY, sy);
   gl.uniform3fv(shadowLoc.uShadowCol, dynShadowCol);
   gl.bindVertexArray(shadowVao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, shadowData.subarray(0, shadowCount * 8));
+  if (shadowBufferDirty) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, shadowData.subarray(0, shadowCount * 8));
+    shadowBufferDirty = false;
+  }
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, shadowCount);
   gl.bindVertexArray(null);
 }
@@ -2744,7 +2763,7 @@ function ensureBarVisObserver() {
   if (barVisObserver || typeof IntersectionObserver === 'undefined') return barVisObserver;
   barVisObserver = new IntersectionObserver((entries) => {
     let becameVisible = false;
-    const poolTrim = barRecords.length > 6;
+    const poolTrim = barRecords.length > 16;
     for (let i = 0; i < entries.length; i++) {
       const rec = barRecByEl.get(entries[i].target);
       if (!rec) continue;
@@ -2752,19 +2771,22 @@ function ensureBarVisObserver() {
       if (rec.visible !== nowVis) {
         rec.visible = nowVis;
         if (nowVis) {
-          rec.layoutDirty = true;
-          rec.dirty = true;
-          becameVisible = true;
+          if (rec.cssW < 8) {
+            rec.layoutDirty = true;
+            rec.dirty = true;
+            becameVisible = true;
+          }
         } else if (poolTrim && rec.canvas) {
-          // Release GPU backing texture for far off-screen bars on large multi-track songs!
+          // Release GPU backing texture for far off-screen bars only on very large songs (>16 bars)
           rec.canvas.width = 1;
           rec.canvas.height = 1;
+          rec.cssW = 0;
           rec.layoutDirty = true;
         }
       }
     }
     if (becameVisible && depthPct > 0 && !isSuppressed()) wake(6);
-  }, { rootMargin: '220px 0px' });
+  }, { rootMargin: '280px 0px' });
   return barVisObserver;
 }
 
@@ -2915,6 +2937,8 @@ function trigger3DBeatPulse(trackIndex, barIndex, beatIndex) {
   activeScanners.set(barKey, key);
   const entry = beatByKey.get(key);
   if (entry) {
+    const rec = barRecords.find((r) => r.barKey === barKey);
+    if (rec) rec.dirty = true;
     // Theme-Native 3D Playhead Traveler (#15): smooth parabolic hop from previous beat to current beat!
     const prevTr = barTravelers.get(barKey);
     if (prevTr && prevTr.active) {
@@ -3096,6 +3120,25 @@ function renderLoop(now) {
   if (depthPct <= 0 || isSuppressed() || document.hidden) return;
 
   const audio = visualBus.audio;
+  const isScrollingNow = now < scrollingUntil;
+  if (isScrollingNow) {
+    if (!audio.isPlaying) {
+      // Yield main thread completely while scrolling paused — resume smoothly once scroll settles!
+      if (!scrollResumeTimer) {
+        scrollResumeTimer = setTimeout(() => {
+          scrollResumeTimer = 0;
+          if (depthPct > 0 && !isSuppressed() && !document.hidden) wake(6);
+        }, 165);
+      }
+      return;
+    }
+    // While playing + scrolling, pace 3D loop to ~30Hz so compositor scroll stays silky smooth!
+    if ((now - lastScrollPlayMs) < 32) {
+      rafId = requestAnimationFrame(renderLoop);
+      return;
+    }
+    lastScrollPlayMs = now;
+  }
   const ptr = visualBus.pointer;
   if (!gyroActive) {
     if (ptr.inside && ptr.active > 0.02) {
@@ -3182,10 +3225,15 @@ function renderLoop(now) {
   dynRimCol[1] = Math.min(1.2, baseRim[1] * rimBoost);
   dynRimCol[2] = Math.min(1.2, baseRim[2] * rimBoost);
 
+  const isScrolling = now < scrollingUntil;
+  const isCompact = window.innerWidth <= 767;
+  const animBeatTick = (now - lastAnimBeatMs) >= (isCompact ? 42 : 24);
+  if (animBeatTick) lastAnimBeatMs = now;
+
   // === DRAW CALL #1: Unified Single-Context WebGL2 World + Static GPU FBO Cache + Card Shadows (#20) ===
   const isAnimatedWorldTheme = worldProf.id === 0 || worldProf.id === 1 || worldProf.id === 2 || worldProf.id === 6 || worldProf.id === 7 || worldProf.id === 8 || worldProf.id === 10 || worldProf.id === 12 || worldProf.id === 16;
   const worldKey = `${worldProf.id}:${norm.toFixed(3)}:${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${realEnergy.toFixed(3)}:${realLow.toFixed(3)}:${worldWidthPx}x${worldHeightPx}`;
-  const shouldDrawWorld = worldDirty || cardShadowRectsDirty || worldKey !== lastWorldKey || (isAnimatedWorldTheme && !isSoftwareGL);
+  const shouldDrawWorld = worldDirty || cardShadowRectsDirty || (!isScrolling && (worldKey !== lastWorldKey || (isAnimatedWorldTheme && !isSoftwareGL)));
   if (shouldDrawWorld) {
     const worldRim = isRandWorld ? randPal.accent : [
       Math.min(1.2, worldProf.rim[0] * (1 + realMid * 0.18)),
@@ -3430,10 +3478,11 @@ function renderLoop(now) {
         barMoving = true;
       }
       const flListCheck = flairByBar.get(rec.barKey);
-      const hasFlairOrScan = Boolean(activeScanners.get(rec.barKey) || (trState && trState.active) || (flListCheck && flListCheck.length > 0));
+      const hasActiveFlair = Boolean(flListCheck && flListCheck.length > 0);
       if (barMoving) anyMoving = true;
 
-      const needsDraw = rec.dirty || camChanged || audio.isPlaying || barMoving || hasFlairOrScan || (isAnimatedBeatTheme && !isSoftwareGL);
+      // Smart per-bar redraw culling: only redraw bars that actually changed, pulsed, moved, or run an animated material!
+      const needsDraw = rec.dirty || camChanged || barMoving || hasActiveFlair || (isAnimatedBeatTheme && !isSoftwareGL && !isScrolling && animBeatTick);
       if (!needsDraw) continue;
       rec.dirty = false;
 
@@ -3647,8 +3696,8 @@ function renderLoop(now) {
     bgl.disable(bgl.SCISSOR_TEST);
   }
 
-  // Apply GPU deck tilt AFTER all bar layout reads (zero Read-after-Write forced synchronous layouts!)
-  updateCompositorTilt(norm, now);
+  // Apply GPU deck tilt AFTER all bar layout reads (skip during active scrolling for 0 style recalc!)
+  if (!isScrolling) updateCompositorTilt(norm, now);
 
   if (dirtyFrames > 0) dirtyFrames--;
   const isAnimatedTheme = isAnimatedWorldTheme || beatProf.id === 11 || beatProf.id === 7;
@@ -3677,9 +3726,11 @@ function bindGlobalListeners() {
 
   window.addEventListener('scroll', () => {
     if (depthPct <= 0 || isSuppressed()) return;
-    if ((performance.now() - lastShadowMeasureMs) >= 48) {
-      cardShadowRectsDirty = true;
-      wake(4);
+    scrollingUntil = performance.now() + 150;
+    // Desktop only: shift document-space GPU card shadows with 0 layout reads & 0 FBO rebakes!
+    // Mobile skips shadow compositing on scroll for 100% compositor-driven 60/120Hz scrolling.
+    if (window.innerWidth > 767 && unifiedWorld && viewportGL && !viewportGL.isLost() && shadowCount > 0) {
+      viewportGL.requestComposite();
     }
   }, { passive: true });
 

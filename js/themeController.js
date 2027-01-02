@@ -686,8 +686,12 @@ const ThemeController = {
             if (!themeMenuToggle || !themeMenu) return;
             const wasOpen = !themeMenu.hidden;
             const show = open ?? themeMenu.hidden;
-            if (show) focusBeforeMenu = document.activeElement;
+            if (show) {
+                focusBeforeMenu = document.activeElement;
+                document.dispatchEvent(new CustomEvent('floatingmenuopen', { detail: { source: 'theme' } }));
+            }
             themeMenu.hidden = !show;
+            themeControls?.classList.toggle('menu-open', show);
             themeMenuToggle.setAttribute('aria-expanded', String(show));
             const isOpen = !themeMenu.hidden;
             if (isOpen !== wasOpen && themeMenuToggle.getAttribute('aria-expanded') === String(isOpen)) {
@@ -696,6 +700,11 @@ const ThemeController = {
             if (show) requestAnimationFrame(() => themeButtons[0]?.focus());
             else if (focusBeforeMenu?.focus) focusBeforeMenu.focus();
         };
+        document.addEventListener('floatingmenuopen', (e) => {
+            if (e.detail?.source !== 'theme' && themeMenu && !themeMenu.hidden) {
+                toggleThemeMenu(false);
+            }
+        });
         themeMenuToggle?.addEventListener('click', () => toggleThemeMenu());
         themeMenu?.addEventListener('keydown', (event) => {
             if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
