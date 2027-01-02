@@ -185,7 +185,7 @@ function updateBeatSquareClasses(
   }
 }
 
-function hasBeatSoundOverride(beatOverride) {
+export function hasBeatSoundOverride(beatOverride, trackData = null) {
   const neutralEffectDefaults = {
     distortion: 0,
     delayMix: 0,
@@ -195,9 +195,15 @@ function hasBeatSoundOverride(beatOverride) {
     reverbFeedback: 0.25,
   };
   return Boolean(beatOverride && typeof beatOverride === "object"
-    && Object.values(beatOverride).some((soundInfo) => {
+    && Object.entries(beatOverride).some(([soundSlot, soundInfo]) => {
       if (!soundInfo || typeof soundInfo.sound !== "string" || !soundInfo.sound) return false;
-      const defaults = AppState.getDefaultSoundSettings(soundInfo.sound) || {};
+      const trackBase = trackData?.[soundSlot];
+      if (trackBase && typeof trackBase.sound === "string" && soundInfo.sound !== trackBase.sound) {
+        return true;
+      }
+      const defaults = (trackBase && trackBase.sound === soundInfo.sound && trackBase.settings)
+        ? { ...(AppState.getDefaultSoundSettings(soundInfo.sound) || {}), ...trackBase.settings }
+        : (AppState.getDefaultSoundSettings(soundInfo.sound) || {});
       const settings = soundInfo.settings || {};
       const keys = new Set([...Object.keys(defaults), ...Object.keys(settings)]);
       return [...keys].some((key) => {
@@ -899,7 +905,7 @@ const BarDisplayController = {
             const slot = beatSlots[i];
             const isRested = rests.includes(i);
             const velocity = barData.velocities?.[i];
-            const isIndividuallyEdited = hasBeatSoundOverride(barData.beatSounds?.[i]);
+            const isIndividuallyEdited = hasBeatSoundOverride(barData.beatSounds?.[i], track);
             const beatSquare = createBeatSquareElement(i, subdivision, mainBeatsInBar, isRested, velocity, isIndividuallyEdited);
             beatSquare.classList.toggle("main-beat-marker", Boolean(slot?.mainBeat));
             beatSquare.classList.toggle("subdivision", !slot?.mainBeat);
@@ -971,7 +977,7 @@ const BarDisplayController = {
                     mainBeatsInBar,
                     isRested,
                     barData.velocities?.[i],
-                    hasBeatSoundOverride(barData.beatSounds?.[i])
+                    hasBeatSoundOverride(barData.beatSounds?.[i], track)
                 );
                 beatSquare.classList.toggle("main-beat-marker", Boolean(slot?.mainBeat));
                 beatSquare.classList.toggle("subdivision", !slot?.mainBeat);
@@ -1005,7 +1011,7 @@ const BarDisplayController = {
               beatIdx,
               rests.includes(beatIdx),
               barData.velocities?.[beatIdx],
-              hasBeatSoundOverride(barData.beatSounds?.[beatIdx])
+              hasBeatSoundOverride(barData.beatSounds?.[beatIdx], track)
             );
             applySliceBadge(sq, barData, beatSlots[beatIdx]);
         });
@@ -1097,6 +1103,7 @@ const BarDisplayController = {
         return;
       }
 
+      const trackData = AppState.getTracks()?.[containerIndex] || null;
       const newBarsFragment = document.createDocumentFragment(); // For bars that are entirely new
 
       barSettings.forEach((barData, barIndex) => {
@@ -1145,7 +1152,7 @@ const BarDisplayController = {
                 mainBeatsInBar,
                 isRested,
                 barData.velocities?.[i],
-                hasBeatSoundOverride(barData.beatSounds?.[i])
+                hasBeatSoundOverride(barData.beatSounds?.[i], trackData)
             );
             beatSquare.classList.toggle("main-beat-marker", Boolean(slot?.mainBeat));
             beatSquare.classList.toggle("subdivision", !slot?.mainBeat);
@@ -1169,7 +1176,7 @@ const BarDisplayController = {
                   mainBeatsInBar,
                   isRested,
                   barData.velocities?.[i],
-                  hasBeatSoundOverride(barData.beatSounds?.[i])
+                  hasBeatSoundOverride(barData.beatSounds?.[i], trackData)
               );
               beatSquare.classList.toggle("main-beat-marker", Boolean(slot?.mainBeat));
               beatSquare.classList.toggle("subdivision", !slot?.mainBeat);
@@ -1210,7 +1217,7 @@ const BarDisplayController = {
               beatIdx,
               rests.includes(beatIdx),
               barData.velocities?.[beatIdx],
-              hasBeatSoundOverride(barData.beatSounds?.[beatIdx])
+              hasBeatSoundOverride(barData.beatSounds?.[beatIdx], trackData)
             );
             applySliceBadge(sq, barData, beatSlots[beatIdx]);
           });
@@ -1363,3 +1370,13 @@ const BarDisplayController = {
 };
 
 export default BarDisplayController;
+
+if (typeof document !== "undefined") {
+  document.addEventListener("beatsoundedited", (event) => {
+    const { trackIndex, barIndex } = event.detail || {};
+    if (Number.isInteger(trackIndex) && Number.isInteger(barIndex)) {
+      BarDisplayController.updateBar(trackIndex, barIndex);
+      document.dispatchEvent(new CustomEvent("barstructurechanged"));
+    }
+  });
+}

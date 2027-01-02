@@ -22,6 +22,7 @@
 import AppState from './appState.js';
 import visualBus from './visualBus.js';
 import { getVisualBeatSlots } from './beatTiming.js';
+import { hasBeatSoundOverride } from './barDisplayController.js';
 
 const STORAGE_KEY = 'metronominal3DDepth';
 const LOCK_STORAGE_KEY = 'metronominal3DLockTilt';
@@ -48,7 +49,7 @@ const THEME_PROFILES = {
   spiderMan:    { id: 3,  shape: 0, style: 4, flair: 3, key: [1.00, 0.92, 0.78], fill: [0.16, 0.48, 1.00], rim: [0.82, 0.12, 0.18], skyTop: [0.03, 0.08, 0.20], skyBot: [0.09, 0.20, 0.42], floor: [0.04, 0.10, 0.22], grid: [0.40, 0.72, 1.00], spec: 0.36, rough: 42 },
   nierAutomata: { id: 4,  shape: 0, style: 0, flair: 0, key: [1.00, 0.97, 0.90], fill: [0.78, 0.72, 0.54], rim: [0.76, 0.28, 0.20], skyTop: [0.79, 0.76, 0.68], skyBot: [0.88, 0.86, 0.78], floor: [0.72, 0.69, 0.60], grid: [0.34, 0.32, 0.27], spec: 0.18, rough: 22 },
   iceCream:     { id: 5,  shape: 0, style: 2, flair: 4, key: [1.00, 0.97, 0.92], fill: [0.96, 0.54, 0.74], rim: [0.42, 0.80, 0.82], skyTop: [0.98, 0.89, 0.80], skyBot: [0.96, 0.85, 0.74], floor: [0.88, 0.72, 0.50], grid: [0.68, 0.44, 0.20], spec: 0.82, rough: 72 },
-  helloKitty:   { id: 6,  shape: 2, style: 4, flair: 4, key: [1.00, 0.95, 0.98], fill: [0.96, 0.42, 0.66], rim: [0.92, 0.34, 0.58], skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], spec: 0.12, rough: 12 },
+  helloKitty:   { id: 6,  shape: 0, style: 4, flair: 4, key: [1.00, 0.95, 0.98], fill: [0.96, 0.42, 0.66], rim: [0.92, 0.34, 0.58], skyTop: [1.00, 0.86, 0.93], skyBot: [1.00, 0.93, 0.97], floor: [1.00, 0.82, 0.90], grid: [1.00, 0.42, 0.66], spec: 0.12, rough: 12 },
   beach:        { id: 7,  shape: 0, style: 0, flair: 0, key: [1.00, 0.92, 0.74], fill: [0.06, 0.72, 0.82], rim: [0.92, 0.52, 0.30], skyTop: [0.56, 0.85, 0.98], skyBot: [0.99, 0.88, 0.66], floor: [0.05, 0.58, 0.74], grid: [0.45, 0.92, 0.98], spec: 0.84, rough: 72 },
   dark:         { id: 8,  shape: 0, style: 1, flair: 4, key: [0.86, 0.94, 1.00], fill: [0.36, 0.66, 1.00], rim: [0.99, 0.88, 0.28], skyTop: [0.02, 0.04, 0.09], skyBot: [0.05, 0.09, 0.20], floor: [0.03, 0.05, 0.11], grid: [0.48, 0.76, 1.00], spec: 0.76, rough: 64 },
   gundam:       { id: 9,  shape: 0, style: 0, flair: 1, key: [1.00, 0.99, 0.98], fill: [0.00, 0.40, 0.82], rim: [0.84, 0.12, 0.16], skyTop: [0.82, 0.86, 0.91], skyBot: [0.92, 0.94, 0.97], floor: [0.76, 0.80, 0.85], grid: [0.00, 0.36, 0.72], spec: 0.34, rough: 38 },
@@ -58,7 +59,7 @@ const THEME_PROFILES = {
   colorblind:   { id: 13, shape: 1, style: 0, flair: 0, key: [1.00, 1.00, 1.00], fill: [0.00, 0.45, 0.70], rim: [0.84, 0.37, 0.00], skyTop: [0.92, 0.95, 0.98], skyBot: [0.97, 0.98, 0.99], floor: [0.86, 0.90, 0.94], grid: [0.00, 0.45, 0.70], spec: 0.14, rough: 18 },
   comicBook:    { id: 14, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 0.94], fill: [0.88, 0.12, 0.28], rim: [0.14, 0.38, 0.92], skyTop: [1.00, 0.95, 0.80], skyBot: [1.00, 0.98, 0.90], floor: [0.98, 0.91, 0.68], grid: [0.08, 0.08, 0.10], spec: 0.10, rough: 12 },
   manga:        { id: 15, shape: 0, style: 3, flair: 1, key: [1.00, 1.00, 1.00], fill: [0.35, 0.35, 0.40], rim: [0.86, 0.08, 0.24], skyTop: [0.92, 0.92, 0.93], skyBot: [0.98, 0.98, 0.98], floor: [0.88, 0.88, 0.90], grid: [0.08, 0.08, 0.10], spec: 0.12, rough: 14 },
-  arizonaTea:   { id: 16, shape: 2, style: 4, flair: 4, key: [1.00, 0.96, 0.88], fill: [0.08, 0.68, 0.62], rim: [0.88, 0.42, 0.66], skyTop: [0.78, 0.94, 0.92], skyBot: [0.92, 0.98, 0.96], floor: [0.66, 0.88, 0.85], grid: [0.08, 0.56, 0.52], spec: 0.62, rough: 56 },
+  arizonaTea:   { id: 16, shape: 0, style: 4, flair: 4, key: [1.00, 0.96, 0.88], fill: [0.08, 0.68, 0.62], rim: [0.88, 0.42, 0.66], skyTop: [0.78, 0.94, 0.92], skyBot: [0.92, 0.98, 0.96], floor: [0.66, 0.88, 0.85], grid: [0.08, 0.56, 0.52], spec: 0.62, rough: 56 },
   random:       { id: 17, shape: 0, style: 0, flair: 0, key: [1.00, 0.98, 0.96], fill: [0.22, 0.74, 0.97], rim: [0.96, 0.25, 0.37], skyTop: [0.10, 0.10, 0.16], skyBot: [0.18, 0.16, 0.26], floor: [0.12, 0.12, 0.18], grid: [0.40, 0.80, 0.96], spec: 0.18, rough: 20 },
 };
 
@@ -756,26 +757,31 @@ precision highp float;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNorm;
 layout(location = 2) in vec2 aUv;
+layout(location = 6) in vec2 aCorner;  // unit corner radial dir for exact pixel-locked CSS border-radius!
 
 // Per-instance attributes (12 floats = 3 vec4s per beat, local to .bar-visual!)
 layout(location = 3) in vec4 iRect;    // cx (local px), cy (local px), w (px), h (px)
-layout(location = 4) in vec4 iMotion;  // depthZ (px), popZ (px), pulse (0..1), flags (rest/accent)
+layout(location = 4) in vec4 iMotion;  // depthZ (px), popZ (px), pulse (0..1), flags (rest/accent/ghost/edited)
 layout(location = 5) in vec4 iColor;   // r, g, b, emissiveBoost
 
 uniform vec2 uRes;      // bar canvas local width, height (CSS px)
 uniform float uDepth;
 uniform vec2 uCamTilt;  // Z-only parallax shear so z=0 base stays 100% locked!
 uniform vec2 uDeckRot;  // local 3D beat rotation (rx, ry) in radians
+uniform float uCornerRad;  // live 2D CSS border-radius in px!
+uniform float uUseRounded; // 1.0 for parametric rounded-rect prism, 0.0 for hex/crystal
 
 out vec3 vNorm;
 out vec3 vWorldPos;
 out vec3 vLocalPos;
 out vec2 vUv;
+out vec2 vSizePx;
 out vec3 vBaseCol;
 out float vEmissive;
 out float vRest;
 out float vAccent;
 out float vGhost;
+out float vEdited;
 out float vPulse;
 
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1,0,0, 0,c,-s, 0,s,c); }
@@ -794,9 +800,22 @@ void main() {
   float isRest = step(0.5, mod(floor(flags), 2.0));
   float isAccent = step(1.5, mod(floor(flags), 4.0));
   float isGhost = step(3.5, mod(floor(flags), 8.0));
+  float isEdited = step(7.5, mod(floor(flags), 16.0));
 
-  // Local 3D beat geometry anchored at z=0, extruding toward +Z
-  vec3 scaled = vec3(aPos.x * w, aPos.y * h, (aPos.z + 0.5) * dz);
+  // Local 3D beat geometry anchored at z=0, extruding toward +Z with pixel-exact 2D CSS border-radius!
+  vec2 scaledXY;
+  vec2 outUv = aUv;
+  if (uUseRounded > 0.5) {
+    float r = min(uCornerRad, min(w, h) * 0.495);
+    vec2 innerHalf = max(vec2(0.0), vec2(w, h) * 0.5 - vec2(r));
+    scaledXY = (aPos.xy * 2.0) * innerHalf + aCorner * r;
+    if (abs(aNorm.z) > 0.5) {
+      outUv = scaledXY / max(vec2(1.0), vec2(w, h)) + 0.5;
+    }
+  } else {
+    scaledXY = vec2(aPos.x * w, aPos.y * h);
+  }
+  vec3 scaled = vec3(scaledXY, (aPos.z + 0.5) * dz);
   mat3 R = rotY(uDeckRot.y + pulse * 0.22 * uDepth) * rotX(uDeckRot.x - pulse * 0.30 * uDepth);
   vec3 rotP = R * scaled;
 
@@ -812,13 +831,15 @@ void main() {
 
   vNorm = normalize(R * aNorm);
   vWorldPos = worldP;
-  vLocalPos = aPos;
-  vUv = aUv;
+  vLocalPos = vec3(scaledXY / max(vec2(1.0), vec2(w, h)), aPos.z);
+  vUv = outUv;
+  vSizePx = vec2(w, h);
   vBaseCol = iColor.rgb;
   vEmissive = iColor.a + pulse * 1.05;
   vRest = isRest;
   vAccent = isAccent;
   vGhost = isGhost;
+  vEdited = isEdited;
   vPulse = pulse;
 
   // Exact pixel-to-NDC mapping at z = 0 with true 3D perspective foreshortening for z > 0!
@@ -839,11 +860,13 @@ in vec3 vNorm;
 in vec3 vWorldPos;
 in vec3 vLocalPos;
 in vec2 vUv;
+in vec2 vSizePx;
 in vec3 vBaseCol;
 in float vEmissive;
 in float vRest;
 in float vAccent;
 in float vGhost;
+in float vEdited;
 in float vPulse;
 
 uniform vec3 uKeyCol;
@@ -857,6 +880,12 @@ uniform float uTime;
 uniform float uSpecStr;
 uniform float uRough;
 uniform float uAudio;
+uniform float uCornerRad;
+uniform vec3 uMainCol;
+uniform vec3 uAccentCol;
+uniform vec3 uAlt1Col;
+uniform vec3 uAlt2Col;
+uniform vec3 uHighlightCol;
 uniform sampler2D uNoiseTex;
 
 out vec4 fragColor;
@@ -870,6 +899,24 @@ float bHash(vec2 p) {
 // 1-instruction hardware bilinear GPU noise lookup
 float bNoise(vec2 p) {
   return texture(uNoiseTex, (p + 0.5) * 0.00390625).r;
+}
+
+// Pixel-exact rounded-rectangle signed distance (negative inside, 0 on outer contour) matching 2D CSS border-radius!
+float sdRoundedPx(vec2 uv, vec2 sizePx, float radPx) {
+  float r = min(radPx, min(sizePx.x, sizePx.y) * 0.495);
+  vec2 p = (uv - 0.5) * sizePx;
+  vec2 q = abs(p) - max(vec2(0.0), sizePx * 0.5 - vec2(r));
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// 4-color diagonal custom-sound stripe matching 2D .beat-square.beat-edited!
+vec3 editedStripeColor(vec2 uv, vec2 sizePx) {
+  float diag = (uv.x * sizePx.x + (1.0 - uv.y) * sizePx.y) / 14.0;
+  float band = mod(floor(diag), 4.0);
+  if (band < 0.5) return uMainCol;
+  if (band < 1.5) return uAccentCol;
+  if (band < 2.5) return uAlt1Col;
+  return uAlt2Col;
 }
 
 #if THEME_ID == 7
@@ -954,8 +1001,8 @@ void main() {
       airSpray = clamp((drop1 * hGate + drop2 * (hGate * 0.55 + crestCluster * 0.45)), 0.0, 1.0);
     }
 
-    vec2 eDist = abs(vUv - 0.5);
-    float edgeMask = smoothstep(0.36, 0.495, max(eDist.x, eDist.y));
+    float edgePx = sdRoundedPx(vUv, vSizePx, uCornerRad);
+    float edgeMask = smoothstep(-5.5, -0.4, edgePx);
     float bevelRim = 1.0 - smoothstep(0.84, 0.98, abs(N.z));
 
     // Perturbed water normal scales with real slosh/churn energy (glass-smooth at rest, choppy when shaken!)
@@ -1010,12 +1057,30 @@ void main() {
              + vec3(0.92, 0.98, 1.0) * clamp(foamLine, 0.0, 1.0) * 0.38
              + vec3(0.98, 0.97, 0.90) * waterSpec;
     lit = lit / (1.0 + max(vec3(0.0), lit - 0.86) * 0.70);
-    lit = mix(lit, vec3(0.04, 0.22, 0.32), smoothstep(0.44, 0.495, max(eDist.x, eDist.y)) * 0.68);
+    if (vEdited > 0.5) {
+      vec3 edCol = editedStripeColor(vUv, vSizePx);
+      float edBand = smoothstep(0.18, 0.0, abs(vUv.x - 0.5 + (vUv.y - 0.5) * 0.45)) * 0.65 + smoothstep(-4.2, -1.0, edgePx) * 0.78;
+      lit = mix(lit, edCol, clamp(edBand, 0.0, 0.86));
+    }
+    if (vAccent > 0.5 && vRest < 0.5) {
+      float accEdge = smoothstep(-4.0, -1.4, edgePx) * (1.0 - smoothstep(-1.4, 0.0, edgePx));
+      lit = mix(lit, uAccentCol, accEdge * 0.82);
+    }
+    if (vPulse > 0.02) {
+      lit = mix(lit, mix(lit, uHighlightCol, 0.45), vPulse * 0.55);
+    }
+    lit = mix(lit, vec3(0.04, 0.22, 0.32), smoothstep(-2.4, 0.0, edgePx) * 0.68);
+    // Smooth 2D -> 3D transition at low depth so 0% -> 100% morphs organically from exact 2D beat color into glass water tank!
+    float beachMorph = smoothstep(0.0, 0.35, uDepth);
+    vec3 flat2D = vRest > 0.5 ? uAlt2Col * 0.55 : uAlt1Col;
+    // Note: Beach vBaseCol carries physics (slosh, splash, churn), so use uMainCol/uAccentCol for the 2D morph!
+    flat2D = vRest > 0.5 ? uAlt2Col * 0.55 : (vAccent > 0.5 ? mix(uMainCol, vec3(0.85), 0.45) : uAccentCol);
+    lit = mix(flat2D, lit, beachMorph);
 
     // Upper air chamber stays genuinely transparent glass (~0.16-0.28) except where splash droplets fly through it!
-    float airAlpha = clamp(0.16 + airSpray * 0.66 + glassFresnel * 0.34 + edgeMask * 0.44 + bevelRim * 0.34 + diagGlint * 0.18 + glassSpec * 0.22, 0.16, 0.92);
+    float airAlpha = clamp(0.16 + airSpray * 0.66 + glassFresnel * 0.34 + edgeMask * 0.44 + bevelRim * 0.34 + diagGlint * 0.18 + glassSpec * 0.22 + (vEdited > 0.5 ? 0.35 : 0.0), 0.16, 0.92);
     float liquidAlpha = clamp(0.76 + glassFresnel * 0.20 + edgeMask * 0.22 + clamp(foamLine, 0.0, 1.0) * 0.18 + glassBase * 0.20, 0.76, 0.98);
-    float activeAlpha = mix(airAlpha, liquidAlpha, waterMask);
+    float activeAlpha = mix(1.0, mix(airAlpha, liquidAlpha, waterMask), beachMorph);
     float alpha = vGhost > 0.5 ? clamp(activeAlpha * 0.82, 0.22, 0.84) : activeAlpha;
     if (vGhost > 0.5) lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.59, 0.11))), 0.28) * 0.82;
     fragColor = vec4(lit * alpha, alpha);
@@ -1071,6 +1136,14 @@ void main() {
              + vec3(1.0, 0.99, 0.96) * totalSpec * 0.72
              + vec3(0.88, 0.76, 0.42) * clamp(facetEdge, 0.0, 1.0) * 0.38;
     lit = mix(lit, vec3(0.12, 0.12, 0.15), smoothstep(0.455, 0.495, max(eDist.x, eDist.y)) * 0.55);
+    if (vEdited > 0.5) {
+      vec3 edCol = editedStripeColor(vUv, vSizePx);
+      float edEdge = smoothstep(0.35, 0.46, max(eDist.x, eDist.y));
+      lit = mix(lit, edCol, clamp(0.42 + edEdge * 0.52, 0.0, 0.90));
+    }
+    if (vPulse > 0.02) {
+      lit = mix(lit, mix(lit, uHighlightCol, 0.38), vPulse * 0.48);
+    }
 
     float fireLum = dot(fire, vec3(0.333));
     float activeAlpha = clamp(0.48 + fresnel * 0.44 + clamp(facetEdge, 0.0, 1.0) * 0.34 + fireLum * 0.36 + totalSpec * 0.45, 0.48, 1.0);
@@ -1090,20 +1163,21 @@ void main() {
     // Normal = warm natural carved cedar/walnut woodblock; Accent = natural roasted pistachio-green kernel wood inlay; Rest = dark oiled walnut!
     float ring = sin(vUv.x * 20.0 + sin(vUv.y * 8.5) * 1.9 + vLocalPos.z * 12.0) * 0.5 + 0.5;
     float fiber = bNoise(vec2(vUv.x * 64.0, vUv.y * 10.0));
-    vec3 timberCol = mix(vec3(0.58, 0.40, 0.22), vec3(0.82, 0.66, 0.44), ring * 0.66 + fiber * 0.34);
-    vec3 pistachioCol = mix(vec3(0.32, 0.56, 0.24), vec3(0.58, 0.78, 0.36), ring * 0.55 + fiber * 0.45);
-    vec3 walnutRest = mix(vec3(0.28, 0.19, 0.11), vec3(0.38, 0.27, 0.16), ring * 0.6 + fiber * 0.4);
-    vec3 endGrain = vec3(0.34, 0.22, 0.12) * (0.85 + 0.25 * fiber);
+    vec3 timberCol = mix(vec3(0.56, 0.38, 0.21), vec3(0.80, 0.64, 0.42), ring * 0.66 + fiber * 0.34);
+    vec3 pistachioCol = mix(vBaseCol * 0.92, vec3(0.46, 0.72, 0.28), 0.36) * (0.86 + 0.24 * (ring * 0.55 + fiber * 0.45));
+    vec3 walnutRest = mix(vBaseCol * 0.75, vec3(0.28, 0.19, 0.11), 0.52) * (0.86 + 0.24 * ring);
+    vec3 endGrain = mix(vec3(0.32, 0.21, 0.11), vBaseCol * 0.55, 0.38) * (0.85 + 0.25 * fiber);
     float sideMask = 1.0 - smoothstep(0.75, 0.96, abs(N.z));
-    // Crisp pistachio nut-shell split crease + roasted green kernel center on Accent/Main beats!
+    // Crisp pistachio nut-shell split crease + roasted green kernel center harmonized with 2D beat color!
     vec2 np = (vUv - 0.5) * vec2(1.15, 1.45);
-    float kernel = smoothstep(0.26, 0.20, length(np)) * (1.0 - vRest);
-    float shellLip = smoothstep(0.31, 0.26, length(np)) * (1.0 - kernel) * (1.0 - vRest);
-    vec3 faceWood = vRest > 0.5 ? walnutRest : (vAccent > 0.5 ? mix(timberCol, pistachioCol, 0.72) : timberCol);
-    faceWood = mix(faceWood, vec3(0.88, 0.78, 0.58), shellLip * 0.72);
-    faceWood = mix(faceWood, pistachioCol, kernel * (vAccent > 0.5 ? 0.92 : 0.62));
+    float kernel = smoothstep(0.27, 0.20, length(np)) * (1.0 - vRest);
+    float shellLip = smoothstep(0.32, 0.26, length(np)) * (1.0 - kernel) * (1.0 - vRest);
+    vec3 harmonizedWood = mix(timberCol, vBaseCol * (0.86 + 0.28 * (ring * 0.6 + fiber * 0.4)), 0.56);
+    vec3 faceWood = vRest > 0.5 ? walnutRest : (vAccent > 0.5 ? mix(timberCol, pistachioCol, 0.52) : harmonizedWood);
+    faceWood = mix(faceWood, vec3(0.90, 0.80, 0.60), shellLip * 0.70);
+    faceWood = mix(faceWood, pistachioCol, kernel * (vAccent > 0.5 ? 0.92 : 0.72));
     base = mix(faceWood, endGrain, sideMask * 0.76);
-    specMul = 0.55;
+    specMul = 0.52;
     matRough = 24.0;
 
 #elif THEME_ID == 1
@@ -1353,6 +1427,21 @@ void main() {
     base *= (0.90 + 0.18 * stroke1 + 0.08 * stroke2 + weave);
 #endif
 
+  // Smooth 2D -> 3D material transition as depth slider moves 0% -> 100%!
+  // At low depth, beats match 2D colors verbatim and organically grow 3D material relief & shading!
+  float matMorph = smoothstep(0.0, 0.38, uDepth);
+  base = mix(vBaseCol, base, matMorph);
+
+  // Beat Edit (custom sound override) — unmistakable 4-color diagonal ribbon matching 2D .beat-square.beat-edited!
+  if (vEdited > 0.5 && vRest < 0.5) {
+    vec3 edStripe = editedStripeColor(vUv, vSizePx);
+    base = mix(base, edStripe, 0.76);
+  }
+  // Playing beat highlight unified with 2D --HighlightedBeatColor!
+  if (vPulse > 0.02 && vRest < 0.5) {
+    base = mix(base, uHighlightCol, vPulse * 0.42);
+  }
+
   float diff1 = max(dot(N, L1), 0.0);
   float diff2 = max(dot(N, L2), 0.0);
   float diff3 = max(dot(N, L3), 0.0);
@@ -1422,24 +1511,28 @@ void main() {
   }
 #endif
 
-  vec2 edgeDist = abs(vUv - 0.5);
-  float border = smoothstep(0.41, 0.495, max(edgeDist.x, edgeDist.y));
+  // Exact pixel-locked rounded-rectangle SDF border matching 2D CSS border-radius!
+  float edgePx = sdRoundedPx(vUv, vSizePx, uCornerRad);
+  float border = smoothstep(-3.2, -0.3, edgePx);
 #if THEME_ID == 14 || THEME_ID == 15
-  float thickBorder = smoothstep(0.38, 0.46, max(edgeDist.x, edgeDist.y));
+  float thickBorder = smoothstep(-4.0, -1.0, edgePx);
   lit = mix(lit, vec3(0.04, 0.04, 0.06), thickBorder * 0.98);
 #elif THEME_ID == 1 || THEME_ID == 2 || THEME_ID == 8 || THEME_ID == 10
-  // Emissive themes: controlled neon/accent rim inside a crisp dark outer separator so dense beats stay readable!
-  float innerRim = smoothstep(0.38, 0.44, max(edgeDist.x, edgeDist.y)) * (1.0 - smoothstep(0.46, 0.495, max(edgeDist.x, edgeDist.y)));
-  float outerSep = smoothstep(0.46, 0.495, max(edgeDist.x, edgeDist.y));
-  vec3 edgeCol = vAccent > 0.5 ? uRimCol : mix(uFillCol, uRimCol, 0.45);
+  // Emissive themes: controlled neon/accent rim inside a crisp dark outer separator following the exact rounded contour!
+  float innerRim = smoothstep(-4.4, -2.0, edgePx) * (1.0 - smoothstep(-1.8, -0.2, edgePx));
+  float outerSep = smoothstep(-1.8, -0.1, edgePx);
+  vec3 edgeCol = vAccent > 0.5 ? uAccentCol : mix(uFillCol, uRimCol, 0.45);
   lit = mix(lit, edgeCol * (0.95 + vPulse * 0.38), innerRim * (vRest > 0.5 ? 0.32 : 0.72));
   lit = mix(lit, vec3(0.04, 0.04, 0.08), outerSep * 0.78);
 #else
-  // Physical non-emissive themes: clean shadowed bevel edges for crystal-clear readability even with 16-32 beats!
-  float outerSep = smoothstep(0.43, 0.495, max(edgeDist.x, edgeDist.y));
-  if (vAccent > 0.5) {
-    float accRing = smoothstep(0.39, 0.44, max(edgeDist.x, edgeDist.y)) * (1.0 - outerSep);
-    lit = mix(lit, uRimCol * 0.86, accRing * 0.55);
+  // Physical non-emissive themes: clean shadowed bevel edges + unified 2D Accent / Edited rims along exact rounded corners!
+  float outerSep = smoothstep(-2.4, -0.1, edgePx);
+  if (vEdited > 0.5 && vRest < 0.5) {
+    float edRing = smoothstep(-4.2, -1.4, edgePx) * (1.0 - smoothstep(-1.4, 0.0, edgePx));
+    lit = mix(lit, uAlt2Col, edRing * 0.92);
+  } else if (vAccent > 0.5 && vRest < 0.5) {
+    float accRing = smoothstep(-4.2, -1.4, edgePx) * (1.0 - smoothstep(-1.4, 0.0, edgePx));
+    lit = mix(lit, uAccentCol, accRing * 0.86);
   }
   lit *= (1.0 - outerSep * 0.34);
 #endif
@@ -1536,26 +1629,81 @@ void main() {
 /* ============================================================================
  * Procedural Indexed 3D Mesh Builders (Box, Hex-Piston, Rounded Cylinder)
  * ========================================================================== */
-function buildBoxMesh() {
-  const pos = [], norm = [], uv = [], idx = [];
-  const faces = [
-    [[0,0,1],  [[-0.5,-0.5,0.5],[0.5,-0.5,0.5],[0.5,0.5,0.5],[-0.5,0.5,0.5]]],
-    [[0,0,-1], [[0.5,-0.5,-0.5],[-0.5,-0.5,-0.5],[-0.5,0.5,-0.5],[0.5,0.5,-0.5]]],
-    [[0,1,0],  [[-0.5,0.5,0.5],[0.5,0.5,0.5],[0.5,0.5,-0.5],[-0.5,0.5,-0.5]]],
-    [[0,-1,0], [[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0.5,-0.5,0.5],[-0.5,-0.5,0.5]]],
-    [[1,0,0],  [[0.5,-0.5,0.5],[0.5,-0.5,-0.5],[0.5,0.5,-0.5],[0.5,0.5,0.5]]],
-    [[-1,0,0], [[-0.5,-0.5,-0.5],[-0.5,-0.5,0.5],[-0.5,0.5,0.5],[-0.5,0.5,-0.5]]],
+// Parametric Rounded-Rectangle 3D Extruded Prism: matches ANY 2D CSS border-radius (0px sharp -> 25px pill!)
+// with ZERO elliptical distortion at any aspect ratio via per-vertex aCorner unit arc vectors!
+function buildBoxMesh(cornerSegs = 5) {
+  const pos = [], norm = [], uv = [], corner = [], idx = [];
+  // Build ordered CCW perimeter around all 4 rounded corners (quadrants: TR, TL, BL, BR)
+  const quads = [
+    [+1, +1, 0, Math.PI * 0.5],
+    [-1, +1, Math.PI * 0.5, Math.PI],
+    [-1, -1, Math.PI, Math.PI * 1.5],
+    [+1, -1, Math.PI * 1.5, Math.PI * 2.0],
   ];
-  const fuv = [[0,0],[1,0],[1,1],[0,1]];
-  let v = 0;
-  for (const [n, corners] of faces) {
-    for (let i = 0; i < 4; i++) {
-      pos.push(...corners[i]); norm.push(...n); uv.push(...fuv[i]);
+  const ring = [];
+  for (let q = 0; q < 4; q++) {
+    const [qx, qy, a0, a1] = quads[q];
+    for (let s = 0; s <= cornerSegs; s++) {
+      const a = a0 + (a1 - a0) * (s / cornerSegs);
+      ring.push({ qx: qx * 0.5, qy: qy * 0.5, cx: Math.cos(a), cy: Math.sin(a) });
     }
-    idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    v += 4;
   }
-  return { pos: new Float32Array(pos), norm: new Float32Array(norm), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
+  const nRing = ring.length;
+
+  // Front cap (+Z) fan from center
+  const frontCenter = 0;
+  pos.push(0, 0, 0.5); norm.push(0, 0, 1); uv.push(0.5, 0.5); corner.push(0, 0);
+  for (let i = 0; i < nRing; i++) {
+    const p = ring[i];
+    pos.push(p.qx, p.qy, 0.5); norm.push(0, 0, 1); uv.push(p.qx + 0.5, p.qy + 0.5); corner.push(p.cx, p.cy);
+  }
+  for (let i = 0; i < nRing; i++) {
+    idx.push(frontCenter, frontCenter + 1 + i, frontCenter + 1 + ((i + 1) % nRing));
+  }
+
+  // Back cap (-Z) fan from center
+  const backCenter = pos.length / 3;
+  pos.push(0, 0, -0.5); norm.push(0, 0, -1); uv.push(0.5, 0.5); corner.push(0, 0);
+  for (let i = 0; i < nRing; i++) {
+    const p = ring[i];
+    pos.push(p.qx, p.qy, -0.5); norm.push(0, 0, -1); uv.push(p.qx + 0.5, p.qy + 0.5); corner.push(p.cx, p.cy);
+  }
+  for (let i = 0; i < nRing; i++) {
+    idx.push(backCenter, backCenter + 1 + ((i + 1) % nRing), backCenter + 1 + i);
+  }
+
+  // Smooth extruded rounded side walls (connecting z=-0.5 to z=+0.5 around the rounded perimeter)
+  let base = pos.length / 3;
+  for (let i = 0; i < nRing; i++) {
+    const p0 = ring[i];
+    const p1 = ring[(i + 1) % nRing];
+    const u0 = i / nRing;
+    const u1 = (i + 1) / nRing;
+    pos.push(
+      p0.qx, p0.qy, -0.5,
+      p1.qx, p1.qy, -0.5,
+      p1.qx, p1.qy,  0.5,
+      p0.qx, p0.qy,  0.5
+    );
+    norm.push(
+      p0.cx, p0.cy, 0,
+      p1.cx, p1.cy, 0,
+      p1.cx, p1.cy, 0,
+      p0.cx, p0.cy, 0
+    );
+    uv.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    corner.push(p0.cx, p0.cy, p1.cx, p1.cy, p1.cx, p1.cy, p0.cx, p0.cy);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    base += 4;
+  }
+  return {
+    pos: new Float32Array(pos),
+    norm: new Float32Array(norm),
+    uv: new Float32Array(uv),
+    corner: new Float32Array(corner),
+    idx: new Uint16Array(idx),
+    isRounded: true,
+  };
 }
 
 function buildPrismMesh(sides = 6) {
@@ -1709,7 +1857,7 @@ let slowFrameStreak = 0;
 let fastFrameStreak = 0;
 
 const WORLD_UNIFORMS = ['uRes','uTime','uDepth','uAudio','uLow','uLight','uSkyTop','uSkyBot','uFloorCol','uGridCol','uRimCol','uFillCol','uNoiseTex'];
-const BEAT_UNIFORMS = ['uRes','uDepth','uCamTilt','uDeckRot','uKeyCol','uFillCol','uRimCol','uLightPos','uStyle','uTime','uSpecStr','uRough','uAudio','uNoiseTex'];
+const BEAT_UNIFORMS = ['uRes','uDepth','uCamTilt','uDeckRot','uCornerRad','uUseRounded','uKeyCol','uFillCol','uRimCol','uMainCol','uAccentCol','uAlt1Col','uAlt2Col','uHighlightCol','uLightPos','uStyle','uTime','uSpecStr','uRough','uAudio','uNoiseTex'];
 
 function createNoiseTexture(gl) {
   const size = 256;
@@ -1853,8 +2001,12 @@ function getProfile(themeName = activeTheme) {
   return THEME_PROFILES[getThemeSkin(themeName)] || THEME_PROFILES.default;
 }
 
+let paletteTransitionUntil = 0;
+let colorProbeCtx = null;
+
 function cssColorToRgb01(cssStr, fallback = [0.2, 0.7, 0.4]) {
   const s = String(cssStr || '').trim();
+  if (!s) return fallback;
   const hex3 = s.match(/^#([0-9a-f]{3})$/i);
   const full = hex3 ? '#' + hex3[1].split('').map((c) => c + c).join('') : s;
   const hex6 = full.match(/^#([0-9a-f]{6})$/i);
@@ -1862,22 +2014,76 @@ function cssColorToRgb01(cssStr, fallback = [0.2, 0.7, 0.4]) {
     const n = parseInt(hex6[1], 16);
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
   }
-  const rgb = full.match(/^rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  const rgb = full.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
   if (rgb) return [+rgb[1] / 255, +rgb[2] / 255, +rgb[3] / 255];
+  try {
+    if (!colorProbeCtx && typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 1; c.height = 1;
+      colorProbeCtx = c.getContext('2d', { willReadFrequently: true });
+    }
+    if (colorProbeCtx) {
+      colorProbeCtx.clearRect(0, 0, 1, 1);
+      colorProbeCtx.fillStyle = '#000000';
+      colorProbeCtx.fillStyle = s;
+      colorProbeCtx.fillRect(0, 0, 1, 1);
+      const d = colorProbeCtx.getImageData(0, 0, 1, 1).data;
+      if (d[3] > 0) return [d[0] / 255, d[1] / 255, d[2] / 255];
+    }
+  } catch { /* ignore */ }
   return fallback;
 }
 
 function readThemePaletteRgb() {
-  const cs = getComputedStyle(document.documentElement);
+  const rootEl = document.body || document.documentElement;
+  const cs = getComputedStyle(rootEl);
   const pick = (k, fb) => cssColorToRgb01(cs.getPropertyValue(k), fb);
-  return {
-    bg: pick('--Background', [0.1, 0.1, 0.14]),
-    main: pick('--Main', [0.0, 0.71, 0.19]),
-    accent: pick('--Accent', [1.0, 0.6, 0.0]),
-    highlight: pick('--Highlight', [0.5, 0.88, 0.63]),
-    alt1: pick('--Alt1', [0.27, 0.51, 0.71]),
-    alt2: pick('--Alt2', [0.86, 0.08, 0.24]),
-  };
+  const main = pick('--Main', [0.0, 0.71, 0.19]);
+  const accent = pick('--Accent', [1.0, 0.6, 0.0]);
+  const highlight = pick('--Highlight', [0.5, 0.88, 0.63]);
+  const alt1 = pick('--Alt1', [0.27, 0.51, 0.71]);
+  const alt2 = pick('--Alt2', [0.86, 0.08, 0.24]);
+  const bg = pick('--Background', [0.1, 0.1, 0.14]);
+  // Match exact 2D .beat-square semantic colors from style.css (--track-background mix for main beats, --SubdivisionBeatColor for subdivisions)!
+  let beatMain = [main[0] * 0.6 + 0.4, main[1] * 0.6 + 0.4, main[2] * 0.6 + 0.4];
+  const sampleTrack = document.querySelector('#all-tracks-wrapper .track');
+  if (sampleTrack) {
+    const trBg = getComputedStyle(sampleTrack).getPropertyValue('--track-background').trim();
+    if (trBg) {
+      const tb = cssColorToRgb01(trBg, null);
+      if (tb) beatMain = [tb[0] * 0.6 + 0.4, tb[1] * 0.6 + 0.4, tb[2] * 0.6 + 0.4];
+    }
+  }
+  const beatSub = pick('--SubdivisionBeatColor', [main[0] * 0.52 + highlight[0] * 0.48, main[1] * 0.52 + highlight[1] * 0.48, main[2] * 0.52 + highlight[2] * 0.48]);
+  const beatRest = pick('--RestBeatColor', [alt2[0] * 0.75, alt2[1] * 0.75, alt2[2] * 0.75]);
+  const beatHighlight = pick('--HighlightedBeatColor', accent);
+  let cornerRad = parseFloat(cs.getPropertyValue('--BorderRadius'));
+  const sampleBeat = document.querySelector('.bar-visual .beat-square');
+  if (sampleBeat) {
+    const bRad = parseFloat(getComputedStyle(sampleBeat).borderTopLeftRadius);
+    if (Number.isFinite(bRad)) cornerRad = bRad;
+  }
+  if (!Number.isFinite(cornerRad) || cornerRad < 0) cornerRad = 8;
+  return { bg, main, accent, highlight, alt1, alt2, beatMain, beatSub, beatRest, beatHighlight, cornerRad };
+}
+
+function refreshLiveBeatPaletteColors() {
+  const pal = (cachedRandPal = readThemePaletteRgb());
+  for (let rIdx = 0; rIdx < barRecords.length; rIdx++) {
+    const rec = barRecords[rIdx];
+    rec.dirty = true;
+    for (let i = 0; i < rec.beats.length; i++) {
+      const st = rec.beats[i];
+      let rgb;
+      if (st.effMuted) rgb = [0.34, 0.36, 0.42];
+      else if (st.isRest) rgb = pal.beatRest;
+      else if (st.isEdited) rgb = pal.alt2;
+      else if (st.isGhost) rgb = [pal.beatMain[0] * 0.52 + pal.bg[0] * 0.48, pal.beatMain[1] * 0.52 + pal.bg[1] * 0.48, pal.beatMain[2] * 0.52 + pal.bg[2] * 0.48];
+      else if (st.isMainBeat) rgb = pal.beatMain;
+      else rgb = pal.beatSub;
+      st.r = rgb[0]; st.g = rgb[1]; st.bCol = rgb[2];
+    }
+  }
 }
 
 let isSoftwareGL = false;
@@ -2071,6 +2277,8 @@ function initWebGL2() {
       bindStatic(0, mesh.pos, 3);
       bindStatic(1, mesh.norm, 3);
       bindStatic(2, mesh.uv, 2);
+      const cornerArr = mesh.corner || new Float32Array((mesh.pos.length / 3) * 2);
+      bindStatic(6, cornerArr, 2);
 
       const ebo = bgl.createBuffer();
       bgl.bindBuffer(bgl.ELEMENT_ARRAY_BUFFER, ebo);
@@ -2083,7 +2291,7 @@ function initWebGL2() {
         bgl.vertexAttribDivisor(3 + k, 1);
       }
       bgl.bindVertexArray(null);
-      return { vao, count: mesh.idx.length };
+      return { vao, count: mesh.idx.length, isRounded: Boolean(mesh.isRounded) };
     };
 
     beatMeshes[0] = makeShapeVao(buildBoxMesh());
@@ -2213,15 +2421,13 @@ export function sync3DBeatBlocks(force = false) {
   beatByKey.clear();
 
   const tracks = AppState.getTracks?.() || [];
-  const pal = cachedRandPal || (cachedRandPal = readThemePaletteRgb());
-  const cycle = [pal.main, pal.accent, pal.alt1, pal.alt2, pal.highlight];
+  const pal = (cachedRandPal = readThemePaletteRgb());
   const anySolo = tracks.some((t) => t.solo);
 
   for (let tIdx = 0; tIdx < tracks.length; tIdx++) {
     const track = tracks[tIdx];
     const bars = track.barSettings || [];
     const effMuted = Boolean(track.muted) || (anySolo && !track.solo);
-    const tCol = cycle[tIdx % cycle.length];
 
     for (let bIdx = 0; bIdx < bars.length; bIdx++) {
       const bar = bars[bIdx];
@@ -2257,22 +2463,23 @@ export function sync3DBeatBlocks(force = false) {
         const isAccent = !isRest && vel >= 0.95;
         const isGhost = !isRest && vel <= 0.35;
         const sliceCount = Number(slices[beatIdx]) || 1;
-        const hasCustomSound = !isRest && Boolean(beatSounds[beatIdx]);
+        const isEdited = !isRest && hasBeatSoundOverride(beatSounds[beatIdx], track);
+        const isMainBeat = !beatEl.classList.contains('subdivision');
 
+        // Unified 2D <-> 3D semantic beat colors matching style.css 1:1!
         let rgb;
         if (effMuted) rgb = [0.34, 0.36, 0.42];
-        else if (isRest) rgb = [pal.bg[0] * 0.5 + 0.25, pal.bg[1] * 0.5 + 0.25, pal.bg[2] * 0.5 + 0.28];
-        else if (hasCustomSound) rgb = pal.alt2;
-        else if (isAccent) rgb = pal.accent;
-        else if (isGhost) rgb = [tCol[0] * 0.42 + pal.bg[0] * 0.38 + 0.14, tCol[1] * 0.42 + pal.bg[1] * 0.38 + 0.14, tCol[2] * 0.42 + pal.bg[2] * 0.38 + 0.16];
-        else if (slot.mainBeat) rgb = tCol;
-        else rgb = [tCol[0] * 0.58 + pal.highlight[0] * 0.42, tCol[1] * 0.58 + pal.highlight[1] * 0.42, tCol[2] * 0.58 + pal.highlight[2] * 0.42];
+        else if (isRest) rgb = pal.beatRest;
+        else if (isEdited) rgb = pal.alt2;
+        else if (isGhost) rgb = [pal.beatMain[0] * 0.52 + pal.bg[0] * 0.48, pal.beatMain[1] * 0.52 + pal.bg[1] * 0.48, pal.beatMain[2] * 0.52 + pal.bg[2] * 0.48];
+        else if (isMainBeat) rgb = pal.beatMain;
+        else rgb = pal.beatSub;
 
         const key = `${tIdx}:${bIdx}:${beatIdx}`;
         const entry = {
           key, barKey: `${tIdx}:${bIdx}`, t: tIdx, b: bIdx, idx: beatIdx, el: beatEl,
           lx: 0, ly: 0, w: 0, h: 0,
-          isRest, isAccent, isGhost, sliceCount,
+          isRest, isAccent, isGhost, isEdited, isMainBeat, effMuted, sliceCount,
           r: rgb[0], g: rgb[1], bCol: rgb[2],
           pulse: prevPulses.get(key) || 0,
           hover: 0, press: 0,
@@ -2520,6 +2727,10 @@ function renderLoop(now) {
   }
 
   if (structureDirty) sync3DBeatBlocks(true);
+  if (now < paletteTransitionUntil) {
+    refreshLiveBeatPaletteColors();
+    worldDirty = true;
+  }
 
   const realEnergy = audio.isPlaying ? Math.min(1, audio.energy * 1.55 + audio.beatPulse * 0.45) : 0;
   const realLow = audio.isPlaying ? Math.min(1, audio.low * 1.7) : 0;
@@ -2595,8 +2806,10 @@ function renderLoop(now) {
     const bl = bp.loc;
     const dpr = getBeatDpr();
     const tiltMul = (tiltLocked || qualityTier === 'eco') ? 0 : 1;
-    const extrudeBaseZ = 14 + norm * 28;
+    // Smoothly extrude from flat 2D (~1.2px) at 1% up to full 40px 3D depth at 100%!
+    const extrudeBaseZ = 1.2 + norm * 38.8;
     const shape = beatMeshes[prof.shape] || beatMeshes[0];
+    const palNow = cachedRandPal || (cachedRandPal = readThemePaletteRgb());
 
     const camKey = `${smoothNx.toFixed(3)}:${smoothNy.toFixed(3)}:${norm.toFixed(3)}:${prof.id}:${tiltMul}:${qualityTier}`;
     const camChanged = camKey !== lastCamKey;
@@ -2767,9 +2980,9 @@ function renderLoop(now) {
         const cy = h * 0.5 - st.ly;
         const restMul = st.isRest ? 0.24 : st.isGhost ? 0.48 : st.isAccent ? 1.32 : 1.0;
         const ghostScale = st.isGhost ? 0.80 : 1.0;
-        const dz = Math.max(4, extrudeBaseZ * restMul * (1 - st.press * 0.55) + st.hover * 9 * norm + st.pulse * (26 + norm * 32));
-        const pz = (st.isRest ? -4 : st.isGhost ? -2.5 : st.isAccent ? 7 : 0) * norm + st.hover * 7 * norm - st.press * 9 * norm + st.pulse * (20 + norm * 24);
-        const flags = (st.isRest ? 1 : 0) + (st.isAccent ? 2 : 0) + (st.isGhost ? 4 : 0);
+        const dz = Math.max(1.2, extrudeBaseZ * restMul * (1 - st.press * 0.55) + st.hover * 9 * norm + st.pulse * (10 + norm * 42));
+        const pz = (st.isRest ? -4 : st.isGhost ? -2.5 : st.isAccent ? 7 : 0) * norm + st.hover * 7 * norm - st.press * 9 * norm + st.pulse * (8 + norm * 32);
+        const flags = (st.isRest ? 1 : 0) + (st.isAccent ? 2 : 0) + (st.isGhost ? 4 : 0) + (st.isEdited ? 8 : 0);
         const em = (st.isAccent ? 0.38 : st.isGhost ? 0.04 : 0.14) + st.hover * 0.24;
 
         if (st.sliceCount > 1 && !st.isRest) {
@@ -2832,9 +3045,16 @@ function renderLoop(now) {
         bgl.uniform1f(bl.uDepth, norm);
         bgl.uniform2f(bl.uCamTilt, camTiltX, camTiltY);
         bgl.uniform2f(bl.uDeckRot, deckRotX, deckRotY);
+        if (bl.uCornerRad !== null) bgl.uniform1f(bl.uCornerRad, palNow.cornerRad ?? 8);
+        if (bl.uUseRounded !== null) bgl.uniform1f(bl.uUseRounded, shape.isRounded ? 1.0 : 0.0);
         bgl.uniform3fv(bl.uKeyCol, prof.key);
         bgl.uniform3fv(bl.uFillCol, isRand ? randPal.main : prof.fill);
         bgl.uniform3fv(bl.uRimCol, isRand ? randPal.accent : prof.rim);
+        if (bl.uMainCol !== null) bgl.uniform3fv(bl.uMainCol, palNow.main);
+        if (bl.uAccentCol !== null) bgl.uniform3fv(bl.uAccentCol, palNow.accent);
+        if (bl.uAlt1Col !== null) bgl.uniform3fv(bl.uAlt1Col, palNow.alt1);
+        if (bl.uAlt2Col !== null) bgl.uniform3fv(bl.uAlt2Col, palNow.alt2);
+        if (bl.uHighlightCol !== null) bgl.uniform3fv(bl.uHighlightCol, palNow.beatHighlight);
         bgl.uniform3f(bl.uLightPos, lightX, lightY, 640);
         bgl.uniform1f(bl.uStyle, prof.style);
         bgl.uniform1f(bl.uTime, phaseSec);
@@ -2917,7 +3137,7 @@ function renderLoop(now) {
 
   if (dirtyFrames > 0) dirtyFrames--;
   const isAnimatedTheme = isAnimatedWorldTheme || prof.id === 11;
-  if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || (isAnimatedTheme && norm > 0 && !isSoftwareGL)) {
+  if (audio.isPlaying || anyMoving || settling || dirtyFrames > 0 || now < paletteTransitionUntil || (isAnimatedTheme && norm > 0 && !isSoftwareGL)) {
     rafId = requestAnimationFrame(renderLoop);
   }
 }
@@ -2971,11 +3191,13 @@ function bindGlobalListeners() {
 
   document.addEventListener('themeapplied', (e) => {
     activeTheme = e.detail?.themeName || AppState.getCurrentTheme?.() || 'default';
-    cachedRandPal = readThemePaletteRgb();
+    // Track live 300ms CSS @property color & border-radius transitions so 3D beats cross-fade smoothly in lockstep with 2D!
+    paletteTransitionUntil = performance.now() + 420;
+    refreshLiveBeatPaletteColors();
     applyDepthCSS();
     if (depthPct > 0 && !isSuppressed()) {
       structureDirty = true;
-      wake(18);
+      wake(30);
     }
   });
 
@@ -2985,7 +3207,7 @@ function bindGlobalListeners() {
     trigger3DBeatPulse(d.trackIndex, d.bar, d.beat);
   });
 
-  for (const ev of ['trackselectionchanged', 'barstructurechanged', 'historyapplied', 'appstatechange', 'editmodechanged']) {
+  for (const ev of ['trackselectionchanged', 'barstructurechanged', 'beatsoundedited', 'historyapplied', 'appstatechange', 'editmodechanged']) {
     document.addEventListener(ev, () => {
       if (depthPct > 0) { structureDirty = true; wake(12); }
     });

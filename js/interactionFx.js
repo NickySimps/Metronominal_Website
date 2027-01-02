@@ -326,7 +326,7 @@ const CONSTELLATIONS = [
 const GPU_FBO_MODES = { pastel: 1, iceCream: 2, manga: 3 };
 const GPU_QUAD_MODES = { synthwave: 1, beach: 2, original: 3, arizonaTea: 5, tuxedo: 6, default: 7, helloKitty: 11, spiderMan: 12 };
 
-function createStarfieldGL() {
+function createStarfieldGL(onRestored = null) {
   let glCanvas = document.getElementById('abgStarfieldGL');
   if (!glCanvas) {
     glCanvas = document.createElement('canvas');
@@ -342,7 +342,6 @@ function createStarfieldGL() {
     premultipliedAlpha: true,
     preserveDrawingBuffer: false,
     powerPreference: 'default',
-    failIfMajorPerformanceCaveat: true,
   });
   if (!gl) {
     glCanvas.remove();
@@ -1394,15 +1393,20 @@ function createStarfieldGL() {
   }
 
   let contextLost = false;
-  glCanvas.addEventListener('webglcontextlost', (e) => {
+  const onCtxLost = (e) => {
     e.preventDefault();
     contextLost = true;
     glDirty = false;
-  }, false);
-  glCanvas.addEventListener('webglcontextrestored', () => {
+  };
+  const onCtxRestored = () => {
     contextLost = false;
     glDirty = true;
-  }, false);
+    glCanvas.removeEventListener('webglcontextlost', onCtxLost, false);
+    glCanvas.removeEventListener('webglcontextrestored', onCtxRestored, false);
+    if (typeof onRestored === 'function') onRestored();
+  };
+  glCanvas.addEventListener('webglcontextlost', onCtxLost, false);
+  glCanvas.addEventListener('webglcontextrestored', onCtxRestored, false);
 
   return {
     isLost() { return contextLost || gl.isContextLost(); },
@@ -1613,8 +1617,21 @@ export function initCursorFX() {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const starGL = createStarfieldGL();
+  let starGL = null;
+  const rebuildStarGL = () => {
+    starGL = createStarfieldGL(rebuildStarGL);
+    if (starGL && typeof resize === 'function') {
+      starGL.resize(W, H, DPR);
+    }
+    document.body.classList.toggle('hk-gl-quilt', Boolean(starGL) && skinId() === 'helloKitty');
+    document.body.classList.toggle('spider-gl-glass', Boolean(starGL) && skinId() === 'spiderMan');
+    if (typeof kick === 'function') kick();
+  };
+  const isGlActive = () => Boolean(starGL && !starGL.isLost?.());
   let W = window.innerWidth, H = window.innerHeight, DPR = 1;
+  starGL = createStarfieldGL(rebuildStarGL);
+  document.body.classList.toggle('hk-gl-quilt', Boolean(starGL) && skinId() === 'helloKitty');
+  document.body.classList.toggle('spider-gl-glass', Boolean(starGL) && skinId() === 'spiderMan');
   // Static 2D fallback starfield if WebGL is unavailable
   let fallbackStarsCanvas = null;
   function buildFallbackStars() {
@@ -1977,10 +1994,11 @@ export function initCursorFX() {
       ];
       creamFlavorIdx = (creamFlavorIdx + (speed > 18 ? 0.14 : 0.04)) % flavors.length;
       const fl = flavors[Math.floor(creamFlavorIdx)];
-      if (starGL) {
-        brushIntro = Math.min(1, brushIntro + 0.22);
+      const glOk = isGlActive();
+      if (glOk) {
+        brushIntro = Math.min(1, brushIntro + 0.28);
         const radNorm = Math.max(0.022, Math.min(0.048, (32 - speed * 0.26) / Math.max(300, H)));
-        fboBrush = [x / Math.max(1, W), 1 - y / Math.max(1, H), radNorm, 0.78 * brushIntro];
+        fboBrush = [x / Math.max(1, W), 1 - y / Math.max(1, H), radNorm, 0.84 * brushIntro];
         fboCol = [fl.rgb[0], fl.rgb[1], fl.rgb[2], 1.0];
         fboFramesLeft = Math.max(fboFramesLeft, 340);
       }
@@ -1997,7 +2015,7 @@ export function initCursorFX() {
       const w = Math.max(11, Math.min(28, 25 - speed * 0.22));
       creamSmears.push({ x, y, px: x - dx, py: y - dy, w, fill: fl.fill, hi: fl.hi, life: 1, spr });
       if (creamSmears.length > 76) creamSmears.shift();
-      if (!starGL && Math.random() < (speed < 14 ? 0.42 : 0.18)) {
+      if (!glOk && Math.random() < (speed < 14 ? 0.42 : 0.18)) {
         creamDrips.push({
           x: x + (Math.random() - 0.5) * w * 0.7, y: y + w * 0.25, len: 2,
           maxLen: 26 + Math.random() * 56, vy: 0.22 + Math.random() * 0.34,
@@ -2048,13 +2066,13 @@ export function initCursorFX() {
         inkStrokes.push({ cx: x, cy: y, r: spreadR * 1.15, pressure, inkLoad, segs, life: 1 });
         if (inkStrokes.length > 92) inkStrokes.shift();
 
-        if (starGL && inkLoad > 0.28) {
-          brushIntro = Math.min(1, brushIntro + 0.24);
+        if (isGlActive() && inkLoad > 0.28) {
+          brushIntro = Math.min(1, brushIntro + 0.28);
           const radNorm = Math.max(0.010, (spreadR * (0.9 + inkLoad * 0.9)) / Math.max(300, H));
           fboBrush = [x / Math.max(1, W), 1 - y / Math.max(1, H), radNorm, Math.min(0.88, inkLoad * 0.72) * brushIntro];
           fboCol = [0.09, 0.09, 0.11, 1.0];
           fboFramesLeft = Math.max(fboFramesLeft, 260);
-        } else if (!starGL && inkLoad > 0.34 && Math.random() < 0.6) {
+        } else if (!isGlActive() && inkLoad > 0.34 && Math.random() < 0.6) {
           inkBleeds.push({
             cx: x, cy: y, load: inkLoad, creep: 0.35 + inkLoad * 0.85,
             poly: makeWatercolorPoly(x, y, 8 + inkLoad * 16, 0.42, 3, angle), life: 1,
@@ -2082,10 +2100,10 @@ export function initCursorFX() {
       // GPU Ping-Pong FBO realistic watercolor-on-paper bleed (zero circular spotlight!)
       pastelHue = (pastelHue + 4.5 + speed * 0.14) % 360;
       const rgb = hslToRgb01(pastelHue, 78, 76);
-      if (starGL) {
-        brushIntro = Math.min(1, brushIntro + 0.22);
+      if (isGlActive()) {
+        brushIntro = Math.min(1, brushIntro + 0.28);
         const radNorm = Math.max(0.022, Math.min(0.056, (34 + 140 / Math.max(8, speed)) / Math.max(300, H)));
-        fboBrush = [x / Math.max(1, W), 1 - y / Math.max(1, H), radNorm, 0.58 * brushIntro];
+        fboBrush = [x / Math.max(1, W), 1 - y / Math.max(1, H), radNorm, 0.64 * brushIntro];
         fboCol = [rgb[0], rgb[1], rgb[2], 1.0];
         fboFramesLeft = Math.max(fboFramesLeft, 210);
       } else {
@@ -2223,7 +2241,11 @@ export function initCursorFX() {
       if (!quilt.init) { quilt.x = x; quilt.y = y; quilt.init = true; }
       // Pressing slowly or resting sinks slightly deeper like real weight on a plush quilt!
       quilt.targetDepth = Math.min(1.0, 0.72 + Math.max(0, 1 - speed / 28) * 0.28);
-      if (speed > 2.2 && Math.random() < 0.56) {
+      if (speed > 1.4) {
+        ribbonPts.push({ x, y, life: 1 });
+        if (ribbonPts.length > 22) ribbonPts.shift();
+      }
+      if (speed > 1.8 && Math.random() < 0.62) {
         const spCols = ['#ff2e88', '#ffd22b', '#38c4ff', '#ffffff'];
         petals.push({
           kind: 'sparkle',
@@ -2294,13 +2316,13 @@ export function initCursorFX() {
     }
     lastFx3DRenderMs = now;
     const is3DActive = document.body.classList.contains('theme-3d-active');
-    const glActive = Boolean(starGL && !starGL.isLost?.());
+    const glActive = isGlActive();
     const mode = fxMode();
     const skin = skinId();
     if (skin !== lastSkin) {
       lastSkin = skin;
-      document.body.classList.toggle('hk-gl-quilt', Boolean(starGL) && skin === 'helloKitty');
-      document.body.classList.toggle('spider-gl-glass', Boolean(starGL) && skin === 'spiderMan');
+      document.body.classList.toggle('hk-gl-quilt', glActive && skin === 'helloKitty');
+      document.body.classList.toggle('spider-gl-glass', glActive && skin === 'spiderMan');
       randColsDirty = true;
       tide.level = 0; tide.vel = 0; tide.target = 0; tide.wet = 0; tide.seedTarget = tide.seed; tide.focusInit = false;
       quilt.depth = 0; quilt.targetDepth = 0; quilt.init = false;
@@ -2347,7 +2369,10 @@ export function initCursorFX() {
       (skin === 'original' && hexCells.size > 0) ||
       (skin === 'spiderMan' && (spideyWebs.length > 0 || spideySplats.length > 0 || ripples.length > 0)) ||
       ((skin === 'default' || skin === 'arizonaTea' || skin === 'tuxedo' || skin === 'helloKitty' || skin === 'nierAutomata' || skin === 'evangelion01') &&
-        (petals.length > 0 || ripples.length > 0 || ribbonPts.length > 1 || hexCells.size > 0 || (skin === 'nierAutomata' && qFadeSmooth > 0.04)));
+        (petals.length > 0 || ripples.length > 0 || ribbonPts.length > 1 || hexCells.size > 0 ||
+          (skin === 'nierAutomata' && qFadeSmooth > 0.04) ||
+          (skin === 'helloKitty' && quilt.depth > 0.02 && (is3DActive || !glActive)) ||
+          (!glActive && qFadeSmooth > 0.02)));
     if (ctxHadContent || need2D) {
       ctx.clearRect(0, 0, W, H);
       ctxHadContent = need2D;
@@ -2441,13 +2466,13 @@ export function initCursorFX() {
       quadVec = [azCan.x, azCan.slope, azCan.react, azCan.phase];
     }
 
-    // Smooth animated intro envelopes (ZERO instant 0->1 snap on theme switch or pointer entry!)
+    // Smooth animated intro envelopes (snappy arrival so cursor FX respond immediately on desktop & mobile!)
     if (themeIntro < 1) {
-      themeIntro = Math.min(1, themeIntro + (skin === 'dark' ? 0.036 : 0.06));
+      themeIntro = Math.min(1, themeIntro + (skin === 'dark' ? 0.08 : 0.16));
       if (themeIntro < 1) keepRunning = true;
     }
-    const qTarget = pointerInside && idleMs < 950 ? 1 : 0;
-    qFadeSmooth += (qTarget - qFadeSmooth) * (qTarget > qFadeSmooth ? (is3DActive ? 0.22 : 0.14) : (is3DActive ? 0.085 : 0.055));
+    const qTarget = pointerInside && idleMs < 1100 ? 1 : 0;
+    qFadeSmooth += (qTarget - qFadeSmooth) * (qTarget > qFadeSmooth ? 0.28 : (is3DActive ? 0.09 : 0.06));
     if (Math.abs(qTarget - qFadeSmooth) > 0.004) keepRunning = true;
     if (idleMs > 300) brushIntro *= 0.85;
 
@@ -2591,6 +2616,20 @@ export function initCursorFX() {
         }
       } else if (fallbackStarsCanvas && !is3DActive) {
         ctx.drawImage(fallbackStarsCanvas, 0, 0, W, H);
+      }
+      // In 3D mode (or 2D fallback), paint a subtle celestial nebula cursor halo over the 3D starfield so Dark cursor FX always responds!
+      if ((is3DActive || !glActive) && qFadeSmooth > 0.02 && fxX >= 0) {
+        ctx.save();
+        const hR = 140;
+        const gStar = ctx.createRadialGradient(fxX, fxY, 6, fxX, fxY, hR);
+        gStar.addColorStop(0, `rgba(175, 224, 255, ${(0.26 * qFadeSmooth).toFixed(3)})`);
+        gStar.addColorStop(0.45, `rgba(116, 174, 255, ${(0.10 * qFadeSmooth).toFixed(3)})`);
+        gStar.addColorStop(1, 'rgba(80, 130, 255, 0)');
+        ctx.fillStyle = gStar;
+        ctx.beginPath();
+        ctx.arc(fxX, fxY, hR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       // Draw ornate celestial star-atlas filaments locked to the exact 0.52x parallax sky!
@@ -3467,7 +3506,20 @@ export function initCursorFX() {
           ctx.restore();
         }
       }
-      // Hello Kitty trailing blush satin ribbon
+      // Hello Kitty: 3D/fallback plush blush cushion depression + trailing blush satin ribbon
+      if (skin === 'helloKitty' && (is3DActive || !glActive) && quilt.depth > 0.02) {
+        ctx.save();
+        const rQ = quilt.radius * (0.95 + quilt.depth * 0.28);
+        const grad = ctx.createRadialGradient(quilt.x, quilt.y, rQ * 0.08, quilt.x, quilt.y, rQ);
+        grad.addColorStop(0, `rgba(220, 44, 118, ${(0.28 * quilt.depth).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(255, 130, 185, ${(0.14 * quilt.depth).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(255, 180, 215, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(quilt.x, quilt.y, rQ, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       if (skin === 'helloKitty' && ribbonPts.length > 1) {
         for (let i = ribbonPts.length - 1; i >= 0; i--) {
           ribbonPts[i].life -= 0.028;

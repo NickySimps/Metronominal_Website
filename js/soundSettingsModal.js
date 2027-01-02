@@ -593,6 +593,9 @@ const SoundSettingsModal = {
       );
       sendState(AppState.getCurrentStateForPreset(true));
       document.dispatchEvent(new CustomEvent("soundSaved"));
+      document.dispatchEvent(new CustomEvent("beatsoundedited", {
+        detail: { trackIndex: this.currentTrackIndex, barIndex: beatContext.barIndex, beatIndex: beatContext.beatIndex },
+      }));
       this.skipBeatOverrideSave = true;
       this.show(this.currentTrackIndex, this.currentSoundType, beatContext);
       animateReset();
@@ -1150,6 +1153,11 @@ const SoundSettingsModal = {
     if (this.getCurrentBeatContext()) {
       const feedback = this.beatEditFeedback;
       const accepted = AppState.setBeatSound(this.currentTrackIndex, this.currentBarIndex, this.currentBeatIndex, this.currentSoundType, soundInfo);
+      if (accepted === true) {
+        document.dispatchEvent(new CustomEvent("beatsoundedited", {
+          detail: { trackIndex: this.currentTrackIndex, barIndex: this.currentBarIndex, beatIndex: this.currentBeatIndex },
+        }));
+      }
       const saved = AppState.getBeatSound(this.currentTrackIndex, this.currentBarIndex, this.currentBeatIndex, this.currentSoundType);
       const fingerprint = beatSoundFingerprint(saved);
       if (feedback && accepted === true) {
